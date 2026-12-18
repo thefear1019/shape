@@ -9,7 +9,7 @@ export const ACTIONS = [
   { id: 'jump', label: 'Jump · double jump', keys: ['Space', ''] },
   { id: 'run', label: 'Run (hold) · run + jump = long jump', keys: ['ShiftLeft', 'ShiftRight'] },
   { id: 'crouch', label: 'Slide crush · in the air: ground pound', keys: ['KeyC', 'ControlLeft'] },
-  { id: 'skill', label: 'Shape skill (or right click)', keys: ['KeyF', ''] },
+  { id: 'skill', label: 'Shape skill (also right click in 2D view)', keys: ['KeyF', ''] },
   { id: 'fire', label: 'Shoot (auto-aim)', keys: ['KeyJ', ''] },
   { id: 'reload', label: 'Reload · restart arena', keys: ['KeyR', ''] },
   { id: 'prevWeapon', label: 'Previous weapon', keys: ['KeyZ', ''] },
@@ -23,6 +23,7 @@ export const ACTIONS = [
   { id: 'map', label: 'World map', keys: ['Tab', ''] },
   { id: 'chat', label: 'Chat', keys: ['Enter', ''] },
   { id: 'music', label: 'Music on/off', keys: ['KeyM', ''] },
+  { id: 'view', label: 'Switch camera: third person / 2D', keys: ['KeyV', ''] },
 ];
 const STORE = 'shape.keys';
 const defaults = () => Object.fromEntries(ACTIONS.map((a) => [a.id, a.keys.slice()]));

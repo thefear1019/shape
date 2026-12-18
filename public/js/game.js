@@ -141,7 +141,7 @@ export class Game {
     this.gfxPick = (() => { try { return localStorage.getItem(GFX_KEY) || 'auto'; } catch { return 'auto'; } })();
     if (!GFX[this.gfxPick]) this.gfxPick = 'auto';
     this.fps = { t: 0, n: 0, slow: 0, value: 60 };
-    // camera: 'third' (behind you, turn with the mouse or a drag) or 'top' (the classic high view)
+    // camera: 'third' (behind you, turn with the mouse or a drag) or 'top' (the 2D view from above)
     this.view = (() => { try { return localStorage.getItem('shape.view') || 'third'; } catch { return 'third'; } })();
     if (this.view !== 'top') this.view = 'third';
     this.yaw = 0; this.pitch = 0.42; this.sens = 1;
@@ -282,7 +282,7 @@ export class Game {
     };
     const playing = () => (this.mode === 'play' || this.mode === 'countdown') && !this.paused && this.stage;
     const locked = () => document.pointerLockElement === cv;
-    // third person: moving the mouse turns the camera; click to lock the mouse for full turns (Esc frees it)
+    // third person: moving the mouse turns the camera; right click locks the mouse for full turns (right click or Esc frees it)
     cv.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
         setMouse(e);
@@ -299,13 +299,18 @@ export class Game {
     document.addEventListener('pointerlockchange', () => { if (!locked()) this.unlockedAt = performance.now(); });
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return;
-      if (this.third && playing() && !locked() && e.button === 0) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here */ } }
+      if (this.third && playing() && e.button === 2) {
+        e.preventDefault();
+        if (locked()) document.exitPointerLock();
+        else { try { cv.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here */ } }
+        return;
+      }
       if (!this.combat) return;
       setMouse(e);
       if (e.button === 0) this.combat.mouse.down = true;
       else if (e.button === 2 && this.mode === 'play' && !this.paused) { e.preventDefault(); this.combat.skill(); }
     });
-    cv.addEventListener('contextmenu', (e) => { if (this.combat) e.preventDefault(); });
+    cv.addEventListener('contextmenu', (e) => { if (this.combat || this.third) e.preventDefault(); });
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
     cv.addEventListener('wheel', (e) => { if (this.combat && this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); } }, { passive: false });
     addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });

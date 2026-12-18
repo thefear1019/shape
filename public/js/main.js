@@ -811,7 +811,7 @@ function shapeTip(shape) {
 function skillLevelTip(shape) {
   const lv = game.combat.skillLv[shape];
   return SKILL_LEVELS[shape].map((t, i) => `<span class="${i + 1 === lv ? 'sk' : 'dim'}">Lv ${i + 1}${i + 1 === lv ? ' (now)' : ''}: ${t}</span>`).join('') +
-    `<span class="dim">Right click also uses the skill. Level up in the Bag ${kbd(keyLabel('inventory'))}.</span>`;
+    `<span class="dim">${game.third ? '' : 'Right click also uses the skill. '}Level up in the Bag ${kbd(keyLabel('inventory'))}.</span>`;
 }
 function weaponTip(w) {
   const W = WEAPONS[w];
@@ -874,16 +874,23 @@ function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
 }
 // camera view
 function renderView() {
-  $('viewSet').innerHTML = [['third', 'Third person'], ['top', 'Top-down']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
+  $('viewSet').innerHTML = [['third', 'Third person'], ['top', '2D view']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
   $('viewDesc').textContent = game.view === 'third'
-    ? (phone ? 'Behind your shape. Drag on the open screen to turn.' : 'Behind your shape. Move the mouse to turn; click the game to lock the mouse, Esc frees it.')
-    : 'A high view from above, like a board game. Aim with the mouse pointer.';
+    ? (phone ? 'Behind your shape. Drag on the open screen to turn.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view.`)
+    : `A flat view from above, like a board game. Aim with the mouse pointer; right click uses your skill. ${keyLabel('view')} switches view.`;
+  $('hudView').textContent = game.view === 'third' ? 'View: 3D' : 'View: 2D';
 }
+function switchView() {
+  game.setView(game.third ? 'top' : 'third'); renderView();
+  toast(game.third ? 'Third-person view' : '2D view', 'info');
+}
+$('hudView').addEventListener('click', switchView);
+if (game) renderView();
 $('viewSet').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]');
   if (!b) return;
   game.setView(b.dataset.v); renderView();
-  toast(game.view === 'third' ? 'Third-person camera' : 'Top-down camera', 'info');
+  toast(game.view === 'third' ? 'Third-person view' : '2D view', 'info');
 });
 // aiming reticle (third person with a mouse): shows where you will shoot, red when it locks onto an enemy
 function updateReticle() {
@@ -1217,7 +1224,7 @@ function startExplore() {
   if (!loadWorld()) {
     openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
-        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (click the game to lock the mouse, Esc frees it). Talk to villagers with E.',
+        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view). Talk to villagers with E.',
       `Every shape has its own skill: press ${keyLabel('skill')} (or the Skill button). Point at a shape on the bar to see what it does. Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.`,
       `Moves: hold ${keyLabel('run')} to run, run + jump for a long jump, jump in the air to double jump, ${keyLabel('crouch')} to slide crush (or ground pound in the air), and land on enemies to stomp them.`,
       `Blobs, Spikers and Brutes roam outside the village. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads, ${keyLabel('prevWeapon')} / ${keyLabel('nextWeapon')} switch weapons. Press ${keyLabel('shop')} in the village for the shop. Change controls and difficulty in Settings.`,
@@ -1299,6 +1306,7 @@ $('musicBtn').addEventListener('click', toggleMusic);
 $('hudMusic').addEventListener('click', toggleMusic);
 $('sfxBtn').addEventListener('click', () => { sfx.toggle(); renderAudio(); });
 addEventListener('keydown', (e) => {
+  if (is('view', e.code) && !e.repeat && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && $('settings').hidden && state.screen === 'game') switchView();
   if (is('music', e.code) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && $('settings').hidden) { toggleMusic(); toast(music.on ? 'Music on' : 'Music off', 'info'); }
 });
 
