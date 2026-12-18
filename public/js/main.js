@@ -7,6 +7,7 @@ import { sfx, music } from './audio.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
 import { ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
 import { drawMap } from './minimap.js';
+import { DressingRoom } from './dressing.js';
 import { ERRANDS, ERRAND, stepOf } from './errands.js';
 import { ACTIONS, is, keysFor, keyName, keyLabel, setBind, clearBind, resetBinds, RESERVED, slots } from './controls.js';
 
@@ -1056,10 +1057,19 @@ function openShop() {
 function closeShop() {
   if ($('shop').hidden) return;
   $('shop').hidden = true;
+  dressing.hide(); tryOn = null;
   game.paused = false;
   saveNow();
 }
-let shopTab = 'weapons';
+let shopTab = 'weapons', tryOn = null;
+// the dressing room: your character in 3D wearing its gear (Bag) or trying something on (shop)
+const dressing = new DressingRoom();
+function dressUp(host, extra) {
+  const cb = game.combat, eq = { ...cb.equip };
+  if (extra) eq[ITEMS[extra].slot] = extra;
+  dressing.dress(profile, game.shape, eq);
+  dressing.show(host);
+}
 // a small tag saying where an item is worn
 const slotTag = (it) => (it?.kind === 'gear' ? ` <em class="slottag s-${it.slot}">${SLOTS[it.slot]}</em>` : '');
 const iconOf = (id) => (WEAPONS[id] ? WEAPON_ICONS[id] : ITEM_ICONS[ITEMS[id]?.icon] || '');
@@ -1068,7 +1078,9 @@ function renderShop() {
   const cb = game.combat;
   $('shopMoney').textContent = '$' + cb.money;
   $('shopTabs').innerHTML = Object.entries(SHOP_TABS).map(([k, t]) => `<button data-st="${k}" class="${k === shopTab ? 'on' : ''}">${t.label}</button>`).join('');
-  $('shopList').innerHTML = SHOP_TABS[shopTab].ids.map((id) => {
+  const gearTab = SHOP_TABS[shopTab].ids.some((id) => ITEMS[id]?.kind === 'gear');
+  if (!gearTab) tryOn = null;
+  $('shopList').innerHTML = (gearTab ? `<div class="dress shopdress"><div class="dview"></div><p class="dnote" id="tryNote"></p></div>` : '') + SHOP_TABS[shopTab].ids.map((id) => {
     const W = WEAPONS[id], it = ITEMS[id], price = cb.priceOf(id);
     const name = W ? W.name : it.name;
     let desc = W ? `${W.pellets ? W.pellets + '×' : ''}${W.dmg} damage · ${W.mag} rounds${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}${id === 'sniper' ? ' · aim to look far' : ''}` : fillKeys(it.desc);
@@ -1077,15 +1089,28 @@ function renderShop() {
     else if (it?.kind === 'gear' && cb.gear.has(id)) { owned = true; label = cb.equip[it.slot] === id ? 'Wearing' : 'Wear'; disabled = cb.equip[it.slot] === id; }
     if (id === 'ammo' && cb.ammoFull()) { label = 'Full'; disabled = true; }
     const have = it?.kind === 'use' && cb.bag[id] ? `<span class="count">You have ${cb.bag[id]}</span>` : '';
-    return `<div class="item ${owned ? 'owned' : ''}"><span class="ic" style="--c:${colorOf(id)}">${iconOf(id)}</span><b>${name}${slotTag(it)}</b><span>${desc} ${have}</span>
+    return `<div class="item ${owned ? 'owned' : ''} ${tryOn === id ? 'trying' : ''}" ${it?.kind === 'gear' ? `data-try="${id}"` : ''}><span class="ic" style="--c:${colorOf(id)}">${iconOf(id)}</span><b>${name}${slotTag(it)}</b><span>${desc} ${have}</span>
       <button class="btn small ${owned || cb.money >= price ? '' : 'alt'}" data-buy="${id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
   }).join('');
+  if (gearTab) { dressUp($('shopList').querySelector('.dview'), tryOn); renderTryNote(); } else dressing.hide();
 }
+function renderTryNote() {
+  const n = $('tryNote');
+  if (!n) return;
+  const it = tryOn && ITEMS[tryOn];
+  n.innerHTML = it ? `Trying on <b>${it.name}</b> (${SLOTS[it.slot]})${game.combat.gear.has(tryOn) ? '' : ' · buy it to keep it'}` : 'Tap an item to try it on';
+  for (const r of $('shopList').querySelectorAll('[data-try]')) r.classList.toggle('trying', r.dataset.try === tryOn);
+}
+// try things on: tap a row (or point at it with a mouse)
+function setTry(id) { if (id === tryOn) return; tryOn = id; const v = $('shopList').querySelector('.dview'); if (v) dressUp(v, tryOn); renderTryNote(); }
+$('shopList').addEventListener('click', (e) => { const r = e.target.closest('[data-try]'); if (r && !e.target.closest('[data-buy]')) setTry(r.dataset.try); });
+$('shopList').addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse') return; const r = e.target.closest('[data-try]'); if (r) setTry(r.dataset.try); });
 $('shopTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-st]'); if (b) { shopTab = b.dataset.st; renderShop(); } });
 $('shopList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-buy]');
   if (!b) return;
   const err = game.combat.buy(b.dataset.buy);
+  if (!err && ITEMS[b.dataset.buy]?.kind === 'gear') tryOn = b.dataset.buy;
   if (err && err !== 'Equipped') { toast(err, 'bad'); sfx.dry(); } else if (!err) { toast('Bought!', 'good'); bumpMoney(); checkRewards(); }
   renderShop();
 });
@@ -1116,6 +1141,7 @@ function openInv(tab) {
 function closeInv() {
   if ($('inv').hidden) return;
   $('inv').hidden = true;
+  dressing.hide();
   if (invPaused) { game.paused = false; invPaused = false; }
   saveNow();
 }
@@ -1130,10 +1156,10 @@ function renderInv() {
   $('invTabs').querySelector('[data-t="skills"]').textContent = pts > 0 ? `Skill tree (${pts})` : 'Skill tree';
   let html = '';
   if (invTab === 'gear') {
-    html = `<div class="slots">${Object.entries(SLOTS).map(([slot, label]) => {
+    html = `<div class="dress"><div class="dview"></div><div class="slots">${Object.entries(SLOTS).map(([slot, label]) => {
       const id = cb.equip[slot], it = id && ITEMS[id];
       return `<div class="slot ${it ? 'full' : ''}" ${it ? `data-eq="${id}" title="Take off ${it.name}"` : ''}><small>${label}</small>${it ? `<span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name}</b>` : '<b>Empty</b>'}</div>`;
-    }).join('')}</div>`;
+    }).join('')}</div></div>`;
     const gear = [...cb.gear];
     html += gear.length ? gear.map((id) => {
       const it = ITEMS[id], on = cb.equip[it.slot] === id;
@@ -1184,6 +1210,7 @@ function renderInv() {
     html = `<div class="statgrid">${st.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
   }
   $('invBody').innerHTML = html;
+  if (invTab === 'gear') dressUp($('invBody').querySelector('.dview')); else dressing.hide();
 }
 $('invTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { invTab = b.dataset.t; renderInv(); } });
 $('invClose').addEventListener('click', closeInv);

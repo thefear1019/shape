@@ -658,3 +658,20 @@ body.world #shapebar button.on::after{content:'⇄';position:absolute;right:-7px
 @keyframes reloadBlink{to{opacity:.45}}
 body.world #touch .fire.reloading{background:conic-gradient(rgba(255,210,63,.85) calc(var(--rp,0) * 360deg),rgba(60,60,70,.75) 0)!important;color:#fff;font-size:13px}
 @media(max-width:880px){body:not(.playing) #chatBtn{top:max(12px,env(safe-area-inset-top));bottom:auto;right:max(12px,env(safe-area-inset-right));min-height:38px;padding:6px 14px;font-size:15px}}
+/* dressing room: your character in 3D beside its five gear slots */
+.dress{display:grid;grid-template-columns:minmax(150px,200px) 1fr;gap:12px;align-items:center;margin-bottom:10px}
+.dress .dview{position:relative;height:220px;border-radius:18px;background:radial-gradient(circle at 50% 35%,#e6f6fb,#bfe3ef 70%);overflow:hidden}
+.dress .dresscv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.dress .slots{grid-template-columns:1fr 1fr;gap:6px}
+.dress .slot{min-height:0;grid-template-columns:auto 1fr;justify-items:start;text-align:left;padding:6px 8px;align-items:center;column-gap:8px}
+.dress .slot small{grid-column:1/-1}
+.dress .slot .ic{width:30px;height:30px}
+.dress .slot b{font-size:13px}
+.shopdress{grid-template-columns:1fr;justify-items:center}
+.shopdress .dview{width:min(260px,100%);height:200px}
+.dnote{margin:0;font-size:13px;color:var(--mute);text-align:center}
+#shopList .item[data-try]{cursor:pointer}
+#shopList .item.trying{outline:3px solid var(--sun);outline-offset:-3px}
+@media(max-width:600px){.dress{grid-template-columns:1fr}.dress .dview{height:190px}.dress .slots{grid-template-columns:repeat(3,1fr)}.dress .slot{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.shopdress{position:sticky;top:-18px;z-index:2;background:var(--card);margin:0 -18px 10px;padding:6px 18px 8px;box-shadow:0 8px 12px -10px rgba(0,0,0,.25)}
+@media(max-width:600px){.shopdress .dview{height:150px}}
