@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
 import { buildStage, BOOST } from './stages.js';
 import { sfx } from './audio.js';
+import { mats, buildStageScenery, buildShowroomScenery, Butterflies } from './world.js';
 
 const HOLE_Y = 0.7;   // centre height of every hole
 const TOL = 0.42;     // how far off-centre you can be and still fit
@@ -21,21 +21,9 @@ function canvasTex(w, h, draw, repeat) {
 }
 const skyTex = () => canvasTex(2, 256, (g, w, h) => {
   const gr = g.createLinearGradient(0, 0, 0, h);
-  gr.addColorStop(0, '#1f7fb0'); gr.addColorStop(0.55, '#7cc9e0'); gr.addColorStop(1, '#ffe3b8');
+  gr.addColorStop(0, '#2f8fe0'); gr.addColorStop(0.5, '#7fc8f2'); gr.addColorStop(1, '#d8f1fb');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
-const tileTex = () => canvasTex(128, 128, (g) => {
-  g.fillStyle = '#f6f3ec'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#e4ddcf'; g.fillRect(0, 0, 128, 5); g.fillRect(0, 0, 5, 128);
-  g.fillStyle = '#efe9de'; g.fillRect(20, 20, 88, 88);
-}, true);
-const checkerTex = () => canvasTex(256, 64, (g) => {
-  for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) {
-    g.fillStyle = (x + y) % 2 ? '#1b2030' : '#ffffff';
-    g.fillRect(x * 16, y * 16, 16, 16);
-  }
-});
-
 // ---------- player pieces ----------
 export function makeMaterial(p, ghost = false) {
   const color = new THREE.Color(p.color);
@@ -56,7 +44,9 @@ const eyeGeo = new THREE.SphereGeometry(0.1, 16, 12), pupilGeo = new THREE.Spher
 function disposeMats(obj) {
   obj.traverse((o) => {
     for (const m of [o.material].flat()) {
-      if (m && m !== eyeWhite && m !== eyeBlack) { m.map?.dispose(); m.dispose(); }
+      if (!m || m === eyeWhite || m === eyeBlack || m.userData.keep) continue;
+      if (m.map && !m.map.userData.keep) m.map.dispose();
+      m.dispose();
     }
   });
 }
@@ -112,19 +102,20 @@ export class Game {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.localClippingEnabled = true; // walls are clipped to the track's edges
 
     const sc = this.scene = new THREE.Scene();
     sc.background = skyTex();
-    sc.fog = new THREE.Fog('#c4e6ec', 45, 170);
+    sc.fog = new THREE.Fog('#cdeefb', 55, 190);
     sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-    sc.environmentIntensity = 0.55;
+    sc.environmentIntensity = 0.3;
 
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
-    sc.add(new THREE.HemisphereLight('#e2f6ff', '#e9c9a0', 1.3));
-    const sun = this.sun = new THREE.DirectionalLight('#fff3dc', 2.3);
+    sc.add(new THREE.HemisphereLight('#e6f4ff', '#6f8f4f', 1.05));
+    const sun = this.sun = new THREE.DirectionalLight('#fff1d6', 2.4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 70 });
+    Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
     sun.shadow.bias = -0.0005;
     sc.add(sun, sun.target);
 
@@ -137,7 +128,6 @@ export class Game {
 
     this.remotes = new Map();
     this.fx = [];
-    this.decor = [];
     this.input = { left: false, right: false, up: false, down: false, jump: false };
     this.profile = { name: 'Player', shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true };
     this.shape = 'cube';
@@ -157,7 +147,7 @@ export class Game {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = w / h < 0.8 ? 78 : 60;
+    this.camera.fov = w / h < 0.8 ? 72 : 52;
     this.camera.updateProjectionMatrix();
   }
 
@@ -204,32 +194,16 @@ export class Game {
   // ---------- world building ----------
   clearWorld() {
     this.world.traverse((o) => {
-      if (o.geometry && !Object.values(geoCache).includes(o.geometry)) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      if (o.geometry && !o.geometry.userData.keep && !Object.values(geoCache).includes(o.geometry)) o.geometry.dispose();
     });
     disposeMats(this.world);
     this.world.clear();
-    this.decor = [];
     this.fx = [];
     this.stage = null;
     this.gateObjs = [];
     this.blockObjs = [];
-  }
-
-  addDecor(count, place) {
-    const colors = Object.values(SHAPE_INFO).map((s) => s.color);
-    for (let i = 0; i < count; i++) {
-      const shape = SHAPES[i % SHAPES.length];
-      const m = new THREE.Mesh(pieceGeo(shape), new THREE.MeshStandardMaterial({ color: colors[(i * 7) % colors.length], roughness: 0.6 }));
-      const s = 1.5 + Math.random() * 4;
-      m.scale.setScalar(s);
-      place(m.position, i);
-      m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
-      m.userData.spin = (Math.random() - 0.5) * 0.6;
-      m.userData.bob = Math.random() * 6;
-      m.userData.y = m.position.y;
-      this.world.add(m);
-      this.decor.push(m);
-    }
+    this.butterflies = new Butterflies(this.world, 12);
   }
 
   showroom() {
@@ -239,18 +213,9 @@ export class Game {
     fillPiece(this.pieceGroup, this.profile, this.shape);
     this.pieceGroup.rotation.set(0, 0, 0);
     this.playerGroup.position.set(0, 0, 0);
-    this.playerGroup.scale.setScalar(1);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.9, 0.6, 48), new THREE.MeshStandardMaterial({ color: '#f6f3ec', roughness: 0.5 }));
-    ped.position.y = -0.3; ped.receiveShadow = true;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.62, 0.06, 12, 64), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb703', emissiveIntensity: 0.5 }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.01;
-    this.world.add(ped, ring);
-    this.addDecor(26, (p) => {
-      const a = Math.random() * Math.PI * 2, d = 14 + Math.random() * 26;
-      p.set(Math.cos(a) * d, -12 + Math.random() * 26, Math.sin(a) * d);
-    });
+    buildShowroomScenery(this.world);
     this.orbit = 0.6;
-    this.sun.position.set(6, 14, 8);
+    this.sun.position.set(8, 16, 10);
     this.sun.target.position.set(0, 0, 0);
   }
 
@@ -259,10 +224,6 @@ export class Game {
     const st = this.stage = buildStage(index);
     this.online = !!opts.online;
     this.buildTrack(st);
-    this.addDecor(Math.round(st.length / 5), (p) => {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      p.set(side * (st.width / 2 + 13 + Math.random() * 30), -14 + Math.random() * 30, -(-20 + Math.random() * (st.length + 80)));
-    });
     this.shape = this.profile.shape;
     fillPiece(this.pieceGroup, this.profile, this.shape);
     this.pieceGroup.rotation.set(0, 0, 0);
@@ -272,83 +233,49 @@ export class Game {
     this.lastCount = null;
     this.mode = 'countdown';
     this.hudTimer = 0; this.netTimer = 0;
-    this.camera.position.set(0, 5, 12);
+    this.camera.position.set(0, 9, 13);
     this.ui.onShape?.(this.shape);
   }
 
   buildTrack(st) {
-    const W = st.width, tile = tileTex();
-    const side = new THREE.MeshStandardMaterial({ color: '#ff8a5b', roughness: 0.6 });
-    const rail = new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.5 });
-    const cuts = [...st.gaps].sort((a, b) => a.s0 - b.s0);
-    const segs = [];
-    let a = -15;
-    for (const g of cuts) { segs.push([a, g.s0]); a = g.s1; }
-    segs.push([a, st.length + 25]);
-    for (const [s0, s1] of segs) {
-      const len = s1 - s0;
-      const t = tile.clone(); t.needsUpdate = true; t.repeat.set(W / 2, len / 2);
-      const top = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 });
-      const box = new THREE.Mesh(new THREE.BoxGeometry(W, 1.2, len), [side, side, top, side, side, side]);
-      box.position.set(0, -0.6, -(s0 + s1) / 2);
-      box.receiveShadow = true;
-      this.world.add(box);
-      for (const sx of [-1, 1]) {
-        const rl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, len), rail);
-        rl.position.set(sx * (W / 2 + 0.15), 0.05, -(s0 + s1) / 2);
-        rl.castShadow = true;
-        this.world.add(rl);
-      }
-    }
+    const W = st.width, M = mats();
+    buildStageScenery(st, this.world);
 
-    // shape walls
+    // shape walls: block walls tinted with the shape's colour, clipped to the track edges
+    const edge = Math.ceil(W) / 2;
+    const clip = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), edge), new THREE.Plane(new THREE.Vector3(1, 0, 0), edge)];
     this.gateObjs = st.gates.map((g) => {
-      const w = g.amp ? W + 2 * g.amp + 8 : W + 4;
+      const w = g.amp ? W + 2 * g.amp + 4 : W + 2;
       const grp = new THREE.Group();
       const wall = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(wallShape(g.shape, w, 5.5, HOLE_Y), { depth: 0.5, bevelEnabled: false, curveSegments: 24 }),
-        new THREE.MeshStandardMaterial({ color: SHAPE_INFO[g.shape].color, roughness: 0.45, transparent: true, opacity: 0.9 }));
-      wall.position.z = -0.25;
+        new THREE.ExtrudeGeometry(wallShape(g.shape, w, 3, HOLE_Y), { depth: 1, bevelEnabled: false, curveSegments: 24 }),
+        new THREE.MeshStandardMaterial({ map: M.blockTex, color: SHAPE_INFO[g.shape].color, roughness: 0.75, clippingPlanes: clip, clipShadows: true }));
+      wall.position.z = -0.5;
       wall.castShadow = wall.receiveShadow = true;
       const frame = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(frameShape(g.shape, HOLE_Y), { depth: 0.62, bevelEnabled: false, curveSegments: 24 }),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.55 }));
-      frame.position.z = -0.31;
+        new THREE.ExtrudeGeometry(frameShape(g.shape, HOLE_Y), { depth: 1.1, bevelEnabled: false, curveSegments: 24 }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.6, clippingPlanes: clip }));
+      frame.position.z = -0.55;
       grp.add(wall, frame);
       grp.position.set(g.x, 0, -g.s);
       this.world.add(grp);
       return grp;
     });
 
-    // sliding blocks
-    const blockMat = new THREE.MeshStandardMaterial({ color: '#e63946', roughness: 0.4 });
+    // sliding crates
     this.blockObjs = st.blocks.map((b) => {
-      const m = new THREE.Mesh(new RoundedBoxGeometry(b.size, b.size, b.size, 3, 0.14), blockMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b.size, b.size, b.size), M.crate);
       m.position.set(0, b.size / 2, -b.s);
-      m.castShadow = true;
+      m.castShadow = m.receiveShadow = true;
       this.world.add(m);
       return m;
     });
 
-    // start + finish lines
-    const check = checkerTex();
-    for (const s of [0, st.length]) {
-      const line = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.6), new THREE.MeshStandardMaterial({ map: check, roughness: 0.6 }));
-      line.rotation.x = -Math.PI / 2;
-      line.position.set(0, 0.01, -s);
-      line.receiveShadow = true;
-      this.world.add(line);
-    }
-    const arch = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 });
-    for (const sx of [-1, 1]) {
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 6.5, 20), arch);
-      pil.position.set(sx * (W / 2 + 0.7), 3.25, -st.length);
-      pil.castShadow = true;
-      this.world.add(pil);
-    }
-    const banner = new THREE.Mesh(new THREE.BoxGeometry(W + 2.4, 1.3, 0.3), new THREE.MeshStandardMaterial({ map: check, roughness: 0.5 }));
-    banner.position.set(0, 6.3, -st.length);
-    this.world.add(banner);
+    // finish: a glowing gate of gold light over the gold tiles
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(Math.ceil(W), 4, 0.2),
+      new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.28, depthWrite: false }));
+    glow.position.set(0, 2, -st.length);
+    this.world.add(glow);
   }
 
   // ---------- simulation ----------
@@ -479,10 +406,6 @@ export class Game {
     const raw = this.clock.getDelta();
     const dt = Math.min(raw, 0.05);
     const now = this.clock.elapsedTime;
-    for (const m of this.decor) {
-      m.rotation.y += m.userData.spin * dt;
-      m.position.y = m.userData.y + Math.sin(now * 0.5 + m.userData.bob) * 0.8;
-    }
 
     if (this.pop) this.pop += (0 - this.pop) * Math.min(1, dt * 10);
     if (Math.abs(this.pop) < 0.01) this.pop = 0;
@@ -494,8 +417,9 @@ export class Game {
       this.pieceGroup.rotation.y += dt * 0.7;
       this.playerGroup.position.y = 0.25 + Math.sin(now * 2) * 0.1;
       const c = this.camera;
-      c.position.set(Math.sin(this.orbit) * 4.6, 1.7, Math.cos(this.orbit) * 4.6);
-      c.lookAt(0, 0.55, 0);
+      c.position.set(Math.sin(this.orbit) * 8.5, 5, Math.cos(this.orbit) * 8.5);
+      c.lookAt(0, 0.3, 0);
+      this.butterflies.update(dt, now, new THREE.Vector3(0, 0, 2), 3.5, 2);
     } else if (this.stage) {
       const p = this.p;
       if (this.mode === 'countdown') {
@@ -522,9 +446,11 @@ export class Game {
 
       const c = this.camera;
       const shake = this.shake > 0 ? (this.shake -= dt, this.shake * 0.4) : 0;
-      const want = new THREE.Vector3(p.x * 0.55 + (Math.random() - 0.5) * shake, 3.2 + p.y * 0.4, -p.s + 7.2);
+      // high three-quarter view, looking down over the walls at the track ahead
+      const want = new THREE.Vector3(p.x * 0.45 + (Math.random() - 0.5) * shake, 7.2 + p.y * 0.3, -p.s + 8.5);
       c.position.lerp(want, 1 - Math.exp(-dt * 8));
-      c.lookAt(p.x * 0.8, 0.9, -p.s - 9);
+      c.lookAt(p.x * 0.6, 0, -p.s - 7);
+      this.butterflies.update(dt, now, new THREE.Vector3(0, 0, -p.s), this.stage.width / 2 + 2, 25);
       this.sun.position.set(p.x + 8, 20, -p.s + 8);
       this.sun.target.position.set(p.x, 0, -p.s - 6);
 

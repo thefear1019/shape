@@ -58,8 +58,9 @@ export function buildStage(i) {
       const x = moving ? (r() - 0.5) * (lim - amp) * 2 : (r() * 2 - 1) * lim;
       gates.push({ s, shape, x, amp, freq: moving ? 0.8 + r() * 1.2 : 0, phase: r() * Math.PI * 2 });
     } else if (type === 'gap') {
-      const len = 3 + r() * Math.min(3, d.speed * 0.22);
-      gaps.push({ s0: s - len / 2, s1: s + len / 2 });
+      const len = Math.round(3 + r() * Math.min(3, d.speed * 0.22));
+      const s0 = Math.round(s - len / 2);
+      gaps.push({ s0, s1: s0 + len }); // whole blocks, to match the voxel track
     } else {
       const size = 1.4;
       blocks.push({ s, size, x: 0, amp: half - size / 2 - 0.1, freq: 0.9 + r() * 1.3, phase: r() * Math.PI * 2 });

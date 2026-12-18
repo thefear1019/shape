@@ -13,6 +13,9 @@ Open http://localhost:3000. To play with friends on the same Wi-Fi, they open `h
 
 Solo works by opening the page even with no server (for example from a static host). Team, Competition and chat need `npm start` running.
 
+## Look
+A bright voxel world: the track is a floating island of grass-topped dirt blocks with stone paths, grassy ledges with round trees, distant floating islands, clouds and butterflies. Walls are block walls in the colour of the shape they need, and the finish line is a strip of gold blocks. The camera looks down from a high three-quarter angle so you can see over the walls.
+
 ## How to play
 
 | Action | Keyboard | Touch |
@@ -52,7 +55,8 @@ server.js            Static file server + WebSocket rooms, races, chat (Node, `w
 public/index.html    Screens: menu, stages, lobby, room, HUD, results, chat
 public/style.css
 public/js/main.js    UI glue, profile, progress, chat, online flow
-public/js/game.js    Three.js scene, physics, track building, remote ghosts
+public/js/game.js    Three.js scene, physics, camera, walls, remote ghosts
+public/js/world.js   Voxel floating-island scenery: grass/dirt/stone blocks, trees, clouds, butterflies
 public/js/shapes.js  The 6 shapes: one outline drives piece, wall hole and icon
 public/js/stages.js  Stage list + seeded generator (shared with the server)
 public/js/net.js     WebSocket client with auto-reconnect
