@@ -57,6 +57,8 @@ export const sfx = {
   tick() { tone(440, 0.12, 'triangle'); },
   go() { tone(880, 0.3, 'triangle'); },
   chat() { tone(1200, 0.06, 'sine', 0.05); },
+  push() { tone(140, 0.12, 'square', 0.06, 0.7); },
+  gem() { tone(1320, 0.08, 'triangle', 0.1); setTimeout(() => tone(1760, 0.12, 'triangle', 0.1), 60); },
   finish() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle'), i * 90)); },
 };
 

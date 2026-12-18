@@ -1,13 +1,18 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
-import { buildStage, BOOST } from './stages.js';
+import { buildStage, CELL, SOLID } from './stages.js';
 import { sfx } from './audio.js';
-import { mats, buildStageScenery, buildShowroomScenery, Butterflies } from './world.js';
+import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 
-const HOLE_Y = 0.7;   // centre height of every hole
-const TOL = 0.42;     // how far off-centre you can be and still fit
-const GRAVITY = 26, JUMP = 9.5, STEER = 9;
+const HOLE_Y = 0.7;          // centre height of every gate hole
+const PR = 0.5;              // half-size of the player's collision box
+const SPEED = 6, GRAVITY = 26, JUMP = 7; // a jump clears one empty cell, not two
+const SPIKE_PERIOD = 2.4, SPIKE_UP = 1.0;
+const BOULDER_SPEED = 3.6, BOULDER_R = 0.8;
+const GATES = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
+const idx = (v) => Math.floor(v / CELL + 0.5);   // world coordinate -> cell index
+const key = (r, c) => r + ',' + c;
 
 // ---------- textures ----------
 function canvasTex(w, h, draw, repeat) {
@@ -51,7 +56,7 @@ function disposeMats(obj) {
   });
 }
 
-// Fills a group with a shape piece (eyes face -Z, the direction of travel).
+// Fills a group with a shape piece (eyes face -Z, its forward direction).
 export function fillPiece(group, p, shape, ghost = false) {
   disposeMats(group);
   group.clear();
@@ -93,6 +98,7 @@ function labelSprite(text, color) {
 
 const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName);
 
+
 // ---------- game ----------
 export class Game {
   constructor(canvas, ui) {
@@ -102,20 +108,19 @@ export class Game {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFSoftShadowMap;
     r.toneMapping = THREE.ACESFilmicToneMapping;
-    r.localClippingEnabled = true; // walls are clipped to the track's edges
 
     const sc = this.scene = new THREE.Scene();
     sc.background = skyTex();
-    sc.fog = new THREE.Fog('#cdeefb', 55, 190);
+    sc.fog = new THREE.Fog('#cdeefb', 60, 200);
     sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
     sc.environmentIntensity = 0.3;
 
-    this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 400);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
     sc.add(new THREE.HemisphereLight('#e6f4ff', '#6f8f4f', 1.05));
     const sun = this.sun = new THREE.DirectionalLight('#fff1d6', 2.4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 90 });
+    Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 });
     sun.shadow.bias = -0.0005;
     sc.add(sun, sun.target);
 
@@ -129,6 +134,7 @@ export class Game {
     this.remotes = new Map();
     this.fx = [];
     this.input = { left: false, right: false, up: false, down: false, jump: false };
+    this.stick = { x: 0, y: 0 };
     this.profile = { name: 'Player', shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true };
     this.shape = 'cube';
     this.mode = 'idle';
@@ -147,7 +153,8 @@ export class Game {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.camera.fov = w / h < 0.8 ? 72 : 52;
+    this.portrait = w / h < 0.8;
+    this.camera.fov = this.portrait ? 62 : 50;
     this.camera.updateProjectionMatrix();
   }
 
@@ -163,10 +170,11 @@ export class Game {
       if (e.code === 'KeyE') this.cycle(1);
     });
     addEventListener('keyup', (e) => { const k = map[e.code]; if (k) this.input[k] = false; });
-    addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; });
+    addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });
   }
 
   setInput(name, down) { this.input[name] = down; }
+  setStick(x, y) { this.stick.x = x; this.stick.y = y; }
 
   cycle(dir) {
     const i = SHAPES.indexOf(this.shape);
@@ -174,11 +182,9 @@ export class Game {
   }
 
   morph(shape) {
-    if (!SHAPES.includes(shape) || shape === this.shape) return;
-    if (this.mode === 'showroom') return;
+    if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom') return;
     this.shape = shape;
     fillPiece(this.pieceGroup, this.profile, shape);
-    this.pieceGroup.rotation.x = 0;
     this.pop = 1;
     sfx.morph();
     this.ui.onShape?.(shape);
@@ -191,6 +197,8 @@ export class Game {
     this.pop = 1;
   }
 
+  msg(text, kind) { this.ui.onMessage?.(text, kind); }
+
   // ---------- world building ----------
   clearWorld() {
     this.world.traverse((o) => {
@@ -201,9 +209,8 @@ export class Game {
     this.world.clear();
     this.fx = [];
     this.stage = null;
-    this.gateObjs = [];
-    this.blockObjs = [];
-    this.butterflies = new Butterflies(this.world, 12);
+    this.lv = null;
+    this.butterflies = new Butterflies(this.world, 14);
   }
 
   showroom() {
@@ -219,149 +226,372 @@ export class Game {
     this.sun.target.position.set(0, 0, 0);
   }
 
+  // opts: { online, shared (teammates share doors, crates and gems), countdown }
   start(index, opts = {}) {
     this.clearWorld();
     const st = this.stage = buildStage(index);
     this.online = !!opts.online;
-    this.buildTrack(st);
+    this.shared = !!opts.shared;
+    buildMapScenery(st, this.world);
+    this.lv = {
+      crates: st.crates.map((c) => ({ r: c.r, c: c.c, sunk: false, mesh: null, anim: null })),
+      filled: new Set(), pressed: false, held: false, gems: new Set(), check: st.start,
+      hintAt: 0, pushT: 0, door: 1, hold: 1,
+    };
+    this.buildObjects(st);
     this.shape = this.profile.shape;
     fillPiece(this.pieceGroup, this.profile, this.shape);
-    this.pieceGroup.rotation.set(0, 0, 0);
-    this.p = { s: 0, x: 0, y: 0, vx: 0, vy: 0, v: 0, stun: 0, kb: 0, grounded: true, gate: 0, jumpLock: false };
+    const s = this.center(st.start);
+    this.p = { x: s.x, z: s.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, jumpLock: false, stun: 0, face: Math.PI, walk: 0 };
+    this.pieceGroup.rotation.set(0, Math.PI, 0);
     this.t = 0;
     this.countdown = opts.countdown ?? 3;
     this.lastCount = null;
     this.mode = 'countdown';
     this.hudTimer = 0; this.netTimer = 0;
-    this.camera.position.set(0, 9, 13);
+    this.camera.position.set(s.x, 20, s.z + 18);
     this.ui.onShape?.(this.shape);
   }
 
-  buildTrack(st) {
-    const W = st.width, M = mats();
-    buildStageScenery(st, this.world);
+  center({ r, c }) { return { x: c * CELL, z: r * CELL }; }
 
-    // shape walls: block walls tinted with the shape's colour, clipped to the track edges
-    const edge = Math.ceil(W) / 2;
-    const clip = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), edge), new THREE.Plane(new THREE.Vector3(1, 0, 0), edge)];
+  buildObjects(st) {
+    const M = mats(), lv = this.lv, W = this.world;
+    const at = (cell, y = 0) => { const p = this.center(cell); return new THREE.Vector3(p.x, y, p.z); };
+    const rotFor = (cell) => (cell.axis === 'x' ? Math.PI / 2 : 0);
+
+    // shape gates: a block wall in the shape's colour with a shaped hole
     this.gateObjs = st.gates.map((g) => {
-      const w = g.amp ? W + 2 * g.amp + 4 : W + 2;
       const grp = new THREE.Group();
       const wall = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(wallShape(g.shape, w, 3, HOLE_Y), { depth: 1, bevelEnabled: false, curveSegments: 24 }),
-        new THREE.MeshStandardMaterial({ map: M.blockTex, color: SHAPE_INFO[g.shape].color, roughness: 0.75, clippingPlanes: clip, clipShadows: true }));
-      wall.position.z = -0.5;
+        new THREE.ExtrudeGeometry(wallShape(g.shape, CELL, CELL, HOLE_Y), { depth: CELL * 0.6, bevelEnabled: false, curveSegments: 24 }),
+        new THREE.MeshStandardMaterial({ map: M.blockTex, color: SHAPE_INFO[g.shape].color, roughness: 0.75 }));
+      wall.position.z = -CELL * 0.3;
       wall.castShadow = wall.receiveShadow = true;
       const frame = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(frameShape(g.shape, HOLE_Y), { depth: 1.1, bevelEnabled: false, curveSegments: 24 }),
-        new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.6, clippingPlanes: clip }));
-      frame.position.z = -0.55;
+        new THREE.ExtrudeGeometry(frameShape(g.shape, HOLE_Y), { depth: CELL * 0.65, bevelEnabled: false, curveSegments: 24 }),
+        new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.6 }));
+      frame.position.z = -CELL * 0.325;
       grp.add(wall, frame);
-      grp.position.set(g.x, 0, -g.s);
-      this.world.add(grp);
+      grp.position.copy(at(g));
+      grp.rotation.y = rotFor(g);
+      W.add(grp);
       return grp;
     });
 
-    // sliding crates
-    this.blockObjs = st.blocks.map((b) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(b.size, b.size, b.size), M.crate);
-      m.position.set(0, b.size / 2, -b.s);
+    // doors (B buttons open D doors; P plates hold H doors open)
+    const doorMat = (color) => new THREE.MeshStandardMaterial({ map: M.blockTex, color, roughness: 0.6 });
+    const mkDoor = (cell, color) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(CELL, CELL, CELL * 0.5), doorMat(color));
+      m.position.copy(at(cell, CELL / 2));
+      m.rotation.y = rotFor(cell);
       m.castShadow = m.receiveShadow = true;
-      this.world.add(m);
+      W.add(m);
+      return m;
+    };
+    this.doorObjs = st.doors.map((d) => mkDoor(d, '#e86a3a'));
+    this.holdObjs = st.holds.map((d) => mkDoor(d, '#3a86ff'));
+    this.buttonObjs = st.buttons.map((b) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.3, 24), new THREE.MeshStandardMaterial({ color: '#e86a3a', roughness: 0.4 }));
+      m.position.copy(at(b, 0.15));
+      m.castShadow = true;
+      W.add(m);
+      return m;
+    });
+    this.plateObjs = st.plates.map((pl) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 1.5), new THREE.MeshStandardMaterial({ color: '#3a86ff', roughness: 0.4 }));
+      m.position.copy(at(pl, 0.08));
+      m.receiveShadow = true;
+      W.add(m);
       return m;
     });
 
-    // finish: a glowing gate of gold light over the gold tiles
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(Math.ceil(W), 4, 0.2),
-      new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.28, depthWrite: false }));
-    glow.position.set(0, 2, -st.length);
-    this.world.add(glow);
+    // crates
+    for (const cr of lv.crates) {
+      cr.mesh = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.8, 1.8), M.crate);
+      cr.mesh.position.copy(at(cr, 0.9));
+      cr.mesh.castShadow = cr.mesh.receiveShadow = true;
+      W.add(cr.mesh);
+    }
+
+    // gems
+    const gemGeo = new THREE.OctahedronGeometry(0.4, 0);
+    this.gemObjs = st.gems.map((g, i) => {
+      const m = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({ color: ['#2ee6d6', '#ff4fa3', '#ffd23f'][i % 3], emissive: ['#0fb5a8', '#d6337f', '#e0a400'][i % 3], emissiveIntensity: 0.5, roughness: 0.2, flatShading: true }));
+      m.scale.y = 1.4;
+      m.position.copy(at(g, 0.9));
+      m.castShadow = true;
+      m.userData.cell = g;
+      W.add(m);
+      return m;
+    });
+
+    // checkpoint flags
+    this.flagObjs = st.checks.map((cp) => {
+      const grp = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8), new THREE.MeshStandardMaterial({ color: '#f6f3ec' }));
+      pole.position.set(-0.6, 1.1, -0.6);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
+      cloth.position.set(-0.15, 1.85, -0.6);
+      grp.add(pole, cloth);
+      grp.position.copy(at(cp));
+      grp.userData = { cell: cp, cloth };
+      grp.traverse((o) => { o.castShadow = true; });
+      W.add(grp);
+      return grp;
+    });
+
+    // spikes
+    const coneGeo = new THREE.ConeGeometry(0.22, 0.7, 6);
+    const spikeMat = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.6, roughness: 0.3 });
+    this.spikeObjs = st.spikes.map((sp) => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 1.9), new THREE.MeshStandardMaterial({ color: '#6b6359', roughness: 0.8 }));
+      base.position.copy(at(sp, 0.04));
+      base.receiveShadow = true;
+      const tips = new THREE.Group();
+      for (let i = 0; i < 9; i++) {
+        const m = new THREE.Mesh(coneGeo, spikeMat);
+        m.position.set(((i % 3) - 1) * 0.6, 0.35, (Math.floor(i / 3) - 1) * 0.6);
+        m.castShadow = true;
+        tips.add(m);
+      }
+      tips.position.copy(at(sp, -0.6));
+      W.add(base, tips);
+      return { tips, cell: sp };
+    });
+
+    // rolling boulders
+    this.moverObjs = st.movers.map((mv) => {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(BOULDER_R, 1), M.rock);
+      m.castShadow = true;
+      W.add(m);
+      return m;
+    });
+
+    // exit portal
+    this.portalObjs = st.finish.map((f) => {
+      const grp = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.12, 12, 40), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb703', emissiveIntensity: 0.8 }));
+      ring.position.y = 1.2;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 3, 24, 1, true),
+        new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.25, depthWrite: false, side: THREE.DoubleSide }));
+      beam.position.y = 1.5;
+      grp.add(ring, beam);
+      grp.position.copy(at(f));
+      grp.userData.ring = ring;
+      W.add(grp);
+      return grp;
+    });
   }
 
-  // ---------- simulation ----------
-  holeX(g) { return g.x + g.amp * Math.sin(this.t * g.freq + g.phase); }
-  blockX(b) { return b.x + b.amp * Math.sin(this.t * b.freq + b.phase); }
-  msg(text, kind) { this.ui.onMessage?.(text, kind); }
+  // ---------- level rules ----------
+  crateAt(r, c) { return this.lv.crates.find((k) => !k.sunk && k.r === r && k.c === c); }
+  isVoid(r, c) { return this.stage.at(r, c) === ' ' && !this.lv.filled.has(key(r, c)); }
+  spikeUp(cell) { return (this.t + cell.r * 0.35 + cell.c * 0.12) % SPIKE_PERIOD < SPIKE_UP; }
 
-  knock(toS, why) {
+  moverPos(mv) {
+    const L = (mv.to - mv.from) * CELL;
+    let d = 0;
+    if (L > 0) {
+      const u = (this.t * BOULDER_SPEED + -mv.from * CELL) % (2 * L);
+      d = (u < L ? u : 2 * L - u) + mv.from * CELL;
+    }
+    const base = this.center(mv);
+    return mv.axis === 'x' ? { x: base.x + d, z: base.z, dir: 1 } : { x: base.x, z: base.z + d, dir: 1 };
+  }
+
+  // What stops the player entering cell (r,c)? false when free.
+  blocker(r, c) {
+    const ch = this.stage.at(r, c), lv = this.lv;
+    if (SOLID.has(ch)) return 'wall';
+    if (this.crateAt(r, c)) return 'crate';
+    if (GATES[ch]) return GATES[ch] !== this.shape ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
+    if (ch === 'D' && !lv.pressed) return 'wall';
+    if (ch === 'H' && !lv.held) return 'wall';
+    return false;
+  }
+
+  cellsUnder(x, z) {
+    const out = [];
+    for (let r = idx(z - PR); r <= idx(z + PR); r++) for (let c = idx(x - PR); c <= idx(x + PR); c++) out.push([r, c]);
+    return out;
+  }
+
+  // Move along one axis; returns what blocked us (or null).
+  moveAxis(axis, delta) {
+    if (!delta) return null;
     const p = this.p;
-    p.s = toS; p.kb = 9; p.stun = 0.45; p.v = 0;
+    const nx = axis === 'x' ? p.x + delta : p.x, nz = axis === 'z' ? p.z + delta : p.z;
+    const inside = new Set(this.cellsUnder(p.x, p.z).map(([r, c]) => key(r, c)));
+    for (const [r, c] of this.cellsUnder(nx, nz)) {
+      if (inside.has(key(r, c))) continue; // already overlapping it: let the player walk out
+      const b = this.blocker(r, c);
+      if (b) return { r, c, b };
+    }
+    p.x = nx; p.z = nz;
+    return null;
+  }
+
+  tryPush(cr, dr, dc, remote = false) {
+    if (cr.anim) return false;
+    const tr = cr.r + dr, tc = cr.c + dc, ch = this.stage.at(tr, tc), lv = this.lv;
+    const fills = this.isVoid(tr, tc);
+    if (!fills && (SOLID.has(ch) || GATES[ch] || this.crateAt(tr, tc) || (ch === 'D' && !lv.pressed) || (ch === 'H' && !lv.held))) return false;
+    const from = [cr.r, cr.c];
+    cr.anim = { from: cr.mesh.position.clone(), t: 0, sink: fills };
+    cr.r = tr; cr.c = tc;
+    if (fills) { cr.sunk = true; lv.filled.add(key(tr, tc)); }
+    if (!remote) {
+      sfx.push?.();
+      if (fills) this.msg('Crate bridge!', 'good');
+      if (this.shared) this.ui.onAct?.({ a: 'push', f: from, to: [tr, tc] });
+    }
+    return true;
+  }
+
+  press(remote = false) {
+    if (this.lv.pressed) return;
+    this.lv.pressed = true;
+    if (!remote) {
+      sfx.pass();
+      this.msg('Click! A door opened', 'good');
+      if (this.shared) this.ui.onAct?.({ a: 'button' });
+    }
+  }
+
+  collectGem(i, remote = false) {
+    const g = this.stage.gems[i], k = key(g.r, g.c);
+    if (this.lv.gems.has(k)) return;
+    this.lv.gems.add(k);
+    const m = this.gemObjs[i];
+    m.visible = false;
+    this.burst(m.position, '#ffffff');
+    if (!remote) {
+      sfx.gem?.();
+      if (this.shared) this.ui.onAct?.({ a: 'gem', i });
+    }
+  }
+
+  // actions from teammates in a shared (team) world
+  applyAct(a) {
+    if (!this.lv) return;
+    if (a.a === 'button') this.press(true);
+    else if (a.a === 'gem' && this.stage.gems[a.i]) this.collectGem(a.i, true);
+    else if (a.a === 'push' && Array.isArray(a.f) && Array.isArray(a.to)) {
+      const cr = this.crateAt(a.f[0], a.f[1]);
+      if (cr) { cr.anim = null; this.tryPush(cr, a.to[0] - a.f[0], a.to[1] - a.f[1], true); }
+    }
+  }
+
+  respawn(why) {
+    const p = this.p, c = this.center(this.lv.check);
+    p.x = c.x; p.z = c.z; p.y = 0; p.vx = p.vz = p.vy = 0; p.stun = 0.5; p.grounded = true;
     this.shake = 0.35;
+    this.pop = 1;
     sfx.crash();
     this.msg(why, 'bad');
   }
 
   step(dt) {
-    const p = this.p, st = this.stage, d = st.def, inp = this.input;
-    const half = st.width / 2 - R;
+    const p = this.p, st = this.stage, lv = this.lv, inp = this.input;
 
-    let target = d.speed * (inp.up ? BOOST : inp.down ? 0.55 : 1);
-    if (p.stun > 0) { p.stun -= dt; target = 0; }
-    p.v += (target - p.v) * Math.min(1, dt * (p.stun > 0 ? 10 : 3));
-    let ds = p.v * dt;
-    if (p.kb > 0) { ds -= p.kb * dt; p.kb = Math.max(0, p.kb - dt * 30); }
-    const prevS = p.s;
-    p.s += ds;
-    this.ds = ds;
+    // input -> velocity (camera looks north, so "up" is -z)
+    let ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0) + this.stick.x;
+    let iz = (inp.down ? 1 : 0) - (inp.up ? 1 : 0) + this.stick.y;
+    const len = Math.hypot(ix, iz);
+    if (len > 1) { ix /= len; iz /= len; }
+    if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
+    const k = Math.min(1, dt * 14);
+    p.vx += (ix * SPEED - p.vx) * k;
+    p.vz += (iz * SPEED - p.vz) * k;
+    if (len > 0.15) p.face = Math.atan2(-ix, -iz);
 
-    const steer = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    p.vx += (steer * STEER - p.vx) * Math.min(1, dt * 12);
-    p.x = Math.max(-half, Math.min(half, p.x + p.vx * dt));
+    // horizontal movement with collisions
+    let pushing = false;
+    for (const axis of ['x', 'z']) {
+      const v = axis === 'x' ? p.vx : p.vz;
+      const hit = this.moveAxis(axis, v * dt);
+      if (!hit) continue;
+      if (axis === 'x') p.vx = 0; else p.vz = 0;
+      const want = axis === 'x' ? ix : iz;
+      if (hit.b === 'crate' && Math.abs(want) > 0.5) {
+        const cr = this.crateAt(hit.r, hit.c), cc = this.center(cr);
+        const off = axis === 'x' ? Math.abs(p.z - cc.z) : Math.abs(p.x - cc.x);
+        if (off < 0.8) {
+          pushing = true;
+          lv.pushT += dt;
+          if (lv.pushT > 0.15) {
+            const s = Math.sign(want);
+            if (this.tryPush(cr, axis === 'z' ? s : 0, axis === 'x' ? s : 0)) lv.pushT = -0.1;
+          }
+        }
+      } else if (hit.b === 'gate' && this.t > lv.hintAt) {
+        lv.hintAt = this.t + 1.6;
+        this.msg(`Morph into a ${SHAPE_INFO[GATES[st.at(hit.r, hit.c)]].label} to fit`, 'bad');
+        this.ui.onNeed?.(GATES[st.at(hit.r, hit.c)]);
+      }
+    }
+    if (!pushing) lv.pushT = 0;
+    // gently centre the player in a gate's opening while passing through
+    const r0 = idx(p.z), c0 = idx(p.x), here = st.at(r0, c0);
+    if (GATES[here] || here === 'D' || here === 'H') {
+      const g = st.gates.find((q) => q.r === r0 && q.c === c0) || st.doors.concat(st.holds).find((q) => q.r === r0 && q.c === c0);
+      const cc = this.center({ r: r0, c: c0 });
+      if (g?.axis === 'z') p.x += (cc.x - p.x) * Math.min(1, dt * 8);
+      else p.z += (cc.z - p.z) * Math.min(1, dt * 8);
+    }
 
+    // jumping and falling
     if (inp.jump && p.grounded && !p.jumpLock) { p.vy = JUMP; p.grounded = false; p.jumpLock = true; sfx.jump(); }
     if (!inp.jump) p.jumpLock = false;
     p.vy -= GRAVITY * dt;
     p.y += p.vy * dt;
-    const overGap = st.gaps.some((g) => p.s > g.s0 + 0.35 && p.s < g.s1 - 0.35);
-    if (!overGap && p.y <= 0 && p.y > -0.6) {
-      if (!p.grounded && p.vy < -6) this.pop = -0.6; // squash on landing
+    const supported = !this.isVoid(r0, c0);
+    if (supported && p.y <= 0 && p.y > -0.6) {
+      if (!p.grounded && p.vy < -5) this.pop = -0.5;
       p.y = 0; p.vy = 0; p.grounded = true;
     } else p.grounded = false;
+    if (p.y < -6) return this.respawn('Whoops! Press Space to jump gaps');
 
-    if (p.y < -7) {
-      const g = st.gaps.find((g) => p.s > g.s0 - 2 && p.s < g.s1 + 2) || { s0: p.s };
-      p.s = g.s0 - 5; p.y = 0; p.vy = 0; p.v = 0; p.stun = 0.4; p.grounded = true;
-      sfx.crash();
-      this.msg('Fell! Jump the gaps (Space)', 'bad');
-      return;
+    // things you touch
+    const low = p.y < 0.5;
+    if (low && here === 'B') this.press();
+    if (here === 'C' && (lv.check.r !== r0 || lv.check.c !== c0)) {
+      lv.check = { r: r0, c: c0 };
+      for (const f of this.flagObjs) f.userData.cloth.material.color.set(f.userData.cell.r === r0 && f.userData.cell.c === c0 ? '#ff5a5f' : '#ffffff');
+      sfx.pass();
+      this.msg('Checkpoint!', 'good');
     }
-
-    // sliding blocks: bump into them, or land on top
-    for (const b of st.blocks) {
-      const bx = this.blockX(b), h = b.size / 2 + 0.55;
-      if (Math.abs(p.s - b.s) < h && Math.abs(p.x - bx) < h) {
-        if (p.y > b.size - 0.45 && p.vy <= 0) { p.y = b.size; p.vy = 0; p.grounded = true; }
-        else if (p.y < b.size) this.knock(b.s - h - 0.05, 'Bonk! Dodge or hop the blocks');
-      }
+    st.gems.forEach((g, i) => {
+      const c = this.center(g);
+      if (!lv.gems.has(key(g.r, g.c)) && Math.hypot(p.x - c.x, p.z - c.z) < 0.95 && p.y < 1.6) this.collectGem(i);
+    });
+    if (low && here === '^' && this.spikeUp({ r: r0, c: c0 })) return this.respawn('Ouch! Time the spikes');
+    for (const mv of st.movers) {
+      const m = this.moverPos(mv);
+      if (Math.hypot(p.x - m.x, p.z - m.z) < BOULDER_R + 0.45 && p.y < 1.2) return this.respawn('Bonk! Dodge the boulders');
     }
-
-    // shape walls
-    const g = st.gates[p.gate];
-    if (g && prevS < g.s && p.s >= g.s) {
-      const fitShape = this.shape === g.shape;
-      const fitPos = Math.abs(p.x - this.holeX(g)) < TOL && p.y < 0.45;
-      if (fitShape && fitPos) {
-        p.gate++;
-        this.burst(g);
-        sfx.pass();
-        this.msg(['Nice!', 'Perfect fit!', 'Shape on!', 'Smooth!', 'Clean!'][p.gate % 5], 'good');
-      } else {
-        this.knock(g.s - 0.6, fitShape ? 'Missed the hole!' : `Wrong shape: be a ${SHAPE_INFO[g.shape].label}`);
-      }
-    }
-
-    if (p.s >= st.length) {
+    if (here === 'F') {
       this.mode = 'done';
       sfx.finish();
-      this.ui.onFinish?.({ time: this.t, index: st.index });
+      this.ui.onFinish?.({ time: this.t, index: st.index, gems: lv.gems.size, total: st.gems.length });
     }
   }
 
-  burst(g) {
-    const m = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(frameShape(g.shape, 0), { depth: 0.1, bevelEnabled: false }),
-      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1 }));
-    m.position.set(this.holeX(g), HOLE_Y, -g.s);
+  // plates are held by a crate, by you, or (in a shared team world) by a teammate
+  updateHeld() {
+    const st = this.stage, lv = this.lv;
+    const on = (x, z, pl) => idx(z) === pl.r && idx(x) === pl.c;
+    lv.held = st.plates.some((pl) =>
+      lv.crates.some((k) => !k.sunk && k.r === pl.r && k.c === pl.c) ||
+      (this.p && on(this.p.x, this.p.z, pl)) ||
+      (this.shared && [...this.remotes.values()].some((rm) => rm.has && on(rm.target.x, rm.target.z, pl))));
+  }
+
+  burst(pos, color = '#ffffff') {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true }));
+    m.position.copy(pos);
+    m.rotation.x = Math.PI / 2;
     this.world.add(m);
     this.fx.push({ m, life: 0.5 });
   }
@@ -370,22 +600,24 @@ export class Game {
   addRemote(id, info) {
     this.removeRemote(id);
     const g = new THREE.Group(), piece = new THREE.Group();
+    piece.position.y = R;
     g.add(piece);
     fillPiece(piece, info.profile, info.profile.shape, true);
     const color = info.team === 'red' ? '#ff5a5f' : info.team === 'blue' ? '#3a86ff' : info.profile.color;
     const lab = labelSprite(info.name, color);
-    lab.position.y = 1.5;
+    lab.position.y = 2.1;
     g.add(lab);
     g.visible = false;
     this.scene.add(g);
-    this.remotes.set(id, { g, piece, lab, profile: info.profile, shape: info.profile.shape, target: new THREE.Vector3(), has: false, s: 0 });
+    this.remotes.set(id, { g, piece, profile: info.profile, shape: info.profile.shape, target: new THREE.Vector3(), has: false });
   }
 
-  updateRemote(id, [s, x, y, si]) {
+  updateRemote(id, [x, z, y, si]) {
     const r = this.remotes.get(id);
     if (!r) return;
-    r.s = s;
-    r.target.set(x, y, -s);
+    const dx = x - r.target.x, dz = z - r.target.z;
+    if (r.has && Math.hypot(dx, dz) > 0.05) r.piece.rotation.y = Math.atan2(-dx, -dz);
+    r.target.set(x, y, z);
     if (!r.has) { r.g.position.copy(r.target); r.has = true; r.g.visible = true; }
     const sh = SHAPES[si];
     if (sh && sh !== r.shape) { r.shape = sh; fillPiece(r.piece, r.profile, sh, true); }
@@ -402,6 +634,43 @@ export class Game {
   clearRemotes() { for (const id of [...this.remotes.keys()]) this.removeRemote(id); }
 
   // ---------- frame loop ----------
+  animateLevel(dt) {
+    const lv = this.lv, st = this.stage, t = this.t, now = this.clock.elapsedTime;
+    this.updateHeld();
+    lv.door += ((lv.pressed ? 0 : 1) - lv.door) * Math.min(1, dt * 4);
+    lv.hold += ((lv.held ? 0 : 1) - lv.hold) * Math.min(1, dt * 6);
+    this.doorObjs.forEach((m) => { m.position.y = CELL / 2 - (1 - lv.door) * (CELL + 0.05); });
+    this.holdObjs.forEach((m) => { m.position.y = CELL / 2 - (1 - lv.hold) * (CELL + 0.05); });
+    this.buttonObjs.forEach((m) => { m.scale.y = lv.pressed ? 0.3 : 1; m.position.y = lv.pressed ? 0.05 : 0.15; });
+    this.plateObjs.forEach((m) => { m.position.y = lv.held ? 0.02 : 0.08; });
+    for (const cr of lv.crates) {
+      const to = this.center(cr);
+      if (cr.anim) {
+        cr.anim.t = Math.min(1, cr.anim.t + dt / 0.18);
+        const y = cr.anim.sink ? 0.9 - cr.anim.t * 1.9 : 0.9;
+        cr.mesh.position.set(cr.anim.from.x + (to.x - cr.anim.from.x) * cr.anim.t, y, cr.anim.from.z + (to.z - cr.anim.from.z) * cr.anim.t);
+        if (cr.anim.t >= 1) cr.anim = null;
+      }
+    }
+    this.gemObjs.forEach((m, i) => { m.rotation.y = now * 2 + i; m.position.y = 0.9 + Math.sin(now * 3 + i) * 0.15; });
+    for (const s of this.spikeObjs) {
+      const up = this.spikeUp(s.cell);
+      const ph = (t + s.cell.r * 0.35 + s.cell.c * 0.12) % SPIKE_PERIOD;
+      const warn = !up && ph > SPIKE_PERIOD - 0.35; // peek out just before rising
+      const want = up ? 0 : warn ? -0.4 : -0.7;
+      s.tips.position.y += (want - s.tips.position.y) * Math.min(1, dt * 20);
+    }
+    st.movers.forEach((mv, i) => {
+      const m = this.moverPos(mv), o = this.moverObjs[i];
+      const prev = o.position.clone();
+      o.position.set(m.x, BOULDER_R, m.z);
+      const d = o.position.clone().sub(prev);
+      o.rotation.x += d.z / BOULDER_R;
+      o.rotation.z -= d.x / BOULDER_R;
+    });
+    this.portalObjs.forEach((g) => { g.userData.ring.rotation.y = now * 1.5; });
+  }
+
   frame() {
     const raw = this.clock.getDelta();
     const dt = Math.min(raw, 0.05);
@@ -419,7 +688,7 @@ export class Game {
       const c = this.camera;
       c.position.set(Math.sin(this.orbit) * 8.5, 5, Math.cos(this.orbit) * 8.5);
       c.lookAt(0, 0.3, 0);
-      this.butterflies.update(dt, now, new THREE.Vector3(0, 0, 2), 3.5, 2);
+      this.butterflies.update(dt, now, new THREE.Vector3(0, 0, 0), 4);
     } else if (this.stage) {
       const p = this.p;
       if (this.mode === 'countdown') {
@@ -433,44 +702,45 @@ export class Game {
       } else if (this.mode === 'play') {
         this.t += dt;
         this.step(dt);
-      } else if (this.mode === 'done') {
-        p.v *= 0.98; p.s += p.v * dt * 0.5; this.ds = p.v * dt * 0.5;
       }
+      this.animateLevel(dt);
 
-      this.stage.gates.forEach((g, i) => { if (g.amp) this.gateObjs[i].position.x = this.holeX(g); });
-      this.stage.blocks.forEach((b, i) => { this.blockObjs[i].position.x = this.blockX(b); });
+      // the player: face the walking direction, bob while walking
+      this.playerGroup.position.set(p.x, p.y + R, p.z);
+      const moving = Math.hypot(p.vx, p.vz);
+      p.walk += moving * dt * 2.2;
+      if (p.grounded && moving > 0.5) this.playerGroup.position.y += Math.abs(Math.sin(p.walk)) * 0.18;
+      let dr = p.face - this.pieceGroup.rotation.y;
+      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      this.pieceGroup.rotation.y += dr * Math.min(1, dt * 12);
 
-      this.playerGroup.position.set(p.x, p.y + R, -p.s);
-      this.pieceGroup.rotation.z = -p.vx * 0.035;
-      if (this.shape === 'sphere') this.pieceGroup.rotation.x -= (this.ds || 0) / R;
-
+      // camera: high three-quarter view that follows the player
       const c = this.camera;
       const shake = this.shake > 0 ? (this.shake -= dt, this.shake * 0.4) : 0;
-      // high three-quarter view, looking down over the walls at the track ahead
-      const want = new THREE.Vector3(p.x * 0.45 + (Math.random() - 0.5) * shake, 7.2 + p.y * 0.3, -p.s + 8.5);
-      c.position.lerp(want, 1 - Math.exp(-dt * 8));
-      c.lookAt(p.x * 0.6, 0, -p.s - 7);
-      this.butterflies.update(dt, now, new THREE.Vector3(0, 0, -p.s), this.stage.width / 2 + 2, 25);
-      this.sun.position.set(p.x + 8, 20, -p.s + 8);
-      this.sun.target.position.set(p.x, 0, -p.s - 6);
+      const [up, back] = this.portrait ? [19, 14] : [15, 11.5];
+      const want = new THREE.Vector3(p.x + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + back);
+      c.position.lerp(want, 1 - Math.exp(-dt * 6));
+      c.lookAt(c.position.x, 0, c.position.z - back - 1);
+      this.sun.position.set(p.x + 10, 24, p.z + 12);
+      this.sun.target.position.set(p.x, 0, p.z);
+      this.butterflies.update(dt, now, new THREE.Vector3(p.x, 0, p.z), 9);
 
       if ((this.hudTimer -= dt) <= 0) {
         this.hudTimer = 0.1;
-        const g = this.stage.gates[p.gate];
-        this.ui.onHud?.({ t: this.t, prog: Math.min(1, p.s / this.stage.length), next: g?.shape, dist: g ? Math.max(0, g.s - p.s) : 0, s: p.s });
+        let need = null, best = 4.5;
+        for (const g of this.stage.gates) {
+          const cc = this.center(g), d = Math.hypot(cc.x - p.x, cc.z - p.z);
+          if (d < best) { best = d; need = g.shape; }
+        }
+        this.ui.onHud?.({ t: this.t, gems: this.lv.gems.size, total: this.stage.gems.length, need });
       }
       if (this.online && this.mode !== 'countdown' && (this.netTimer -= dt) <= 0) {
         this.netTimer = 1 / 15;
-        this.ui.onState?.([+p.s.toFixed(2), +p.x.toFixed(2), +p.y.toFixed(2), SHAPES.indexOf(this.shape)]);
+        this.ui.onState?.([+p.x.toFixed(2), +p.z.toFixed(2), +p.y.toFixed(2), SHAPES.indexOf(this.shape)]);
       }
     }
 
-    for (const r of this.remotes.values()) {
-      r.g.position.lerp(r.target, 1 - Math.exp(-dt * 12));
-      // hide racers between you and the camera so they don't block the view
-      const me = this.p?.s ?? 0;
-      r.g.visible = r.has && !(r.s < me - 1.2 && r.s > me - 9);
-    }
+    for (const r of this.remotes.values()) r.g.position.lerp(r.target, 1 - Math.exp(-dt * 12));
 
     this.fx = this.fx.filter((f) => {
       f.life -= dt;

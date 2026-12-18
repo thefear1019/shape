@@ -1,6 +1,6 @@
 # Shape
 
-A 3D shape-shifting runner for the web. Design your own shape, then race down a floating track and **morph into the right shape to fit through the hole in each wall**. Jump the gaps, dodge sliding blocks, and play solo, in teams or head-to-head, with live chat.
+A 3D shape-shifting adventure on floating voxel islands. Design your own shape, then **walk freely around each level** to reach the exit portal: morph into the right shape to slip through shape gates, push crates, press buttons, hold pressure plates, jump gaps, time the spikes and dodge rolling boulders. Play solo for stars, or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -14,31 +14,43 @@ Open http://localhost:3000. To play with friends on the same Wi-Fi, they open `h
 Solo works by opening the page even with no server (for example from a static host). Team, Competition and chat need `npm start` running.
 
 ## Look
-A bright voxel world: the track is a floating island of grass-topped dirt blocks with stone paths, grassy ledges with round trees, distant floating islands, clouds and butterflies. Walls are block walls in the colour of the shape they need, and the finish line is a strip of gold blocks. The camera looks down from a high three-quarter angle so you can see over the walls.
+A bright voxel world: each level is a floating island of grass-topped dirt blocks with hedge walls, stone paths, trees, distant islands, clouds and butterflies, seen from a high three-quarter camera that follows you.
 
 ## How to play
 
 | Action | Keyboard | Touch |
 |---|---|---|
-| Steer | A / D or ← / → | ◀ ▶ buttons |
-| Boost / brake | W / S | Boost button |
+| Walk | WASD or arrow keys | Joystick (bottom left) |
 | Jump | Space | Jump button |
 | Morph | 1–6, or Q / E to cycle | Shape bar |
+| Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |
 | Chat | Enter | Chat button |
 | Quit | Esc | Quit button |
 
-Each wall is the colour of the shape it needs, and the HUD shows the **next** shape and how far away it is. Hit a wall with the wrong shape, or miss the hole, and you bounce back.
+### What's in a level
+| Thing | What it does |
+|---|---|
+| Shape gate | A coloured block wall with a shaped hole. Only that shape fits; the HUD shows the gate's shape when you're near one. |
+| Gap | Open sky. Jump across a one-block gap; fall in and you go back to your last flag. |
+| Checkpoint flag | Touch it to respawn there. |
+| Button (orange) | Step on it once to open every orange door. |
+| Pressure plate (blue) | Opens blue doors only while something stands on it: a crate, you, or a teammate. |
+| Crate | Walk into it to push it. Push one into a hole to make a bridge. |
+| Spikes | Rise and fall on a rhythm. They peek out just before rising. You can jump over them. |
+| Boulder | Rolls back and forth. Don't get hit. |
+| Gem | Collect them all for a star. |
+| Exit portal | The gold ring. Reach it to finish. |
 
 ### Your shape
 Name, home shape (Cube, Ball, Prism, Star, Hex, Gem), any colour, finish (Matte, Glossy, Metal, Neon) and eyes on or off. Saved in your browser and shown to other players.
 
 ### Modes
-- **Solo**: 8 stages, from *First Steps* to *Chaos Core*. Earn 1–3 stars by time; a star unlocks the next stage. Best times are saved.
-- **Competition**: up to 8 players race the same stage; first across the line wins. Points by place: 10, 8, 6, 5, 4, 3, 2, 1.
-- **Team**: Red vs Blue. Same points; the team with more total wins. Players can switch team in the room.
+- **Solo**: 6 levels, from *Meadow Gates* to *Sky Citadel*. Stars: 1 for finishing, 1 for collecting every gem, 1 for beating the par time. Finishing a level unlocks the next.
+- **Competition**: up to 8 players, each in their own copy of the level, race to the portal. Points by place: 10, 8, 6, 5, 4, 3, 2, 1.
+- **Team**: Red vs Blue. **Teammates share one world**: a button, crate push or gem from one teammate happens for the whole team, and a teammate can stand on a plate to hold a door open for you. Same points; the team with more total wins. Players can switch team in the room.
 
-Create a room, share its 4-letter code (or pick it from the open-rooms list), the host picks the stage and starts. Other racers appear as see-through ghosts with name tags (no collisions). The race ends when everyone finishes, 30 s after the first finisher, or at a time limit.
+Create a room, share its 4-letter code (or pick it from the open-rooms list), the host picks the level and starts. Other players appear as see-through ghosts with name tags. The race ends when everyone finishes, 45 s after the first finisher, or at a time limit.
 
 ### Music
 Generated live in the browser (no audio files): a calm theme in the menus, and a race track during play. Each stage has its own key, tempo and melody, and later stages are faster and busier. Music and sound effects each have an on/off button (saved). Browsers only start audio after your first click or key press.
@@ -55,17 +67,17 @@ server.js            Static file server + WebSocket rooms, races, chat (Node, `w
 public/index.html    Screens: menu, stages, lobby, room, HUD, results, chat
 public/style.css
 public/js/main.js    UI glue, profile, progress, chat, online flow
-public/js/game.js    Three.js scene, physics, camera, walls, remote ghosts
-public/js/world.js   Voxel floating-island scenery: grass/dirt/stone blocks, trees, clouds, butterflies
+public/js/game.js    Three.js scene, free movement + collisions, level objects and rules, camera, ghosts
+public/js/world.js   Voxel floating-island scenery built from a level map: blocks, trees, clouds, butterflies
 public/js/shapes.js  The 6 shapes: one outline drives piece, wall hole and icon
-public/js/stages.js  Stage list + seeded generator (shared with the server)
+public/js/stages.js  The level maps + parser (shared with the server)
 public/js/net.js     WebSocket client with auto-reconnect
 public/js/audio.js   Synth music + sound effects (no audio files)
 public/manifest.webmanifest, sw.js, icon.svg   Installable web app (PWA)
 ```
 
-### Adding a stage
-Add an entry to `STAGES` in `public/js/stages.js`: `speed`, track `width`, how many `shapes`, counts of `gates`, `gaps` and `blocks`, `moving` (share of gates whose hole slides), `space` between obstacles and a `seed`. The layout is generated from the seed, so every player and the server build the same stage.
+### Adding a level
+Levels are text maps in `STAGES` in `public/js/stages.js`, one character per 2×2 block (the legend is at the top of the file). Give each a `name`, `blurb`, `par` time in seconds and a `seed` (used for its music). Shape gates and doors need walls on both sides. Keep the outer edge as walls or open sky.
 
 ## Turning it into an app later
 - **Already installable**: served over HTTPS (or localhost), browsers offer "Install app" / "Add to Home Screen" via the manifest and service worker.
@@ -74,5 +86,5 @@ Add an entry to `STAGES` in `public/js/stages.js`: `speed`, track `width`, how m
 - Three.js loads from the jsDelivr CDN through the import map in `index.html`. For a fully offline app, `npm i three@0.170.0` and point the import map at a local copy.
 
 ## Notes and next steps
-- Positions are reported by each player's browser (the server only rejects impossible finish times), which is fine among friends; a public game would want server-side validation.
-- Ideas: accounts and a global leaderboard, co-op stages that need two shapes at once, a stage editor, more shapes (heart, cross), reporting and a word filter for public chat.
+- Positions and team actions are reported by each player's browser (the server only checks message shapes and rejects impossible finish times), which is fine among friends; a public game would want server-side validation.
+- Ideas: a level editor, more levels, keys and locked chests, accounts and a global leaderboard, reporting and a word filter for public chat.

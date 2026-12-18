@@ -1,6 +1,6 @@
 import { Game } from './game.js';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, parTimes } from './stages.js';
+import { STAGES, starsFor } from './stages.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 
@@ -21,7 +21,8 @@ const FINISHES = [['matte', 'Matte'], ['glossy', 'Glossy'], ['metal', 'Metal'], 
 let profile = store.get('shape.profile', null) || {
   name: 'Player' + Math.floor(Math.random() * 900 + 100), shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true,
 };
-const progress = store.get('shape.progress', { best: {}, stars: {} });
+const progress = store.get('shape.levels', { best: {}, stars: {}, gems: {} });
+progress.gems ||= {};
 
 const state = { screen: 'menu', solo: null, room: null, myId: null, wantMode: 'race', states: {} };
 
@@ -29,8 +30,9 @@ const state = { screen: 'menu', solo: null, room: null, myId: null, wantMode: 'r
 let game;
 try {
   game = new Game($('view'), {
-    onHud, onMessage: toast, onCount, onFinish, onShape,
+    onHud, onMessage: toast, onCount, onFinish, onShape, onNeed,
     onState: (p) => net.send('state', { p }),
+    onAct: (a) => net.send('act', a),
   });
 } catch (err) {
   $('loading').innerHTML = '<b>Shape</b><span>Your browser could not start 3D graphics (WebGL).</span>';
@@ -102,7 +104,7 @@ function renderStages() {
     return `<button class="stage" data-i="${i}" ${unlocked(i) ? '' : 'disabled'}>
       <span class="num">${i + 1}</span><b>${esc(s.name)}</b><small>${esc(s.blurb)}</small>
       <span class="stars">${starStr(stars)}</span>
-      <small>${best ? 'Best ' + fmt(best) : unlocked(i) ? 'Not played yet' : 'Earn a star on stage ' + i + ' to unlock'}</small>
+      <small>${best ? `Best ${fmt(best)} · par ${fmt(s.par)}` : unlocked(i) ? `Not played yet · par ${fmt(s.par)}` : 'Finish level ' + i + ' to unlock'}</small>
     </button>`;
   }).join('');
 }
@@ -113,7 +115,7 @@ $('stageGrid').addEventListener('click', (e) => {
 function startSolo(i) {
   state.solo = i;
   $('hStage').textContent = STAGES[i].name;
-  $('hPlace').textContent = '';
+  $('restartBtn').hidden = false;
   game.start(i, { countdown: 3 });
   music.play('race', i);
   show('game');
@@ -139,26 +141,28 @@ addEventListener('keydown', (e) => {
   if (state.screen === 'game' && $('results').hidden) quit();
 });
 
-function onFinish({ time, index }) {
+function onFinish({ time, index, gems, total }) {
   if (state.room) {
     net.send('finish', { time });
     toast(`Finished in ${fmt(time)}! Waiting for the others…`, 'good', 3000);
     return;
   }
   setTimeout(() => music.play('menu'), 1200);
-  const stars = starsFor(index, time);
+  const stars = starsFor(index, time, gems, total);
+  progress.gems[index] = Math.max(progress.gems[index] || 0, gems);
   const prevBest = progress.best[index];
   const isBest = !prevBest || time < prevBest;
   if (isBest) progress.best[index] = time;
   progress.stars[index] = Math.max(progress.stars[index] || 0, stars);
-  store.set('shape.progress', progress);
-  const par = parTimes(index);
+  store.set('shape.levels', progress);
+  const par = STAGES[index].par;
   const next = index + 1 < STAGES.length && unlocked(index + 1);
-  setTimeout(() => showResults(`Stage ${index + 1} clear!`,
+  const tick = (ok) => (ok ? '★' : '<i>★</i>');
+  setTimeout(() => showResults(`Level ${index + 1} clear!`,
     `<p class="big">${fmt(time)}</p><p class="bigstars">${starStr(stars)}</p>
-     <p class="sub">${isBest ? (prevBest ? 'New best time!' : 'First clear!') : 'Best ' + fmt(prevBest)}
-     · ★★★ under ${fmt(par.three)} · ★★ under ${fmt(par.two)}</p>`,
-    [['Retry', () => startSolo(index), 'alt'], ...(next ? [['Next stage', () => startSolo(index + 1)]] : []), ['Stages', () => { game.showroom(); renderStages(); show('stages'); }, 'alt']]), 900);
+     <p class="sub">${isBest ? (prevBest ? 'New best time!' : 'First clear!') : 'Best ' + fmt(prevBest)}</p>
+     <p class="sub checks">${tick(true)} Reached the portal · ${tick(gems >= total)} Gems ${gems}/${total} · ${tick(time <= par)} Under par ${fmt(par)}</p>`,
+    [['Retry', () => startSolo(index), 'alt'], ...(next ? [['Next level', () => startSolo(index + 1)]] : []), ['Levels', () => { game.showroom(); renderStages(); show('stages'); }, 'alt']]), 900);
 }
 
 function showResults(title, body, actions) {
@@ -188,21 +192,20 @@ $('shapebar').addEventListener('pointerdown', (e) => {
 function onShape(shape) {
   for (const b of $('shapebar').children) b.classList.toggle('on', b.dataset.s === shape);
 }
-let lastNext = null;
+let lastNeed = null;
 function onHud(h) {
   $('hTime').textContent = fmt(h.t);
-  $('hProg').style.width = (h.prog * 100).toFixed(1) + '%';
-  if (h.next !== lastNext) {
-    lastNext = h.next;
-    $('hNext').innerHTML = h.next ? iconSVG(h.next) : '';
+  $('hGems').textContent = `${h.gems}/${h.total}`;
+  // a shape gate is nearby: show which shape it needs and pulse that button
+  if (h.need !== lastNeed) {
+    lastNeed = h.need;
+    $('hNeedBox').hidden = !h.need;
+    $('hNeed').innerHTML = h.need ? iconSVG(h.need, '#ffffff') : '';
   }
-  $('hDist').textContent = h.next ? Math.round(h.dist) + 'm' : 'Finish';
-  for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === h.next && b.dataset.s !== game.shape && h.dist < 30);
-  if (state.room) {
-    const all = [h.s, ...Object.entries(state.states).filter(([id]) => +id !== state.myId).map(([, p]) => p[0])];
-    const place = all.filter((s) => s > h.s).length + 1;
-    $('hPlace').textContent = `${place}/${all.length}`;
-  }
+  for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === h.need && b.dataset.s !== game.shape);
+}
+function onNeed(shape) {
+  for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === shape);
 }
 function onCount(text) {
   const c = $('count');
@@ -219,7 +222,28 @@ function toast(text, kind = 'info', ms = 1100) {
   toastTimer = setTimeout(() => { t.className = kind; }, ms);
 }
 
-// touch controls (pointer events, multi-touch safe)
+// touch controls: a virtual joystick + jump button (pointer events, multi-touch safe)
+{
+  const joy = $('joy'), knob = joy.firstElementChild;
+  let id = null;
+  const move = (e) => {
+    const r = joy.getBoundingClientRect(), rad = r.width / 2;
+    let x = (e.clientX - r.left - rad) / rad, y = (e.clientY - r.top - rad) / rad;
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    knob.style.transform = `translate(${x * rad * 0.6}px,${y * rad * 0.6}px)`;
+    game.setStick(Math.abs(x) < 0.15 ? 0 : x, Math.abs(y) < 0.15 ? 0 : y);
+  };
+  const end = (e) => { if (e.pointerId !== id) return; id = null; knob.style.transform = ''; game.setStick(0, 0); };
+  joy.addEventListener('pointerdown', (e) => { e.preventDefault(); id = e.pointerId; joy.setPointerCapture(id); move(e); });
+  joy.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  joy.addEventListener('pointerup', end);
+  joy.addEventListener('pointercancel', end);
+}
+$('restartBtn').addEventListener('click', () => { if (!state.room && state.solo != null) startSolo(state.solo); });
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyR' && state.screen === 'game' && !state.room && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) startSolo(state.solo);
+});
 document.querySelectorAll('#touch button').forEach((b) => {
   const set = (v) => (e) => { e.preventDefault(); game.setInput(b.dataset.in, v); b.classList.toggle('down', v); };
   b.addEventListener('pointerdown', set(true));
@@ -330,10 +354,13 @@ net.on('start', (m) => {
   state.states = {};
   for (const p of state.room.players) if (p.id !== state.myId) game.addRemote(p.id, p);
   $('hStage').textContent = STAGES[m.stage].name;
-  game.start(m.stage, { online: true, countdown: 3 });
+  $('restartBtn').hidden = true;
+  game.start(m.stage, { online: true, shared: m.mode === 'team', countdown: 3 });
   music.play('race', m.stage);
   show('game');
 });
+
+net.on('act', (m) => game.applyAct(m));
 
 net.on('states', (m) => {
   state.states = m.p;

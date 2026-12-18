@@ -3,6 +3,7 @@
 // stages stay fast. Shared textures/materials are flagged `keep` so clearing a stage
 // doesn't dispose them.
 import * as THREE from 'three';
+import { CELL, SOLID } from './stages.js';
 
 // Deterministic 0..1 hash for per-block variation.
 export function hash(a, b, c = 0) {
@@ -130,12 +131,13 @@ function instanced(geo, mat, items, parent, { cast = false, receive = true } = {
 
 // Collects blocks, trees, rocks and clouds, then builds a few InstancedMeshes.
 export class Scenery {
-  constructor() { this.blocks = {}; this.trees = []; this.rocks = []; this.clouds = []; }
-  block(type, x, y, z, t = 1) { (this.blocks[type] ||= []).push({ x, y, z, t }); }
+  // size: edge length of one block (1 for the menu island, CELL for level maps)
+  constructor(size = 1) { this.size = size; this.blocks = {}; this.trees = []; this.rocks = []; this.clouds = []; }
+  block(type, x, y, z, t = 1) { (this.blocks[type] ||= []).push({ x, y, z, t, s: this.size }); }
   // a column: top block at y (centre), then `depth` dirt blocks under it
   column(type, x, y, z, depth, k = 0) {
     this.block(type, x, y, z, 0.92 + hash(x * 7, z * 3, k) * 0.14);
-    for (let d = 1; d <= depth; d++) this.block('dirt', x, y - d, z, 0.82 + hash(x, z, d + k) * 0.2);
+    for (let d = 1; d <= depth; d++) this.block('dirt', x, y - d * this.size, z, 0.82 + hash(x, z, d + k) * 0.2);
   }
   tree(x, y, z, s = 1) { this.trees.push({ x, y, z, s }); }
   rock(x, y, z, s = 1) { this.rocks.push({ x, y: y + 0.15 * s, z, s, ry: Math.random() * 6 }); }
@@ -143,13 +145,14 @@ export class Scenery {
 
   // small round floating island with an optional tree
   island(cx, cy, cz, r, withTree = true) {
+    const k = this.size;
     for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) {
       const d = Math.hypot(x, z);
       if (d > r + 0.3) continue;
-      this.column('grass', cx + x, cy, cz + z, Math.max(1, Math.round((r - d) * 1.4 + 1)));
+      this.column('grass', cx + x * k, cy, cz + z * k, Math.max(1, Math.round((r - d) * 1.4 + 1)));
     }
-    if (withTree) this.tree(cx, cy + 0.5, cz, 0.9 + Math.random() * 0.5);
-    if (r > 1 && Math.random() < 0.7) this.rock(cx + 1, cy + 0.5, cz - 1, 0.8);
+    if (withTree) this.tree(cx, cy + k / 2, cz, (0.9 + Math.random() * 0.5) * k);
+    if (r > 1 && Math.random() < 0.7) this.rock(cx + k, cy + k / 2, cz - k, 0.8 * k);
   }
 
   build(parent) {
@@ -176,52 +179,51 @@ export class Scenery {
   }
 }
 
-// Builds the stage's floating track, ledges with trees beside it, distant islands and clouds.
-export function buildStageScenery(st, parent) {
-  const sc = new Scenery();
-  const ncol = Math.ceil(st.width), half = (ncol - 1) / 2;
-  const inGap = (k) => st.gaps.some((g) => k + 0.5 > g.s0 && k + 0.5 < g.s1);
-  const nearGate = (k) => st.gates.some((g) => Math.abs(g.s - k) < 3.5);
-
-  for (let k = -8; k < st.length + 10; k++) {
-    if (inGap(k)) continue;
-    const z = -(k + 0.5);
-    for (let c = 0; c < ncol; c++) {
-      const x = c - half;
-      const finish = k >= Math.floor(st.length) - 1 && k <= Math.floor(st.length) + 1;
-      const start = k >= -2 && k <= 1;
-      const path = hash(Math.floor(k / 3), Math.floor(c / 2), 3) < 0.13;
-      const edge = Math.min(c, ncol - 1 - c);
-      const depth = Math.min(6, 1 + Math.floor(edge * 1.3 + hash(k, c, 7) * 2.2));
-      sc.column(finish ? 'gold' : start || path ? 'stone' : 'grass', x, -0.5, z, depth, k);
+// Builds a level map as a floating voxel island: hedge walls, grass/stone floors,
+// dirt underneath that gets deeper away from the edges, trees on some hedges,
+// plus distant islands and clouds.
+export function buildMapScenery(st, parent) {
+  const sc = new Scenery(CELL);
+  const { W, H, at } = st;
+  // distance (in cells) from the island edge, so the underside tapers like a floating rock
+  const dist = Array.from({ length: H }, () => Array(W).fill(99));
+  const q = [];
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    if (at(r, c) === ' ') continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => at(r + dr, c + dc) === ' ')) { dist[r][c] = 0; q.push([r, c]); }
+  }
+  while (q.length) {
+    const [r, c] = q.shift();
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nr = r + dr, nc = c + dc;
+      if (at(nr, nc) !== ' ' && dist[nr]?.[nc] > dist[r][c] + 1) { dist[nr][nc] = dist[r][c] + 1; q.push([nr, nc]); }
     }
   }
-
-  // grassy ledges beside the track (some raised), with trees and rocks
-  let seed = st.index * 977 + 13;
-  const rnd = () => hash(seed++, 91, 7);
-  for (let k = 2; k < st.length; k += 3 + Math.floor(rnd() * 4)) {
-    for (const side of [-1, 1]) {
-      if (rnd() > 0.6 || nearGate(k)) continue;
-      const w = 1 + Math.floor(rnd() * 3), len = 2 + Math.floor(rnd() * 4), up = rnd() < 0.4 ? 1 : 0;
-      for (let i = 0; i < w; i++) for (let j = 0; j < len; j++) {
-        if (nearGate(k + j)) continue;
-        const x = side * ((ncol + 1) / 2 + i);
-        sc.column('grass', x, up - 0.5, -(k + j + 0.5), 2 + up + Math.floor(rnd() * 2), k);
-        if (i === w - 1 && j === 1 && rnd() < 0.75) sc.tree(x, up, -(k + j + 0.5), 0.8 + rnd() * 0.6);
-        else if (rnd() < 0.08) sc.rock(x, up, -(k + j + 0.5), 0.6 + rnd() * 0.6);
-      }
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = at(r, c);
+    if (ch === ' ') continue;
+    const x = c * CELL, z = r * CELL;
+    const depth = 1 + Math.min(4, dist[r][c] + (hash(r, c, 3) < 0.4 ? 1 : 0));
+    if (SOLID.has(ch)) {
+      sc.column('grass', x, CELL / 2, z, depth + 1, r * 31 + c);
+      // trees only on the outer hedges (never the near/south edge) so they don't hide the player
+      const h = hash(r, c, 11), outer = r === 0 || c === 0 || c === W - 1;
+      if (outer && r < H - 1 && h < 0.45) sc.tree(x, CELL, z, 1.3 + hash(r, c, 5) * 0.5);
+      else if (h < 0.1) sc.rock(x, CELL, z, 0.9 + hash(r, c, 6) * 0.5);
+    } else {
+      const top = ch === ',' || ch === 'S' ? 'stone' : ch === 'F' ? 'gold' : 'grass';
+      sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
     }
   }
-
-  // distant floating islands and clouds
-  for (let s = -20; s < st.length + 80; s += 14 + rnd() * 14) {
-    const side = rnd() < 0.5 ? -1 : 1;
-    sc.island(Math.round(side * (st.width / 2 + 9 + rnd() * 22)), Math.round(-6 + rnd() * 10), -Math.round(s), 1 + Math.floor(rnd() * 3));
+  // distant islands and clouds around the map
+  const cx = ((W - 1) * CELL) / 2, cz = ((H - 1) * CELL) / 2, rad = Math.max(W, H) * CELL * 0.75;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + hash(i, 1) * 0.4, d = rad + 8 + hash(i, 2) * 18;
+    sc.island(Math.round(cx + Math.cos(a) * d), Math.round(-8 + hash(i, 3) * 10), Math.round(cz + Math.sin(a) * d), 1 + Math.floor(hash(i, 4) * 2));
   }
-  for (let s = -30; s < st.length + 120; s += 10 + rnd() * 12) {
-    const side = rnd() < 0.5 ? -1 : 1;
-    sc.cloud(side * (6 + rnd() * 40), -14 + rnd() * 26 * (rnd() < 0.5 ? 1 : -0.3), -s, 1 + rnd() * 1.6);
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, d = rad + hash(i, 7) * 30;
+    sc.cloud(cx + Math.cos(a) * d, -16 + hash(i, 8) * 14, cz + Math.sin(a) * d, 1.5 + hash(i, 9) * 1.5);
   }
   sc.build(parent);
 }
@@ -262,11 +264,11 @@ export class Butterflies {
       this.list.push({ g, l, r, home: new THREE.Vector3(), phase: Math.random() * 10, speed: 0.6 + Math.random() * 0.6, placed: false });
     }
   }
-  // keep butterflies around `center`; area = half-width of the zone
-  update(dt, t, center, area, ahead = 0) {
+  // keep butterflies fluttering around `center`; area = half-width of the zone
+  update(dt, t, center, area) {
     for (const b of this.list) {
-      if (!b.placed || b.home.z > center.z + 6 || b.home.z < center.z - ahead - area * 2) {
-        b.home.set(center.x + (Math.random() - 0.5) * area * 2, 0.6 + Math.random() * 1.6, center.z - Math.random() * (ahead + area));
+      if (!b.placed || Math.abs(b.home.x - center.x) > area * 1.6 || Math.abs(b.home.z - center.z) > area * 1.6) {
+        b.home.set(center.x + (Math.random() - 0.5) * area * 2, 0.6 + Math.random() * 1.6, center.z + (Math.random() - 0.5) * area * 2);
         b.placed = true;
         b.g.position.copy(b.home);
       }

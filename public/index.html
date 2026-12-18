@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Shape</title>
-<meta name="claude:search" content="Shape is a 3D shape-shifting runner game. Pick and customise your own shape, colour and finish, then race down a floating track and morph into the right shape to fit through holes in each wall, jumping gaps and dodging sliding blocks. Play solo for stars across eight stages, or team and competition races with live chat when run with its server. Similar to hole-in-the-wall and endless runner games.">
+<meta name="claude:search" content="Shape is a 3D shape-shifting adventure game on floating voxel islands. Customise your own shape and colour, then walk freely around each level, morphing to fit through shape gates, pushing crates, pressing buttons, jumping gaps and dodging spikes and boulders to reach the exit portal. Play solo for stars, or team and competition races with live chat when run with its server. Similar to block puzzle adventure games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f7fb0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -44,9 +44,9 @@
 
   <div class="card modes">
     <h2>Play</h2>
-    <button class="mode" data-mode="solo"><b>Solo</b><span>8 stages · beat the clock for stars</span></button>
-    <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · points by finishing place</span></button>
-    <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races for first</span></button>
+    <button class="mode" data-mode="solo"><b>Solo</b><span>6 island levels · gems, puzzles and stars</span></button>
+    <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · teammates share doors, crates and gems</span></button>
+    <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races to the exit portal</span></button>
     <p class="net" id="netStatus"></p>
     <div class="audio">
       <button class="btn alt small" id="musicBtn" aria-pressed="true">Music on</button>
@@ -54,13 +54,13 @@
     </div>
   </div>
 
-  <p class="keys"><b>Move</b> A/D or ←/→ · <b>Boost</b> W · <b>Brake</b> S · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Music</b> M</p>
+  <p class="keys"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Music</b> M</p>
 </section>
 
 <!-- STAGE SELECT -->
 <section id="stages" class="screen" hidden>
   <div class="panel card">
-    <div class="bar"><button class="btn alt" data-back="menu">Back</button><h2>Solo stages</h2></div>
+    <div class="bar"><button class="btn alt" data-back="menu">Back</button><h2>Solo levels</h2></div>
     <div class="grid" id="stageGrid"></div>
   </div>
 </section>
@@ -99,7 +99,7 @@
       <button class="btn alt small" id="copyCode">Copy code</button>
     </div>
     <p class="sub" id="roomMode"></p>
-    <label class="field">Stage <select id="roomStage"></select></label>
+    <label class="field">Level <select id="roomStage"></select></label>
     <div id="roomPlayers" class="teams"></div>
     <div class="actions">
       <button class="btn" id="startRace">Start race</button>
@@ -111,19 +111,18 @@
 <!-- HUD -->
 <div id="hud" hidden>
   <div class="top">
-    <div class="pill"><span id="hStage"></span><b id="hTime">0.00</b><span id="hPlace"></span></div>
-    <div class="prog"><i id="hProg"></i></div>
-    <div class="pill next"><span>Next</span><span id="hNext" class="ico"></span><span id="hDist"></span></div>
+    <div class="pill"><span id="hStage"></span><b id="hTime">0.00</b></div>
+    <div class="pill need" id="hNeedBox" hidden><span>Gate</span><span id="hNeed" class="ico"></span></div>
+    <div class="pill gems"><span class="ico gem-ico"></span><b id="hGems">0/0</b></div>
   </div>
   <div class="hudbtns">
     <button class="btn alt small" id="quitBtn">Quit</button>
+    <button class="btn alt small" id="restartBtn">Restart</button>
     <button class="btn alt small" id="hudMusic" aria-pressed="true">Music on</button>
   </div>
   <div id="shapebar"></div>
   <div id="touch">
-    <button data-in="left" aria-label="Left">◀</button>
-    <button data-in="right" aria-label="Right">▶</button>
-    <button data-in="up" aria-label="Boost" class="boost">Boost</button>
+    <div id="joy" aria-label="Move"><i></i></div>
     <button data-in="jump" aria-label="Jump" class="jump">Jump</button>
   </div>
 </div>

@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { STAGES, SHAPES, minTime, buildStage } from './public/js/stages.js';
+import { STAGES, SHAPES, minTime } from './public/js/stages.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_ROOM = 8;
-const FINISH_GRACE = 30_000;       // race ends this long after the first finisher
+const FINISH_GRACE = 45_000;       // race ends this long after the first finisher
 const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 const FINISHES = ['matte', 'glossy', 'metal', 'neon'];
 
@@ -119,9 +119,8 @@ function startRace(room) {
   room.countTimer = setTimeout(() => {
     if (!rooms.has(room.code)) return;
     room.status = 'racing';
-    const st = buildStage(room.stage);
-    // hard limit: generous multiple of a no-boost run
-    room.race.deadline = Date.now() + (st.length / st.def.speed) * 4000 + 30_000;
+    // hard limit: a generous multiple of the level's par time
+    room.race.deadline = Date.now() + STAGES[room.stage].par * 5000 + 30_000;
     pushRoom(room);
   }, 3000);
 }
@@ -138,9 +137,9 @@ function endRace(room) {
   const ms = members(room);
   const fin = room.race.finishes;
   const ranking = ms
-    .map((c) => ({ id: c.id, name: c.profile.name, color: c.profile.color, shape: c.profile.shape, team: c.team, time: fin.get(c.id) ?? null, s: c.state?.[0] ?? 0 }))
-    .sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity) || b.s - a.s);
-  ranking.forEach((r, i) => { r.points = r.time != null ? POINTS[i] ?? 0 : 0; delete r.s; });
+    .map((c) => ({ id: c.id, name: c.profile.name, color: c.profile.color, shape: c.profile.shape, team: c.team, time: fin.get(c.id) ?? null }))
+    .sort((a, b) => (a.time ?? Infinity) - (b.time ?? Infinity));
+  ranking.forEach((r, i) => { r.points = r.time != null ? POINTS[i] ?? 0 : 0; });
   let teams = null;
   if (room.mode === 'team') {
     teams = { red: 0, blue: 0 };
@@ -219,6 +218,17 @@ wss.on('connection', (ws) => {
       case 'state':
         if (room && room.status !== 'lobby' && Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) c.state = m.p;
         break;
+      case 'act': {
+        // Team mode: teammates share one world, so pass doors, crate pushes and gems on to them.
+        if (!room || room.mode !== 'team' || room.status === 'lobby') break;
+        const cell = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n) < 100);
+        let act = null;
+        if (m.a === 'button') act = { a: 'button' };
+        else if (m.a === 'gem' && Number.isInteger(m.i) && m.i >= 0 && m.i < 100) act = { a: 'gem', i: m.i };
+        else if (m.a === 'push' && cell(m.f) && cell(m.to)) act = { a: 'push', f: m.f, to: m.to };
+        if (act) sendAll(members(room).filter((o) => o !== c && o.team === c.team), { t: 'act', ...act });
+        break;
+      }
       case 'finish': {
         if (!room || room.status !== 'racing' || room.race.finishes.has(c.id)) break;
         const time = Number(m.time);
