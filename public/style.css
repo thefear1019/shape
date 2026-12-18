@@ -473,3 +473,66 @@ body.boss #target{display:none}
   html.docscroll #menu{pointer-events:auto}
 }
 @media(max-width:880px),(pointer:coarse){html.docscroll .screen:not([hidden]){padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px)}}
+
+/* ---------- phone HUD: a clean screen ----------
+   top: gems · ☰ · chat; then health/ammo/money and XP; right: minimap + item column;
+   left: quests chip and known shapes; bottom: joystick and a tidy button cluster */
+#moreBtn{display:none}
+@media(pointer:coarse),(max-width:600px){
+  body.playing #hud .top{padding:max(10px,env(safe-area-inset-top)) 108px 0 10px}
+  #hud .pill{padding:4px 10px;gap:5px;border-radius:12px}#hud .pill b{font-size:16px;min-width:0}#hud .pill span{font-size:12px}
+  #moreBtn{display:block;position:absolute;right:62px;top:max(10px,env(safe-area-inset-top));width:42px;height:36px;border:0;border-radius:12px;background:rgba(16,28,36,.62);color:#fff;font-size:20px;pointer-events:auto;backdrop-filter:blur(6px)}
+  body.playing #chatBtn{top:max(10px,env(safe-area-inset-top));right:10px;min-height:36px;height:36px;padding:0 10px;font-size:13px;border-radius:12px}
+  body.playing #chat{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}
+  .hudbtns{display:none;top:calc(max(10px,env(safe-area-inset-top)) + 44px);left:auto;right:10px;flex-direction:column;gap:6px;background:rgba(16,28,36,.8);padding:8px;border-radius:14px;z-index:6}
+  body.hudmore .hudbtns{display:flex}
+  .hudbtns .btn{min-width:9em;min-height:38px;font-size:15px}
+  #hudSettings{display:block!important}
+  /* health, ammo and money in one slim row, XP under it */
+  #cbar{left:10px;right:10px;transform:none;width:auto;top:calc(max(10px,env(safe-area-inset-top)) + 46px);justify-content:flex-start;flex-wrap:nowrap;gap:5px}
+  #cbar .hp{padding:3px 8px;border-radius:10px}#cbar .hp .bar{width:64px;height:8px}#cbar .hp b{font-size:13px}
+  #cbar .wpn{padding:3px 8px;border-radius:10px}#cbar .wpn span{display:none}#cbar .wpn b{font-size:15px}#cbar .wpn b small{font-size:11px}
+  #cbar .money{font-size:14px;padding:3px 8px;border-radius:10px}
+  #cArmor{display:none!important}
+  #xp{top:calc(max(10px,env(safe-area-inset-top)) + 80px);left:10px;transform:none;padding:2px 8px;font-size:11px;gap:6px;border-radius:10px}
+  #xp b{font-size:13px}#xp .bar{width:90px;height:6px}#xp{--bx:0}
+  /* right column: minimap, then items */
+  #minimap{top:calc(max(10px,env(safe-area-inset-top)) + 80px);right:10px;width:84px;height:84px;border-width:2px}
+  #cbar .row{position:fixed;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 172px);flex-direction:column;gap:6px;flex-basis:auto;width:auto}
+  #cbar .qitem{width:44px;height:44px;padding:0;border-radius:50%;justify-content:center;position:relative}
+  #cbar .qitem .ic{width:22px;height:22px}
+  #cbar .qitem b{position:absolute;right:-3px;bottom:-3px;font-size:11px;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:#fff;color:#1b2030;text-align:center;padding:0 3px}
+  #cbar .qitem.bag b{display:none}
+  #cbar .qitem.none{opacity:.4}
+  #shopBtn{top:calc(max(10px,env(safe-area-inset-top)) + 324px);right:8px;left:auto;transform:none;min-height:34px;padding:0 10px;font-size:13px}
+  #buffs{top:calc(max(10px,env(safe-area-inset-top)) + 364px);right:10px;left:auto}
+  /* left: quests chip, one quest at a time */
+  #quests{top:calc(max(10px,env(safe-area-inset-top)) + 108px);left:10px;width:min(210px,52vw);gap:4px}
+  #quests h4{font-size:11px}
+  #quests .qhead button{padding:2px 7px}
+  #quests.open .quest~.quest{display:none}
+  #quests .quest{padding:5px 8px}
+  /* boss / target bar sits under the XP row in the middle */
+  #target,#bossbar{top:calc(max(10px,env(safe-area-inset-top)) + 108px);left:50%;width:auto}
+  #bossbar{width:46vw;padding:3px 8px;gap:0 6px}#bossbar b{font-size:13px}#bossbar small,#bossbar span{font-size:10px}#bossbar .bar{height:8px}
+  body.boss #quests{top:calc(max(10px,env(safe-area-inset-top)) + 160px)}
+  /* shapes: only the ones you know, small, up the left side above the joystick */
+  body.world #shapebar{left:12px;transform:none;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 176px);flex-direction:column-reverse;gap:6px}
+  body.world #shapebar button{width:40px;height:40px;padding:5px;border-radius:12px}
+  body.world #shapebar button.on{transform:translateX(6px)}
+  body.world #shapebar button.locked{display:none}
+  /* action buttons: one compact cluster */
+  #touch button{background:rgba(16,28,36,.42)}
+  #touch .jump{width:78px;height:78px;right:14px;bottom:max(22px,env(safe-area-inset-bottom));font-size:16px;background:rgba(255,90,95,.62)}
+  body.world #touch .fire{right:104px;bottom:max(14px,env(safe-area-inset-bottom));width:62px;height:62px;font-size:14px;background:rgba(230,57,70,.62)}
+  body.world #touch .tskill{right:18px;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 90px);width:58px;height:58px;background:rgba(123,47,247,.68)}
+  body.world #touch .tskill svg{width:26px;height:26px}
+  body.world #touch .tcrouch{right:92px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 74px);width:48px;height:48px;font-size:11px;background:rgba(58,134,255,.62)}
+  #joy{width:120px;height:120px;background:rgba(16,28,36,.25);border-width:2px}
+  #talkBtn{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 120px)}
+}
+@media(pointer:coarse),(max-width:600px){#joy i{width:50px;height:50px;margin:-25px}}
+@media(pointer:coarse),(max-width:600px){
+  #shopBtn{background:rgba(16,28,36,.7);color:#fff;box-shadow:none;border-radius:12px}
+  body.world #touch .tcrouch{right:100px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px)}
+}

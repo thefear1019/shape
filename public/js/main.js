@@ -151,6 +151,10 @@ function quit() {
   }
 }
 $('quitBtn').addEventListener('click', quit);
+// phones: Menu, Music and Settings hide behind one button
+const setMore = (on) => { document.body.classList.toggle('hudmore', on); $('moreBtn').setAttribute('aria-expanded', on); };
+$('moreBtn').addEventListener('click', () => setMore(!document.body.classList.contains('hudmore')));
+document.querySelector('.hudbtns').addEventListener('click', () => setMore(false));
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (!$('dialog').hidden) { closeDialog(); return; }
@@ -651,7 +655,8 @@ function checkQuests(sv) {
   }
   renderQuests(sv);
 }
-let questMode = store.get('shape.questMode', 'open'); // 'min', 'open' (next 3) or 'all'
+const phone = matchMedia('(pointer:coarse),(max-width:600px)').matches;
+let questMode = store.get('shape.questMode', phone ? 'min' : 'open'); // 'min', 'open' (next 3) or 'all'
 const openHints = new Set();
 let lastQuestSv = null;
 function renderQuests(sv) {
