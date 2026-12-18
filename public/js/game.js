@@ -141,6 +141,10 @@ export class Game {
     this.gfxPick = (() => { try { return localStorage.getItem(GFX_KEY) || 'auto'; } catch { return 'auto'; } })();
     if (!GFX[this.gfxPick]) this.gfxPick = 'auto';
     this.fps = { t: 0, n: 0, slow: 0, value: 60 };
+    // camera: 'third' (behind you, turn with the mouse or a drag) or 'top' (the classic high view)
+    this.view = (() => { try { return localStorage.getItem('shape.view') || 'third'; } catch { return 'third'; } })();
+    if (this.view !== 'top') this.view = 'third';
+    this.yaw = 0; this.pitch = 0.42; this.sens = 1;
 
     this.world = new THREE.Group();
     sc.add(this.world);
@@ -171,6 +175,26 @@ export class Game {
     this.showroom();
     r.setAnimationLoop(() => this.frame());
   }
+
+  setView(v) {
+    this.view = v === 'top' ? 'top' : 'third';
+    try { localStorage.setItem('shape.view', this.view); } catch { /* no storage */ }
+    if (this.view === 'top' && document.pointerLockElement) document.exitPointerLock();
+    this.resize();
+  }
+  get third() { return this.view === 'third'; }
+  // turn the camera (third person)
+  turn(dx, dy) {
+    this.yaw -= dx * 0.0042 * this.sens;
+    this.pitch = Math.max(0.12, Math.min(1.15, this.pitch + dy * 0.003 * this.sens));
+  }
+  // joystick/keys -> a world direction (rotated by the camera in third person)
+  toWorld(ix, iz) {
+    if (!this.third) return [ix, iz];
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
+    return [ix * c + iz * s, -ix * s + iz * c];
+  }
+  forward() { return { dx: -Math.sin(this.yaw), dz: -Math.cos(this.yaw) }; }
 
   // graphics: 'auto', 'low', 'medium' or 'high'
   setGraphics(pick) {
@@ -256,9 +280,27 @@ export class Game {
       const cb = this.combat;
       if (cb) Object.assign(cb.mouse, { on: true, x: this.mouseNdc.x, y: this.mouseNdc.y, at: this.t });
     };
-    cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') setMouse(e); });
+    const playing = () => (this.mode === 'play' || this.mode === 'countdown') && !this.paused && this.stage;
+    const locked = () => document.pointerLockElement === cv;
+    // third person: moving the mouse turns the camera; click to lock the mouse for full turns (Esc frees it)
+    cv.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') {
+        setMouse(e);
+        if (this.third && playing() && (e.movementX || e.movementY)) this.turn(e.movementX, e.movementY);
+      } else if (this.drag && e.pointerId === this.drag.id && this.third) {
+        this.turn((e.clientX - this.drag.x) * 1.5, (e.clientY - this.drag.y) * 1.5);
+        this.drag.x = e.clientX; this.drag.y = e.clientY;
+      }
+    });
+    // phones: drag anywhere on the open screen to turn
+    cv.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && !this.drag) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+    const endDrag = (e) => { if (this.drag?.id === e.pointerId) this.drag = null; };
+    addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+    document.addEventListener('pointerlockchange', () => { if (!locked()) this.unlockedAt = performance.now(); });
     cv.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || !this.combat) return;
+      if (e.pointerType !== 'mouse') return;
+      if (this.third && playing() && !locked() && e.button === 0) { try { cv.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here */ } }
+      if (!this.combat) return;
       setMouse(e);
       if (e.button === 0) this.combat.mouse.down = true;
       else if (e.button === 2 && this.mode === 'play' && !this.paused) { e.preventDefault(); this.combat.skill(); }
@@ -330,6 +372,7 @@ export class Game {
 
   // Arena level. opts: { online, shared (teammates share doors, crates and gems), countdown }
   start(index, opts = {}) {
+    this.yaw = 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = false;
     this.known = null;
     this.load(buildStage(index), opts);
@@ -339,6 +382,7 @@ export class Game {
 
   // The open world. save: what startWorld/getSave stored last time (or null for a new game).
   startWorld(save, opts = {}) {
+    this.yaw = 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = true;
     const sv = save || {};
     this.known = new Set(['cube', this.profile.shape]);
@@ -787,6 +831,7 @@ export class Game {
     if (this.paused) ix = iz = 0;
     const len = Math.hypot(ix, iz);
     if (len > 1) { ix /= len; iz /= len; }
+    [ix, iz] = this.toWorld(ix, iz);
     if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
     const touchRun = Math.hypot(this.stick.x, this.stick.y) > 0.95;
     const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1) * (1 + (this.combat?.mod.speed || 0));
@@ -1116,6 +1161,9 @@ export class Game {
       this.pieceGroup.rotation.y += dt * 0.7;
       this.playerGroup.position.y = 0.25 + Math.sin(now * 2) * 0.1;
       const c = this.camera;
+      if (document.pointerLockElement) document.exitPointerLock();
+      const tf = this.portrait ? 62 : 50;
+      if (c.fov !== tf) { c.fov = tf; c.updateProjectionMatrix(); }
       c.position.set(Math.sin(this.orbit) * 8.5, 5, Math.cos(this.orbit) * 8.5);
       c.lookAt(0, 0.3, 0);
       this.butterflies.update(dt, now, new THREE.Vector3(0, 0, 0), 4);
@@ -1146,9 +1194,31 @@ export class Game {
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       this.pieceGroup.rotation.y += dr * Math.min(1, dt * 12);
 
-      // camera: high three-quarter view that follows the player
       const c = this.camera;
       const shake = this.shake > 0 ? (this.shake -= dt, this.shake * 0.4) : 0;
+      if (this.paused && document.pointerLockElement) document.exitPointerLock();
+      if (this.third) {
+        // third person: behind you, turned by the mouse or a drag; the Longshot zooms in
+        const zm = this.combat?.zoom || 0, f = this.forward();
+        const fov = (this.portrait ? 72 : 60) * (1 - zm * 0.5);
+        if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
+        const tx = p.x + f.dx * zm * 3, ty = p.y + 1.2, tz = p.z + f.dz * zm * 3;
+        const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
+        const ox = Math.sin(this.yaw) * cp, oy = sp, oz = Math.cos(this.yaw) * cp;
+        let d = this.portrait ? 8.5 : 7;
+        // don't let hedges and walls get between you and the camera
+        for (let t = 0.8; t < d; t += 0.25) {
+          const y = ty + oy * t, ch = this.stage.at(idx(tz + oz * t), idx(tx + ox * t));
+          if (y < 2.6 && (ch === '#' || ch === 'T' || ch === 'R' || ch === 'n')) { d = Math.max(1.2, t - 0.4); break; }
+        }
+        this.camD = this.camD == null ? d : this.camD + (d - this.camD) * Math.min(1, dt * (d < this.camD ? 20 : 4));
+        const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
+        c.position.set(tx + ox * this.camD + jx, ty + oy * this.camD + jy, tz + oz * this.camD);
+        c.lookAt(tx, ty, tz);
+      } else {
+      const tf = this.portrait ? 62 : 50;
+      if (c.fov !== tf) { c.fov = tf; c.updateProjectionMatrix(); }
+      // camera: high three-quarter view that follows the player
       let [up, back] = this.portrait ? [19, 14] : [15, 11.5];
       // Longshot scope: pull back and look ahead along your aim
       const zm = this.combat?.zoom || 0, av = this.combat?.aimVec;
@@ -1157,6 +1227,8 @@ export class Game {
       const want = new THREE.Vector3(p.x + ax + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + az + back);
       c.position.lerp(want, 1 - Math.exp(-dt * 6));
       c.lookAt(c.position.x, 0, c.position.z - back - 1);
+      }
+      this.ui.onReticle?.();
       this.sun.position.set(p.x + 10, 24, p.z + 12);
       this.sun.target.position.set(p.x, 0, p.z);
       this.butterflies.update(dt, now, new THREE.Vector3(p.x, 0, p.z), 9);

@@ -387,7 +387,22 @@ export class Combat {
 
   aim() {
     const g = this.g, p = g.p;
-    if (this.mouse.on && this.g.t - this.mouse.at < 4) {
+    // third person with a mouse: shoot where the camera looks, nudged onto an enemy close to that line
+    if (g.third && this.mouse.on && g.t - this.mouse.at < 30) {
+      const f = g.forward(), range = WEAPONS[this.weapon].melee ? 4 : WEAPONS[this.weapon].range;
+      let best = null, bs = 0.22;
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        const ex = e.x - p.x, ez = e.z - p.z, d = Math.hypot(ex, ez);
+        if (d > range || d < 0.1) continue;
+        const off = Math.acos(Math.max(-1, Math.min(1, (ex * f.dx + ez * f.dz) / d)));
+        const slack = bs + Math.atan(e.def.r / d);
+        if (off < slack && this.lineOfSight(p.x, p.z, e.x, e.z)) { bs = off - Math.atan(e.def.r / d) + 0.0001; best = e; }
+      }
+      if (best) { const dx = best.x - p.x, dz = best.z - p.z, d = Math.hypot(dx, dz) || 1; return { dx: dx / d, dz: dz / d, target: best }; }
+      return f;
+    }
+    if (!g.third && this.mouse.on && this.g.t - this.mouse.at < 4) {
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(this.mouse.x, this.mouse.y), g.camera);
       const hit = new THREE.Vector3();
@@ -560,7 +575,7 @@ export class Combat {
         g.tryPush(cr, dr, dc);
       }
     } else if (shape === 'sphere') {
-      let ix = (g.input.right ? 1 : 0) - (g.input.left ? 1 : 0) + g.stick.x, iz = (g.input.down ? 1 : 0) - (g.input.up ? 1 : 0) + g.stick.y;
+      let [ix, iz] = g.toWorld((g.input.right ? 1 : 0) - (g.input.left ? 1 : 0) + g.stick.x, (g.input.down ? 1 : 0) - (g.input.up ? 1 : 0) + g.stick.y);
       const l = Math.hypot(ix, iz);
       if (l < 0.2) { ix = fx; iz = fz; } else { ix /= l; iz /= l; }
       p.slide = 0.42 + (lv - 1) * 0.08; p.sdx = ix; p.sdz = iz; p.face = Math.atan2(-ix, -iz);
@@ -1006,7 +1021,7 @@ export class Combat {
     if (g.paused || g.mode !== 'play') return false;
     let tx, tz;
     const { dx, dz } = this.aim();
-    if (this.mouse.on && this.g.t - this.mouse.at < 4) {
+    if (!g.third && this.mouse.on && this.g.t - this.mouse.at < 4) {
       const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(this.mouse.x, this.mouse.y), g.camera);
       const hit = new THREE.Vector3();
       if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) { tx = hit.x; tz = hit.z; }

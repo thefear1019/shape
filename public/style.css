@@ -543,3 +543,7 @@ body.boss #target{display:none}
   body.world #wheel button{width:52px;height:52px;left:-26px;top:-26px;padding:11px}
   body.world #wheelName{font-size:16px}
 }
+/* third person aiming reticle */
+#reticle{position:fixed;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;z-index:4;transition:border-color .12s,width .12s,height .12s}
+#reticle::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
+#reticle.lock{border-color:#ff5a5f}#reticle.lock::after{background:#ff5a5f}

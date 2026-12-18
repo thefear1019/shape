@@ -1,4 +1,5 @@
 import { Game, GFX } from './game.js';
+import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld } from './stages.js';
 import { Net } from './net.js';
@@ -42,6 +43,7 @@ try {
     onSave: () => { saveSoon(); if (state.inWorld) checkRewards(); },
     onGem, onDiscover: (name) => banner('New area discovered', name),
     onGraphics: (...a) => renderGfx(...a),
+    onReticle: () => updateReticle(),
     onCombat, onHit, onHurt, onMoney, onTarget, onBoss, onBossDefeated, onSkill, onKey,
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
@@ -158,6 +160,9 @@ $('moreBtn').addEventListener('click', () => setMore(!document.body.classList.co
 document.querySelector('.hudbtns').addEventListener('click', () => setMore(false));
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  // Esc that only frees the mouse (third person) does not quit
+  if (document.pointerLockElement) { document.exitPointerLock(); return; }
+  if (performance.now() - (game.unlockedAt || -1e9) < 400) return;
   if (!$('dialog').hidden) { closeDialog(); return; }
   if (!$('shop').hidden) { closeShop(); return; }
   if (!$('inv').hidden) { closeInv(); return; }
@@ -867,6 +872,30 @@ function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
   $('gfxSet').innerHTML = Object.entries(GFX).map(([k, q]) => `<button data-g="${k}" class="${k === pick ? 'on' : ''}">${q.label}</button>`).join('');
   $('gfxDesc').textContent = GFX[pick].desc + (pick === 'auto' ? ` · now: ${GFX[level].label}` : '') + (game?.fps ? ` · ${Math.round(game.fps.value)} FPS` : '');
 }
+// camera view
+function renderView() {
+  $('viewSet').innerHTML = [['third', 'Third person'], ['top', 'Top-down']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
+  $('viewDesc').textContent = game.view === 'third'
+    ? (phone ? 'Behind your shape. Drag on the open screen to turn.' : 'Behind your shape. Move the mouse to turn; click the game to lock the mouse, Esc frees it.')
+    : 'A high view from above, like a board game. Aim with the mouse pointer.';
+}
+$('viewSet').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-v]');
+  if (!b) return;
+  game.setView(b.dataset.v); renderView();
+  toast(game.view === 'third' ? 'Third-person camera' : 'Top-down camera', 'info');
+});
+// aiming reticle (third person with a mouse): shows where you will shoot, red when it locks onto an enemy
+function updateReticle() {
+  const r = $('reticle'), cb = game.combat;
+  const on = game.third && cb && game.mode === 'play' && !game.paused && cb.mouse.on && !phone && state.screen === 'game';
+  r.hidden = !on;
+  if (!on) return;
+  const a = cb.aim(), p = game.p, d = a.target ? Math.hypot(a.target.x - p.x, a.target.z - p.z) : 6;
+  const at = game.screenPos(new THREE_V(p.x + a.dx * d, a.target ? 1 : 0.9, p.z + a.dz * d));
+  r.style.transform = `translate(${at.x}px, ${at.y}px)`;
+  r.classList.toggle('lock', !!a.target);
+}
 $('gfxSet').addEventListener('click', (e) => {
   const b = e.target.closest('[data-g]');
   if (!b) return;
@@ -907,7 +936,7 @@ addEventListener('keydown', (e) => {
 $('bindReset').addEventListener('click', () => { resetBinds(); renderBinds(); toast('Controls reset', 'info'); });
 let settingsPaused = false;
 function openSettings() {
-  renderDiff(); renderBinds(); renderGfx();
+  renderDiff(); renderBinds(); renderGfx(); renderView();
   $('settings').hidden = false;
   if (state.screen === 'game' && !game.paused) { game.paused = true; settingsPaused = true; for (const k in game.input) game.input[k] = false; }
 }
@@ -1187,7 +1216,8 @@ function startExplore() {
   show('game');
   if (!loadWorld()) {
     openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
-      'Walk with WASD or the arrow keys (or the joystick). Talk to villagers with E.',
+      phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
+        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (click the game to lock the mouse, Esc frees it). Talk to villagers with E.',
       `Every shape has its own skill: press ${keyLabel('skill')} (or the Skill button). Point at a shape on the bar to see what it does. Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.`,
       `Moves: hold ${keyLabel('run')} to run, run + jump for a long jump, jump in the air to double jump, ${keyLabel('crouch')} to slide crush (or ground pound in the air), and land on enemies to stomp them.`,
       `Blobs, Spikers and Brutes roam outside the village. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads, ${keyLabel('prevWeapon')} / ${keyLabel('nextWeapon')} switch weapons. Press ${keyLabel('shop')} in the village for the shop. Change controls and difficulty in Settings.`,
