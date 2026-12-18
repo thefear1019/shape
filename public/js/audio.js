@@ -72,6 +72,7 @@ export const sfx = {
   go() { tone(880, 0.3, 'triangle'); },
   chat() { tone(1200, 0.06, 'sine', 0.05); },
   push() { tone(140, 0.12, 'square', 0.06, 0.7); },
+  splash() { noise(0.35, 0.22, 1800, 'lowpass', 0.25); tone(260, 0.18, 'sine', 0.06, 0.5); },
   // each gem in a quick chain rings a step higher
   gem(combo = 1) {
     const up = 2 ** (Math.min(combo - 1, 10) * 2 / 12);

@@ -44,6 +44,7 @@ try {
     onGem, onDiscover: (name) => banner('New area discovered', name),
     onGraphics: (...a) => renderGfx(...a),
     onReticle: () => updateReticle(),
+    onZoom: (z, quiet) => { renderZoom(); if (!quiet) toast(`Zoom ${Math.round(100 / z)}%`, 'info', 900); },
     onCombat, onHit, onHurt, onMoney, onTarget, onBoss, onBossDefeated, onSkill, onKey,
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
@@ -876,16 +877,25 @@ function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
 function renderView() {
   $('viewSet').innerHTML = [['third', 'Third person'], ['top', '2D view']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
   $('viewDesc').textContent = game.view === 'third'
-    ? (phone ? 'Behind your shape. Drag on the open screen to turn.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view.`)
-    : `A flat view from above, like a board game. Aim with the mouse pointer; right click uses your skill. ${keyLabel('view')} switches view.`;
+    ? (phone ? 'Behind your shape. Drag on the open screen to turn, pinch to zoom.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`)
+    : (phone ? 'A flat view from above, like a board game. Pinch to zoom.' : `A flat view from above, like a board game. The mouse stays free: aim with the pointer, right click uses your skill. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`);
   $('hudView').textContent = game.view === 'third' ? 'View: 3D' : 'View: 2D';
 }
+// zoom: the slider shows camera distance; + moves closer
+function renderZoom() {
+  if (!game) return;
+  $('zoomSet').value = Math.round(game.zoom * 100);
+  $('zoomVal').textContent = `${Math.round(100 / game.zoom)}%`;
+}
+$('zoomSet').addEventListener('input', (e) => game.setZoom(e.target.value / 100, true));
+$('zoomIn').addEventListener('click', (e) => { e.preventDefault(); game.zoomBy(1 / 1.15, true); });
+$('zoomOut').addEventListener('click', (e) => { e.preventDefault(); game.zoomBy(1.15, true); });
 function switchView() {
   game.setView(game.third ? 'top' : 'third'); renderView();
   toast(game.third ? 'Third-person view' : '2D view', 'info');
 }
 $('hudView').addEventListener('click', switchView);
-if (game) renderView();
+if (game) { renderView(); renderZoom(); }
 $('viewSet').addEventListener('click', (e) => {
   const b = e.target.closest('[data-v]');
   if (!b) return;
@@ -1224,7 +1234,7 @@ function startExplore() {
   if (!loadWorld()) {
     openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
-        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view). Talk to villagers with E.',
+        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, + and − zoom). Talk to villagers with E.',
       `Every shape has its own skill: press ${keyLabel('skill')} (or the Skill button). Point at a shape on the bar to see what it does. Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.`,
       `Moves: hold ${keyLabel('run')} to run, run + jump for a long jump, jump in the air to double jump, ${keyLabel('crouch')} to slide crush (or ground pound in the air), and land on enemies to stomp them.`,
       `Blobs, Spikers and Brutes roam outside the village. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads, ${keyLabel('prevWeapon')} / ${keyLabel('nextWeapon')} switch weapons. Press ${keyLabel('shop')} in the village for the shop. Change controls and difficulty in Settings.`,

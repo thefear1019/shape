@@ -9,7 +9,8 @@ import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './worl
 
 const HOLE_Y = 0.7;          // centre height of every gate hole
 const PR = 0.5;              // half-size of the player's collision box
-const SPEED = 6, GRAVITY = 26, JUMP = 7; // a jump clears one empty cell, not two
+const SPEED = 6, GRAVITY = 26, JUMP = 7, WADE = 0.7;
+export const ZOOM_MIN = 0.45, ZOOM_MAX = 2.2; // a jump clears one empty cell, not two
 const RUN = 1.55;            // Shift: run this much faster
 const MOVES = ['up', 'down', 'left', 'right', 'jump', 'run', 'crouch', 'fire'];
 const SPIKE_PERIOD = 2.4, SPIKE_UP = 1.0;
@@ -40,7 +41,8 @@ export function makeMaterial(p, ghost = false) {
   switch (p.finish) {
     case 'metal': return new THREE.MeshStandardMaterial({ ...base, metalness: 1, roughness: 0.28 });
     case 'glossy': return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 });
-    case 'neon': return new THREE.MeshStandardMaterial({ ...base, emissive: color, emissiveIntensity: 0.9, roughness: 0.4 });
+    // neon: a dark core lit from inside by the colour itself; skips tone mapping so the hue stays bright instead of washing out to pastel
+    case 'neon': return new THREE.MeshStandardMaterial({ ...base, color: color.clone().multiplyScalar(0.18), emissive: color, emissiveIntensity: 0.95, roughness: 0.35, toneMapped: false });
     default: return new THREE.MeshStandardMaterial({ ...base, roughness: 0.85 });
   }
 }
@@ -68,6 +70,13 @@ export function fillPiece(group, p, shape, ghost = false) {
   const m = new THREE.Mesh(g, makeMaterial(p, ghost));
   m.castShadow = true;
   group.add(m);
+  if (p.finish === 'neon') {
+    // soft halo around a neon shape
+    const glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: ghost ? 0.12 : 0.22,
+      side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    glow.scale.setScalar(1.14);
+    group.add(glow);
+  }
   if (p.eyes) {
     g.computeBoundingBox();
     const ey = shape === 'prism' ? -0.14 : 0.1;
@@ -144,6 +153,8 @@ export class Game {
     // camera: 'third' (behind you, turn with the mouse or a drag) or 'top' (the 2D view from above)
     this.view = (() => { try { return localStorage.getItem('shape.view') || 'third'; } catch { return 'third'; } })();
     if (this.view !== 'top') this.view = 'third';
+    // camera zoom: <1 is closer, >1 is further out (both views)
+    this.zoom = (() => { try { const z = +localStorage.getItem('shape.zoom'); return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : 1; } catch { return 1; } })();
     this.yaw = 0; this.pitch = 0.42; this.sens = 1;
 
     this.world = new THREE.Group();
@@ -183,6 +194,12 @@ export class Game {
     this.resize();
   }
   get third() { return this.view === 'third'; }
+  setZoom(z, quiet = false) {
+    this.zoom = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)) * 100) / 100;
+    try { localStorage.setItem('shape.zoom', this.zoom); } catch { /* no storage */ }
+    this.ui.onZoom?.(this.zoom, quiet);
+  }
+  zoomBy(f, quiet) { this.setZoom(this.zoom * f, quiet); }
   // turn the camera (third person)
   turn(dx, dy) {
     this.yaw -= dx * 0.0042 * this.sens;
@@ -256,6 +273,8 @@ export class Game {
       if (used && playing) e.preventDefault();
       if (/^Digit[1-6]$/.test(e.code)) this.morph(SHAPES[+e.code.slice(5) - 1]);
       if (is('prevShape', e.code)) this.cycle(-1);
+      if (playing && is('zoomIn', e.code)) { e.preventDefault(); this.zoomBy(1 / 1.15); }
+      if (playing && is('zoomOut', e.code)) { e.preventDefault(); this.zoomBy(1.15); }
       if (is('nextShape', e.code)) this.cycle(1);
       const cb = this.combat;
       if (cb && this.mode === 'play' && !this.paused) {
@@ -293,10 +312,25 @@ export class Game {
       }
     });
     // phones: drag anywhere on the open screen to turn
-    cv.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && !this.drag) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
-    const endDrag = (e) => { if (this.drag?.id === e.pointerId) this.drag = null; };
+    // two fingers on the open screen: pinch to zoom
+    const touches = new Map(), spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) { this.drag = null; this.pinch = spread(); }
+      else if (!this.drag && touches.size === 1) this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2 && this.pinch && playing()) { const d = spread(); if (d > 10) { this.zoomBy(this.pinch / d, true); this.pinch = d; } }
+    });
+    const endDrag = (e) => { touches.delete(e.pointerId); if (touches.size < 2) this.pinch = 0; if (this.drag?.id === e.pointerId) this.drag = null; };
     addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
-    document.addEventListener('pointerlockchange', () => { if (!locked()) this.unlockedAt = performance.now(); });
+    document.addEventListener('pointerlockchange', () => {
+      if (!locked()) this.unlockedAt = performance.now();
+      else if (!this.third) document.exitPointerLock(); // the 2D view never holds the mouse
+    });
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return;
       if (this.third && playing() && e.button === 2) {
@@ -312,7 +346,11 @@ export class Game {
     });
     cv.addEventListener('contextmenu', (e) => { if (this.combat || this.third) e.preventDefault(); });
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
-    cv.addEventListener('wheel', (e) => { if (this.combat && this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); } }, { passive: false });
+    cv.addEventListener('wheel', (e) => {
+      if (!playing()) return;
+      if (e.ctrlKey || e.altKey || !this.combat) { e.preventDefault(); this.zoomBy(Math.exp(Math.max(-1, Math.min(1, e.deltaY / 100)) * 0.12), true); return; }
+      if (this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); }
+    }, { passive: false });
     addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });
   }
 
@@ -693,6 +731,7 @@ export class Game {
   // What stops the player entering cell (r,c)? false when free.
   blocker(r, c) {
     const ch = this.stage.at(r, c), lv = this.lv;
+    if (ch === '~') return false; // ponds: you can wade in
     if (SOLID.has(ch)) return 'wall';
     if (this.crateAt(r, c)) return 'crate';
     if (GATES[ch]) return GATES[ch] !== this.shape ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
@@ -839,7 +878,7 @@ export class Game {
     [ix, iz] = this.toWorld(ix, iz);
     if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
     const touchRun = Math.hypot(this.stick.x, this.stick.y) > 0.95;
-    const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1) * (1 + (this.combat?.mod.speed || 0));
+    const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1) * (1 + (this.combat?.mod.speed || 0)) * (p.wet ? 0.6 : 1);
     const k = Math.min(1, dt * (p.long ? 1.5 : 14));
     if (p.pound) { p.vx = 0; p.vz = 0; }
     else {
@@ -938,11 +977,21 @@ export class Game {
     p.vy -= GRAVITY * dt;
     p.y += p.vy * dt;
     const supported = !this.isVoid(r0, c0);
-    if (supported && p.y <= 0 && (p.y > -0.6 || prevY >= -0.01)) {
+    // in a pond you stand lower, half under the water; walking out steps you back up
+    const water = here === '~', floor = water ? -WADE : 0;
+    if (supported && p.y <= floor && (p.y > floor - 0.6 || prevY >= floor - 0.01 || (p.wet && !water && p.y > -WADE - 0.5))) {
       if (!p.grounded && p.vy < -5) { this.pop = -0.5; this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0', '#d8cfb4'], 10, { speed: 2.4, up: 0.9, life: 0.4, gravity: 2 }); }
       if (p.pound) { p.pound = false; cb?.groundPound(); }
-      p.y = 0; p.vy = 0; p.grounded = true; p.long = false; p.dj = false;
+      p.y = floor; p.vy = 0; p.grounded = true; p.long = false; p.dj = false;
     } else p.grounded = false;
+    const wet = water && p.y < -0.05;
+    if (wet && !p.wet) {
+      sfx.splash?.();
+      this.sparks(this.feet(WADE), ['#bfeaff', '#ffffff', '#4cc3ff'], 18, { speed: 3, up: 4, life: 0.6 });
+      if (this.combat && !lv.swam) { lv.swam = true; this.msg('Splash! Water slows you down', 'info'); }
+    }
+    if (wet && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 10) this.sparks(this.feet(WADE), ['#ffffff', '#bfeaff'], 1, { speed: 1.2, up: 1.2, life: 0.4, gravity: 3 });
+    p.wet = wet;
     if (p.y < -6) return this.respawn('Whoops! Press Space to jump gaps');
 
     // things you touch
@@ -1210,7 +1259,7 @@ export class Game {
         const tx = p.x + f.dx * zm * 3, ty = p.y + 1.2, tz = p.z + f.dz * zm * 3;
         const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
         const ox = Math.sin(this.yaw) * cp, oy = sp, oz = Math.cos(this.yaw) * cp;
-        let d = this.portrait ? 8.5 : 7;
+        let d = (this.portrait ? 8.5 : 7) * this.zoom;
         // don't let hedges and walls get between you and the camera
         for (let t = 0.8; t < d; t += 0.25) {
           const y = ty + oy * t, ch = this.stage.at(idx(tz + oz * t), idx(tx + ox * t));
@@ -1227,7 +1276,7 @@ export class Game {
       let [up, back] = this.portrait ? [19, 14] : [15, 11.5];
       // Longshot scope: pull back and look ahead along your aim
       const zm = this.combat?.zoom || 0, av = this.combat?.aimVec;
-      up *= 1 + zm * 0.7; back *= 1 + zm * 0.7;
+      up *= (1 + zm * 0.7) * this.zoom; back *= (1 + zm * 0.7) * this.zoom;
       const ax = av ? av.dx * zm * 9 : 0, az = av ? av.dz * zm * 9 : 0;
       const want = new THREE.Vector3(p.x + ax + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + az + back);
       c.position.lerp(want, 1 - Math.exp(-dt * 6));

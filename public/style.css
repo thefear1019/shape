@@ -54,6 +54,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .swatches button i{display:block;width:100%;height:100%;border-radius:10px}
 .swatches label{width:42px;height:42px;border-radius:14px;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);display:grid;place-items:center;position:relative;overflow:hidden}
 .swatches label input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
+.zoomrow{display:flex;align-items:center;gap:8px;margin:10px 0 4px}
+.zoomrow input{flex:1;accent-color:#4f8cff}
+.zoomrow .btn{min-width:2.4em;padding:4px 0}
+.zoomrow b{min-width:3.5em;text-align:right}
 .seg{display:flex;background:var(--field);border-radius:14px;padding:4px;gap:4px}
 .seg button{flex:1;border:0;background:none;border-radius:10px;min-height:40px;font-weight:700;color:var(--mute)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 0 var(--line)}
