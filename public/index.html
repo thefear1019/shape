@@ -48,9 +48,13 @@
     <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · points by finishing place</span></button>
     <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races for first</span></button>
     <p class="net" id="netStatus"></p>
+    <div class="audio">
+      <button class="btn alt small" id="musicBtn" aria-pressed="true">Music on</button>
+      <button class="btn alt small" id="sfxBtn" aria-pressed="true">Sounds on</button>
+    </div>
   </div>
 
-  <p class="keys"><b>Move</b> A/D or ←/→ · <b>Boost</b> W · <b>Brake</b> S · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E</p>
+  <p class="keys"><b>Move</b> A/D or ←/→ · <b>Boost</b> W · <b>Brake</b> S · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Music</b> M</p>
 </section>
 
 <!-- STAGE SELECT -->
@@ -111,7 +115,10 @@
     <div class="prog"><i id="hProg"></i></div>
     <div class="pill next"><span>Next</span><span id="hNext" class="ico"></span><span id="hDist"></span></div>
   </div>
-  <button class="btn alt small quit" id="quitBtn">Quit</button>
+  <div class="hudbtns">
+    <button class="btn alt small" id="quitBtn">Quit</button>
+    <button class="btn alt small" id="hudMusic" aria-pressed="true">Music on</button>
+  </div>
   <div id="shapebar"></div>
   <div id="touch">
     <button data-in="left" aria-label="Left">◀</button>

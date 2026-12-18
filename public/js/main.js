@@ -2,7 +2,7 @@ import { Game } from './game.js';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, parTimes } from './stages.js';
 import { Net } from './net.js';
-import { sfx } from './audio.js';
+import { sfx, music } from './audio.js';
 
 {
 const $ = (id) => document.getElementById(id);
@@ -49,7 +49,7 @@ function show(name) {
   const playing = name === 'game';
   $('hud').hidden = !playing;
   document.body.classList.toggle('playing', playing);
-  if (!playing) $('results').hidden = true;
+  if (!playing) { $('results').hidden = true; music.play('menu'); }
 }
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(b.dataset.back)));
 
@@ -115,6 +115,7 @@ function startSolo(i) {
   $('hStage').textContent = STAGES[i].name;
   $('hPlace').textContent = '';
   game.start(i, { countdown: 3 });
+  music.play('race', i);
   show('game');
 }
 
@@ -144,6 +145,7 @@ function onFinish({ time, index }) {
     toast(`Finished in ${fmt(time)}! Waiting for the others…`, 'good', 3000);
     return;
   }
+  setTimeout(() => music.play('menu'), 1200);
   const stars = starsFor(index, time);
   const prevBest = progress.best[index];
   const isBest = !prevBest || time < prevBest;
@@ -329,6 +331,7 @@ net.on('start', (m) => {
   for (const p of state.room.players) if (p.id !== state.myId) game.addRemote(p.id, p);
   $('hStage').textContent = STAGES[m.stage].name;
   game.start(m.stage, { online: true, countdown: 3 });
+  music.play('race', m.stage);
   show('game');
 });
 
@@ -419,7 +422,23 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && $('chat').hidden) { e.preventDefault(); toggleChat(true); }
 });
 
+// ---------- music + sound toggles ----------
+function renderAudio() {
+  for (const [id, on, word] of [['musicBtn', music.on, 'Music'], ['hudMusic', music.on, 'Music'], ['sfxBtn', sfx.on, 'Sounds']]) {
+    $(id).textContent = `${word} ${on ? 'on' : 'off'}`;
+    $(id).setAttribute('aria-pressed', on);
+  }
+}
+const toggleMusic = () => { music.toggle(); renderAudio(); };
+$('musicBtn').addEventListener('click', toggleMusic);
+$('hudMusic').addEventListener('click', toggleMusic);
+$('sfxBtn').addEventListener('click', () => { sfx.toggle(); renderAudio(); });
+addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { toggleMusic(); toast(music.on ? 'Music on' : 'Music off', 'info'); }
+});
+
 // ---------- boot ----------
+renderAudio();
 renderProfile();
 renderShapebar();
 updateChatTabs();

@@ -21,6 +21,7 @@ Solo works by opening the page even with no server (for example from a static ho
 | Boost / brake | W / S | Boost button |
 | Jump | Space | Jump button |
 | Morph | 1–6, or Q / E to cycle | Shape bar |
+| Music on/off | M | Music button |
 | Chat | Enter | Chat button |
 | Quit | Esc | Quit button |
 
@@ -35,6 +36,9 @@ Name, home shape (Cube, Ball, Prism, Star, Hex, Gem), any colour, finish (Matte,
 - **Team**: Red vs Blue. Same points; the team with more total wins. Players can switch team in the room.
 
 Create a room, share its 4-letter code (or pick it from the open-rooms list), the host picks the stage and starts. Other racers appear as see-through ghosts with name tags (no collisions). The race ends when everyone finishes, 30 s after the first finisher, or at a time limit.
+
+### Music
+Generated live in the browser (no audio files): a calm theme in the menus, and a race track during play. Each stage has its own key, tempo and melody, and later stages are faster and busier. Music and sound effects each have an on/off button (saved). Browsers only start audio after your first click or key press.
 
 ### Chat
 - **Lobby** tab: everyone online. **Room** tab: just your room (also shows joins, leaves and finish times).
@@ -52,7 +56,7 @@ public/js/game.js    Three.js scene, physics, track building, remote ghosts
 public/js/shapes.js  The 6 shapes: one outline drives piece, wall hole and icon
 public/js/stages.js  Stage list + seeded generator (shared with the server)
 public/js/net.js     WebSocket client with auto-reconnect
-public/js/audio.js   Synth sound effects (no audio files)
+public/js/audio.js   Synth music + sound effects (no audio files)
 public/manifest.webmanifest, sw.js, icon.svg   Installable web app (PWA)
 ```
 

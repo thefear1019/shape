@@ -117,7 +117,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .prog{flex:1;height:12px;border-radius:8px;background:rgba(16,28,36,.45);overflow:hidden}
 .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sun),var(--coral));border-radius:8px}
 .ico{display:inline-grid;width:34px;height:34px}
-.quit{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 58px);pointer-events:auto}
+.hudbtns{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 58px);display:flex;gap:8px;pointer-events:auto}
+.audio{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.audio .btn,.hudbtns .btn{min-width:7.5em}
+[aria-pressed=false]{opacity:.65;text-decoration:line-through}
 #shapebar{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
 #shapebar button{width:58px;height:58px;border-radius:16px;background:rgba(255,255,255,.78);border:3px solid transparent;padding:8px;position:relative;transition:transform .12s;box-shadow:0 4px 0 rgba(0,0,0,.15)}
 #shapebar button svg{width:100%;height:100%}
