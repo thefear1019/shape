@@ -3,6 +3,7 @@ import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld } from './stages.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
+import { WEAPONS, WEAPON_ORDER, SHOP, SKILLS } from './combat.js';
 
 {
 const $ = (id) => document.getElementById(id);
@@ -37,6 +38,7 @@ try {
     onRegion: (name) => toast(name, 'info', 1800),
     onSave: () => { saveSoon(); if (state.inWorld) checkRewards(); },
     onGem, onDiscover: (name) => banner('New area discovered', name),
+    onCombat, onHit, onHurt, onMoney,
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
   });
@@ -147,6 +149,7 @@ $('quitBtn').addEventListener('click', quit);
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (!$('dialog').hidden) { closeDialog(); return; }
+  if (!$('shop').hidden) { closeShop(); return; }
   if (!$('chat').hidden) { toggleChat(false); return; }
   if (state.screen === 'game' && $('results').hidden) quit();
 });
@@ -205,7 +208,10 @@ $('shapebar').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('button');
   if (b) { e.preventDefault(); game.morph(b.dataset.s); }
 });
+let lastShape = null;
 function onShape(shape) {
+  if (state.inWorld && game.combat && lastShape && shape !== lastShape) toast(`${SHAPE_INFO[shape].label}: ${SKILLS[shape].name} (F)`, 'info', 1400);
+  lastShape = shape;
   for (const b of $('shapebar').children) {
     b.classList.toggle('on', b.dataset.s === shape);
     b.classList.toggle('locked', !!game.known && !game.known.has(b.dataset.s));
@@ -489,7 +495,9 @@ addEventListener('keydown', (e) => {
 const W0 = buildWorld();
 const WORLD_GEMS = W0.gems.length, NPC_TOTAL = W0.npcs.length, REGION_TOTAL = WORLD.regions.length;
 const xpOf = (s) => (s.gems?.length || 0) * 10 + (s.shrines?.length || 0) * 50 + (s.talked?.length || 0) * 5 +
-  Math.max(0, (s.visited?.length || 1) - 1) * 20 + (s.crown ? 100 : 0);
+  Math.max(0, (s.visited?.length || 1) - 1) * 20 + (s.crown ? 100 : 0) +
+  killsOf(s) * 5 + (s.quests?.length || 0) * 25;
+const killsOf = (s) => Object.values(s.stats?.kills || {}).reduce((a, b) => a + b, 0);
 const levelStart = (l) => [0, 0, 40, 120, 240, 400, 600][l] ?? 600 + 250 * (l - 6);
 const levelOf = (xp) => { let l = 1; while (xp >= levelStart(l + 1)) l++; return l; };
 let lastXp = null;
@@ -500,8 +508,10 @@ function renderXp(xp) {
   $('hXpTxt').textContent = `${xp - a}/${b - a} XP`;
 }
 function checkRewards() {
-  const sv = game.getSave();
+  const sv = worldSave();
   if (!sv) return;
+  checkQuests(sv);
+  sv.quests = [...questsDone];
   const xp = xpOf(sv);
   if (lastXp != null && xp > lastXp) {
     floater(`+${xp - lastXp} XP`, $('xp'), 'xpf');
@@ -589,13 +599,151 @@ function onGem({ combo, at }) {
   if (combo >= 3) award('combo3');
 }
 
+// ---------- quests ----------
+const QUESTS = [
+  { id: 'hello', title: 'Say hello', desc: 'Talk to 3 villagers in Shape Village', goal: 3, p: (s) => s.talked.length, reward: 150 },
+  { id: 'pest', title: 'Pest control', desc: 'Defeat 5 enemies outside the village', goal: 5, p: (s) => killsOf(s), reward: 250 },
+  { id: 'shrine', title: 'Shrine seeker', desc: 'Learn a new shape at the shrine in the Cube Maze', goal: 1, p: (s) => s.shrines.length, reward: 150 },
+  { id: 'gear', title: 'Gear up', desc: 'Buy something at the Shape Village shop (B)', goal: 1, p: (s) => s.stats.buys, reward: 100 },
+  { id: 'roll', title: 'Roll with it', desc: 'As the Ball, slide (F) under the low bar on the Cube Maze\'s west side', goal: 1, p: (s) => s.stats.bars, reward: 200 },
+  { id: 'shove', title: 'Heavy lifting', desc: 'Shove 3 crates as the Cube', goal: 3, p: (s) => s.stats.shoves, reward: 200 },
+  { id: 'turret', title: 'Turret trouble', desc: 'Destroy 3 Spikers (the purple turrets)', goal: 3, p: (s) => s.stats.kills.spiker || 0, reward: 300 },
+  { id: 'star', title: 'Star struck', desc: 'As the Star, go through the star door on the Cube Maze\'s east side', goal: 1, p: (s) => s.stats.stardoors, reward: 250 },
+  { id: 'gems', title: 'Collector', desc: 'Collect 10 gems', goal: 10, p: (s) => s.gems.length, reward: 300 },
+  { id: 'shield', title: 'Shield up', desc: 'Block 5 attacks with the Hex shield or the Star spin', goal: 5, p: (s) => s.stats.blocks, reward: 250 },
+  { id: 'blink', title: 'Blink of an eye', desc: 'As the Gem, blink (F) across a gap', goal: 1, p: (s) => s.stats.blinkGaps, reward: 250 },
+  { id: 'brute', title: 'Brute force', desc: 'Defeat 2 Brutes (Spike Ruins, Sky Citadel, Summit)', goal: 2, p: (s) => s.stats.kills.brute || 0, reward: 400 },
+  { id: 'treasure', title: 'Treasure hunter', desc: 'Open both treasure chests hidden by the Cube Maze', goal: 2, p: (s) => s.stats.chests, reward: 300 },
+  { id: 'master', title: 'Master of shapes', desc: 'Learn all five shapes', goal: 5, p: (s) => s.shrines.length, reward: 500 },
+  { id: 'crown', title: 'The crown', desc: 'Reach the crown at the Summit', goal: 1, p: (s) => (s.crown ? 1 : 0), reward: 1000 },
+];
+let questsDone = new Set();
+function checkQuests(sv) {
+  if (!sv.stats) return;
+  let delay = 0;
+  for (const q of QUESTS) {
+    if (questsDone.has(q.id) || q.p(sv) < q.goal) continue;
+    questsDone.add(q.id);
+    game.combat.money += q.reward;
+    setTimeout(() => {
+      banner('Quest complete!', `${q.title} · +$${q.reward}`, 'quest');
+      sfx.quest();
+      bumpMoney();
+    }, (dlg ? 1600 : 300) + delay);
+    delay += 2700;
+    saveSoon();
+  }
+  renderQuests(sv);
+}
+function renderQuests(sv) {
+  if (!sv?.stats) return;
+  const open = QUESTS.filter((q) => !questsDone.has(q.id)).slice(0, 3);
+  $('quests').innerHTML = `<h4>Quests ${questsDone.size}/${QUESTS.length}</h4>` + (open.length ? open.map((q) => {
+    const n = Math.min(q.goal, q.p(sv));
+    return `<div class="quest"><b>${q.title}</b><span>${q.desc}</span><div class="qbar"><i style="width:${(n / q.goal) * 100}%"></i></div><em>${n}/${q.goal} · reward $${q.reward}</em></div>`;
+  }).join('') : '<div class="quest"><b>All quests done!</b><span>You are a true hero of Shape Isles.</span></div>');
+}
+
+// ---------- combat HUD ----------
+let ownedKey = '';
+function onCombat(h) {
+  const pct = (h.hp / h.max) * 100;
+  $('cHp').style.width = pct + '%';
+  $('cHp').style.background = pct > 55 ? '#4ade80' : pct > 25 ? '#ffd23f' : '#ff5a5f';
+  $('cHpN').textContent = h.hp;
+  $('cArmor').hidden = !h.armor;
+  $('cWName').textContent = h.reloading ? 'Reloading…' : h.name;
+  $('cAmmo').innerHTML = h.mag == null ? '∞' : `${h.mag}<small>/${h.reserve}</small>`;
+  $('cWpn').classList.toggle('low', h.mag != null && h.mag <= Math.ceil((WEAPONS[h.weapon].mag || 1) * 0.25));
+  $('cMoney').textContent = '$' + h.money;
+  $('cSkill').textContent = h.skill;
+  $('cCd').style.height = h.cd > 0 ? (h.cd / h.cdMax) * 100 + '%' : '0';
+  $('tSkill').textContent = h.cd > 0 ? h.cd.toFixed(1) : h.skill;
+  const k = h.owned.join() + h.weapon;
+  if (k !== ownedKey) {
+    ownedKey = k;
+    $('weapons').innerHTML = WEAPON_ORDER.filter((w) => h.owned.includes(w))
+      .map((w) => `<button data-w="${w}" class="${w === h.weapon ? 'on' : ''}">${WEAPONS[w].name}</button>`).join('');
+  }
+  $('shopBtn').hidden = game.lv?.region !== 'Shape Village' || !$('shop').hidden;
+}
+function hideCombatHud() {
+  for (const id of ['cbar', 'weapons', 'quests', 'shopBtn']) $(id).hidden = true;
+  document.body.classList.remove('world');
+}
+function bumpMoney() { const m = $('cMoney'); m.classList.remove('bump'); void m.offsetWidth; m.classList.add('bump'); }
+function onHit({ at, dmg, crit, kill }) {
+  floater(kill ? `${dmg}!` : String(dmg), { x: at.x + (Math.random() - 0.5) * 30, y: at.y }, 'dmg' + (crit ? ' crit' : '') + (kill ? ' kill' : ''));
+}
+let hurtTimer = null;
+function onHurt() {
+  const h = $('hurt');
+  h.classList.add('on');
+  clearTimeout(hurtTimer);
+  hurtTimer = setTimeout(() => h.classList.remove('on'), 90);
+}
+function onMoney({ amount, heal, at }) {
+  if (heal) floater(`+${heal} HP`, at, 'heal');
+  else { floater(`+$${amount}`, at, 'money'); bumpMoney(); }
+}
+$('weapons').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) game.combat?.select(b.dataset.w); });
+$('cWpn').addEventListener('click', () => game.combat?.cycleWeapon(1));
+$('skillBtn').addEventListener('click', () => game.combat?.skill());
+$('tSkill').addEventListener('pointerdown', (e) => { e.preventDefault(); game.combat?.skill(); });
+
+// ---------- shop ----------
+function openShop() {
+  if (!state.inWorld || !game.combat || dlg) return;
+  if (game.lv?.region !== 'Shape Village') { toast('The shop is in Shape Village', 'info', 1600); return; }
+  game.paused = true;
+  for (const k in game.input) game.input[k] = false;
+  renderShop();
+  $('shop').hidden = false;
+}
+function closeShop() {
+  if ($('shop').hidden) return;
+  $('shop').hidden = true;
+  game.paused = false;
+  saveNow();
+}
+function renderShop() {
+  const cb = game.combat;
+  $('shopMoney').textContent = '$' + cb.money;
+  $('shopList').innerHTML = SHOP.map((it) => {
+    const W = WEAPONS[it.id], name = W ? W.name : it.name, price = W ? W.price : it.price;
+    const owned = W ? cb.owned.has(it.id) : it.id === 'armor' && cb.armor;
+    const label = W && owned ? (cb.weapon === it.id ? 'Equipped' : 'Equip') : owned ? 'Owned' : `Buy $${price}`;
+    const stats = W ? ` · ${W.pellets ? W.pellets + '×' : ''}${W.dmg} dmg · ${W.mag} rounds` : '';
+    return `<div class="item ${owned ? 'owned' : ''}"><b>${name}</b><span>${it.desc}${stats}</span>
+      <button class="btn small ${owned || cb.money >= price ? '' : 'alt'}" data-buy="${it.id}" ${owned && !W ? 'disabled' : ''}>${label}</button></div>`;
+  }).join('');
+}
+$('shopList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-buy]');
+  if (!b) return;
+  const err = game.combat.buy(b.dataset.buy);
+  if (err && err !== 'Equipped') { toast(err, 'bad'); sfx.dry(); } else if (!err) { toast('Bought!', 'good'); bumpMoney(); checkRewards(); }
+  renderShop();
+});
+$('shopClose').addEventListener('click', closeShop);
+$('shopBtn').addEventListener('click', openShop);
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyB' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !state.inWorld || state.screen !== 'game') return;
+  if ($('shop').hidden) openShop(); else closeShop();
+});
+
 // ---------- explore: the open world ----------
 const WORLD_KEY = 'shape.world.v1';
 const loadWorld = () => store.get(WORLD_KEY, null);
 let saveTimer = null;
+function worldSave() {
+  const sv = game.getSave();
+  if (sv) sv.quests = [...questsDone];
+  return sv;
+}
 function saveNow() {
   clearTimeout(saveTimer); saveTimer = null;
-  const sv = game.getSave();
+  const sv = worldSave();
   if (sv) store.set(WORLD_KEY, sv);
 }
 function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveNow, 800); }
@@ -634,14 +782,20 @@ function startExplore() {
   $('hShrBox').hidden = false;
   $('hTime').hidden = true;
   $('xp').hidden = false;
-  lastXp = xpOf(game.getSave() || {});
+  $('cbar').hidden = false; $('weapons').hidden = false; $('quests').hidden = false;
+  document.body.classList.add('world');
+  questsDone = new Set(loadWorld()?.quests || []);
+  lastXp = xpOf(worldSave() || {});
+  renderQuests(worldSave());
   renderXp(lastXp);
   music.play('world');
   show('game');
   if (!loadWorld()) {
     openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
       'Walk with WASD or the arrow keys (or the joystick). Talk to villagers with E.',
-      'Find the five shrines to learn new shapes, and see what waits at the Summit.']);
+      'Every shape has its own skill: press F (or the Skill button). Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.',
+      'Blobs, Spikers and Brutes roam outside the village. Click to shoot (or J, or the Fire button), R reloads, Z / X switch weapons. Press B in the village to visit the shop.',
+      'Follow your quests on the left. Find the five shrines to learn new shapes, and see what waits at the Summit.']);
   }
   saveNow();
 }
@@ -651,12 +805,14 @@ function leaveExplore() {
   net.send('world', { join: false });
   game.clearRemotes();
   closeDialog();
+  closeShop();
+  hideCombatHud();
   $('talkBtn').hidden = true;
   game.showroom();
   renderExploreCard();
   show('menu');
 }
-const resetHud = () => { $('quitBtn').textContent = 'Quit'; $('hShrBox').hidden = true; $('xp').hidden = true; $('hTime').hidden = false; $('talkBtn').hidden = true; };
+const resetHud = () => { hideCombatHud(); $('quitBtn').textContent = 'Quit'; $('hShrBox').hidden = true; $('xp').hidden = true; $('hTime').hidden = false; $('talkBtn').hidden = true; };
 
 function onShrine(shape, learned) {
   const label = SHAPE_INFO[shape].label, n = SHAPES.indexOf(shape) + 1;

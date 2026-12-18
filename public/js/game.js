@@ -3,6 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
 import { buildStage, buildWorld, CELL, SOLID } from './stages.js';
 import { sfx } from './audio.js';
+import { Combat } from './combat.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 
 const HOLE_Y = 0.7;          // centre height of every gate hole
@@ -133,7 +134,7 @@ export class Game {
 
     this.remotes = new Map();
     this.fx = [];
-    this.input = { left: false, right: false, up: false, down: false, jump: false };
+    this.input = { left: false, right: false, up: false, down: false, jump: false, fire: false };
     this.stick = { x: 0, y: 0 };
     this.profile = { name: 'Player', shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true };
     this.shape = 'cube';
@@ -172,7 +173,31 @@ export class Game {
       if (/^Digit[1-6]$/.test(e.code)) this.morph(SHAPES[+e.code.slice(5) - 1]);
       if (e.code === 'KeyQ') this.cycle(-1);
       if (e.code === 'KeyE') this.cycle(1);
+      const cb = this.combat;
+      if (cb && this.mode === 'play' && !this.paused) {
+        if (e.code === 'KeyF' && !e.repeat) cb.skill();
+        if (e.code === 'KeyR') cb.reload();
+        if (e.code === 'KeyZ') cb.cycleWeapon(-1);
+        if (e.code === 'KeyX') cb.cycleWeapon(1);
+      }
+      if (e.code === 'KeyJ') this.input.fire = true;
     });
+    addEventListener('keyup', (e) => { if (e.code === 'KeyJ') this.input.fire = false; });
+    // mouse: aim with the pointer, hold the left button to shoot
+    const cv = this.renderer.domElement;
+    const setMouse = (e) => {
+      const r = cv.getBoundingClientRect();
+      this.mouseNdc = { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 };
+      const cb = this.combat;
+      if (cb) Object.assign(cb.mouse, { on: true, x: this.mouseNdc.x, y: this.mouseNdc.y, at: this.t });
+    };
+    cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') setMouse(e); });
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0 || !this.combat) return;
+      setMouse(e); this.combat.mouse.down = true;
+    });
+    addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
+    cv.addEventListener('wheel', (e) => { if (this.combat && this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); } }, { passive: false });
     addEventListener('keyup', (e) => { const k = map[e.code]; if (k) this.input[k] = false; });
     addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });
   }
@@ -210,6 +235,7 @@ export class Game {
 
   // ---------- world building ----------
   clearWorld() {
+    if (this.combat) { this.combat.dispose(); this.combat = null; }
     this.world.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
       if (o.geometry && !o.geometry.userData.keep && !Object.values(geoCache).includes(o.geometry)) o.geometry.dispose();
@@ -251,6 +277,7 @@ export class Game {
     this.known = new Set(['cube', this.profile.shape]);
     this.load(buildWorld(), opts);
     const lv = this.lv;
+    this.combat = new Combat(this);
     // restore progress
     if (Array.isArray(sv.crates)) sv.crates.forEach(([r, c, sunk], i) => {
       const cr = lv.crates[i];
@@ -275,6 +302,7 @@ export class Game {
     if (Array.isArray(sv.check)) lv.check = { r: sv.check[0], c: sv.check[1] };
     if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
     this.markFlag();
+    this.combat.restore(sv);
     this.camera.position.set(this.p.x, 20, this.p.z + 18);
     this.mode = 'play';
     this.ui.onShape?.(this.shape);
@@ -288,7 +316,7 @@ export class Game {
       v: 1, x: +this.p.x.toFixed(2), z: +this.p.z.toFixed(2), check: [lv.check.r, lv.check.c],
       gems: [...lv.gems], shrines: [...lv.shrines], talked: [...lv.talked], visited: [...lv.visited], pressed: [...lv.pressed],
       filled: [...lv.filled], crates: lv.crates.map((k) => [k.r, k.c, k.sunk ? 1 : 0]),
-      crown: lv.crown, playTime: Math.round(lv.playTime),
+      crown: lv.crown, playTime: Math.round(lv.playTime), ...this.combat?.getSave(),
     };
   }
 
@@ -485,6 +513,35 @@ export class Game {
       W.add(grp);
     }
 
+    // star doors (only the Star opens them) and low bars (only a sliding Ball fits under)
+    this.starDoorObjs = st.starDoors.map((d) => {
+      const grp = new THREE.Group();
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(CELL, CELL * 1.1, CELL * 0.4), new THREE.MeshStandardMaterial({ map: M.blockTex, color: '#ffd23f', roughness: 0.5, metalness: 0.3 }));
+      slab.position.y = CELL * 0.55;
+      const star = new THREE.Mesh(pieceGeo('star'), new THREE.MeshStandardMaterial({ color: SHAPE_INFO.star.color, emissive: SHAPE_INFO.star.color, emissiveIntensity: 0.7 }));
+      star.scale.setScalar(0.55); star.position.set(0, CELL * 0.6, CELL * 0.22);
+      const star2 = star.clone(); star2.position.z = -CELL * 0.22;
+      const door = new THREE.Group(); door.add(slab, star, star2);
+      door.traverse((o) => { o.castShadow = true; });
+      grp.add(door);
+      grp.position.copy(at(d));
+      grp.rotation.y = rotFor(d);
+      W.add(grp);
+      return { d, door, open: 0 };
+    });
+    const barMat = new THREE.MeshStandardMaterial({ color: '#7a4a28', roughness: 0.7 }), stripe = new THREE.MeshStandardMaterial({ color: '#ffd23f', roughness: 0.5 });
+    for (const b of st.bars) {
+      const grp = new THREE.Group();
+      const log = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.9, 0.5), barMat); log.position.y = 1.55;
+      for (let i = -1; i <= 1; i += 2) { const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.92, 0.52), stripe); s2.position.set(i * 0.5, 1.55, 0); grp.add(s2); }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(CELL, 0.6, CELL * 0.6), new THREE.MeshStandardMaterial({ map: M.blockTex, color: '#5c8a3a' })); top.position.y = 2.3;
+      grp.add(log, top);
+      grp.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+      grp.position.copy(at(b));
+      grp.rotation.y = rotFor(b);
+      W.add(grp);
+    }
+
     // exit portal / crown
     this.portalObjs = st.finish.map((f) => {
       const grp = new THREE.Group();
@@ -524,6 +581,8 @@ export class Game {
     if (this.crateAt(r, c)) return 'crate';
     if (GATES[ch]) return GATES[ch] !== this.shape ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
     if ((ch === 'D' || ch === 'H') && !this.doorOpen(r, c)) return 'wall';
+    if (ch === 'Y') return this.shape !== 'star' ? 'star' : this.p.y > 0.45 ? 'wall' : false;
+    if (ch === '=') return this.p.slide > 0 ? false : 'bar';
     return false;
   }
 
@@ -565,6 +624,7 @@ export class Game {
     if (fills) { cr.sunk = true; lv.filled.add(key(tr, tc)); this.ui.onSave?.(); }
     if (!remote) {
       sfx.push?.();
+      if (this.combat) { this.combat.stats.shoves++; this.ui.onSave?.(); }
       if (fills) this.msg('Crate bridge!', 'good');
       if (this.shared) this.ui.onAct?.({ a: 'push', f: from, to: [tr, tc] });
     }
@@ -643,7 +703,7 @@ export class Game {
 
   respawn(why) {
     const p = this.p, c = this.center(this.lv.check);
-    p.x = c.x; p.z = c.z; p.y = 0; p.vx = p.vz = p.vy = 0; p.stun = 0.5; p.grounded = true;
+    p.x = c.x; p.z = c.z; p.y = 0; p.vx = p.vz = p.vy = 0; p.stun = 0.5; p.grounded = true; p.slide = 0;
     this.shake = 0.35;
     this.pop = 1;
     sfx.crash();
@@ -663,7 +723,12 @@ export class Game {
     const k = Math.min(1, dt * 14);
     p.vx += (ix * SPEED - p.vx) * k;
     p.vz += (iz * SPEED - p.vz) * k;
-    if (len > 0.15) p.face = Math.atan2(-ix, -iz);
+    if (len > 0.15 && !(this.combat?.aimHold > 0)) p.face = Math.atan2(-ix, -iz);
+    if (p.slide > 0) {
+      p.slide -= dt;
+      p.vx = p.sdx * 15; p.vz = p.sdz * 15;
+      if (Math.random() < 0.5) this.sparks(this.feet(0.1), ['#ffffff', '#e8e2d0'], 1, { speed: 1, up: 1, life: 0.3, gravity: 2 });
+    }
 
     // horizontal movement with collisions
     let pushing = false;
@@ -673,7 +738,9 @@ export class Game {
       if (!hit) continue;
       if (axis === 'x') p.vx = 0; else p.vz = 0;
       const want = axis === 'x' ? ix : iz;
-      if (hit.b === 'crate' && Math.abs(want) > 0.5) {
+      if (hit.b === 'crate' && Math.abs(want) > 0.5 && this.shape !== 'cube') {
+        if (this.t > lv.hintAt) { lv.hintAt = this.t + 1.6; this.msg('Only the Cube can shove crates', 'bad'); this.ui.onNeed?.('cube'); }
+      } else if (hit.b === 'crate' && Math.abs(want) > 0.5) {
         const cr = this.crateAt(hit.r, hit.c), cc = this.center(cr);
         const off = axis === 'x' ? Math.abs(p.z - cc.z) : Math.abs(p.x - cc.x);
         if (off < 0.8) {
@@ -684,6 +751,10 @@ export class Game {
             if (this.tryPush(cr, axis === 'z' ? s : 0, axis === 'x' ? s : 0)) lv.pushT = -0.1;
           }
         }
+      } else if ((hit.b === 'star' || hit.b === 'bar') && this.t > lv.hintAt) {
+        lv.hintAt = this.t + 1.6;
+        this.msg(hit.b === 'star' ? 'A star door: only the Star can open it' : this.shape === 'sphere' ? 'Too low! Press F to slide under' : 'Too low! Only a sliding Ball fits under', 'bad');
+        this.ui.onNeed?.(hit.b === 'star' ? 'star' : 'sphere');
       } else if (hit.b === 'gate' && this.t > lv.hintAt) {
         lv.hintAt = this.t + 1.6;
         this.msg(`Morph into a ${SHAPE_INFO[GATES[st.at(hit.r, hit.c)]].label} to fit`, 'bad');
@@ -693,8 +764,9 @@ export class Game {
     if (!pushing) lv.pushT = 0;
     // gently centre the player in a gate's opening while passing through
     const r0 = idx(p.z), c0 = idx(p.x), here = st.at(r0, c0);
-    if (GATES[here] || here === 'D' || here === 'H') {
-      const g = st.gates.find((q) => q.r === r0 && q.c === c0) || st.doorAt.get(key(r0, c0));
+    if (GATES[here] || here === 'D' || here === 'H' || here === 'Y' || here === '=') {
+      const g = st.gates.find((q) => q.r === r0 && q.c === c0) || st.doorAt.get(key(r0, c0)) ||
+        st.starDoors.find((q) => q.r === r0 && q.c === c0) || st.bars.find((q) => q.r === r0 && q.c === c0);
       const cc = this.center({ r: r0, c: c0 });
       if (g?.axis === 'z') p.x += (cc.x - p.x) * Math.min(1, dt * 8);
       else p.z += (cc.z - p.z) * Math.min(1, dt * 8);
@@ -714,6 +786,13 @@ export class Game {
 
     // things you touch
     const low = p.y < 0.5;
+    const inSpecial = here === 'Y' || here === '=' ? here + key(r0, c0) : null;
+    if (inSpecial && inSpecial !== lv.inSpecial && this.combat) {
+      if (here === '=') { this.combat.stats.bars++; this.msg('Slid under!', 'good'); }
+      else { this.combat.stats.stardoors++; this.msg('The star door opens for you', 'good'); }
+      this.ui.onSave?.();
+    }
+    lv.inSpecial = inSpecial;
     if (low && here === 'B') this.press(r0, c0);
     if (here === 'C' && (lv.check.r !== r0 || lv.check.c !== c0)) {
       lv.check = { r: r0, c: c0 };
@@ -741,11 +820,19 @@ export class Game {
       const c = this.center(g);
       if (!lv.gems.has(key(g.r, g.c)) && Math.hypot(p.x - c.x, p.z - c.z) < 0.95 && p.y < 1.6) this.collectGem(i);
     });
-    if (low && here === '^' && this.spikeUp({ r: r0, c: c0 })) return this.respawn('Ouch! Time the spikes');
+    if (low && here === '^' && this.spikeUp({ r: r0, c: c0 })) {
+      if (!this.combat) return this.respawn('Ouch! Time the spikes');
+      const cc = this.center({ r: r0, c: c0 });
+      if (this.combat.hurt(22, cc.x - p.vx * 0.1, cc.z - p.vz * 0.1, 'Spikes')) this.msg('Ouch! Time the spikes', 'bad');
+    }
     for (const mv of st.movers) {
       const m = this.moverPos(mv);
-      if (Math.hypot(p.x - m.x, p.z - m.z) < BOULDER_R + 0.45 && p.y < 1.2) return this.respawn('Bonk! Dodge the boulders');
+      if (Math.hypot(p.x - m.x, p.z - m.z) < BOULDER_R + 0.45 && p.y < 1.2) {
+        if (!this.combat) return this.respawn('Bonk! Dodge the boulders');
+        if (this.combat.hurt(30, m.x, m.z, 'Boulder')) this.msg('Bonk! Dodge the boulders', 'bad');
+      }
     }
+    if (this.combat && !this.paused) this.combat.update(dt);
     if (here === 'F') {
       if (this.isWorld) {
         if (!lv.crown) { lv.crown = true; sfx.fanfare?.(); this.celebrate(160); this.shake = 0.3; this.ui.onCrown?.({ gems: lv.gems.size, total: st.gems.length, time: lv.playTime }); this.ui.onSave?.(); }
@@ -893,6 +980,11 @@ export class Game {
       o.rotation.z -= d.x / BOULDER_R;
     });
     this.portalObjs.forEach((g) => { g.userData.ring.rotation.y = now * 1.5; });
+    for (const sd of this.starDoorObjs) {
+      const c = this.center(sd.d), near = this.shape === 'star' && Math.hypot(c.x - this.p.x, c.z - this.p.z) < 3.5;
+      sd.open += ((near ? 1 : 0) - sd.open) * Math.min(1, dt * 6);
+      sd.door.position.y = -CELL * 1.05 * sd.open;
+    }
   }
 
   frame() {
@@ -929,6 +1021,7 @@ export class Game {
         this.step(dt);
       }
       this.animateLevel(dt);
+      if (this.combat) this.combat.animate(dt, now);
 
       // the player: face the walking direction, bob while walking
       this.playerGroup.position.set(p.x, p.y + R, p.z);
@@ -959,6 +1052,7 @@ export class Game {
         }
         this.ui.onHud?.({ t: this.t, gems: this.lv.gems.size, total: this.stage.gems.length, need,
           shrines: this.lv.shrines.size, shrineTotal: this.stage.shrines.length, world: this.isWorld });
+        if (this.combat) this.ui.onCombat?.(this.combat.hud());
       }
       if (this.online && this.mode !== 'countdown' && (this.netTimer -= dt) <= 0) {
         this.netTimer = 1 / 15;

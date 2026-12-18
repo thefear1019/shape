@@ -157,11 +157,12 @@ export function parseMap(d, index) {
   const rows = d.map, H = rows.length, W = rows[0].length;
   const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
   const st = { index, def: d, W, H, at, start: null, finish: [], gates: [], doors: [], holds: [], buttons: [],
-    plates: [], crates: [], gems: [], checks: [], spikes: [], movers: [], shrines: [], npcs: [], houses: [], doorAt: new Map() };
-  const roll = (ch) => !SOLID.has(ch) && ch !== ' ' && !GATE_SHAPE[ch] && ch !== 'D' && ch !== 'H';
+    plates: [], crates: [], gems: [], checks: [], spikes: [], movers: [], shrines: [], npcs: [], houses: [], doorAt: new Map(),
+    starDoors: [], bars: [], chests: [] };
+  const roll = (ch) => !SOLID.has(ch) && ch !== ' ' && !GATE_SHAPE[ch] && ch !== 'D' && ch !== 'H' && ch !== 'Y' && ch !== '=';
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = at(r, c), cell = { r, c };
-    if (GATE_SHAPE[ch] || ch === 'D' || ch === 'H') {
+    if (GATE_SHAPE[ch] || ch === 'D' || ch === 'H' || ch === 'Y' || ch === '=') {
       // walls north and south -> you walk through east-west ("x"), otherwise north-south ("z")
       cell.axis = SOLID.has(at(r - 1, c)) && SOLID.has(at(r + 1, c)) ? 'x' : 'z';
     }
@@ -178,6 +179,9 @@ export function parseMap(d, index) {
     else if (ch === '^') st.spikes.push(cell);
     else if (ch === 'n') st.npcs.push({ ...cell, lines: d.npcs?.[r + ',' + c] || ['Hello!'] });
     else if (ch === 'R') st.houses.push(cell);
+    else if (ch === 'Y') st.starDoors.push(cell);
+    else if (ch === '=') st.bars.push(cell);
+    else if (ch === '$') st.chests.push(cell);
     else if (SHRINES[ch]) st.shrines.push({ ...cell, id: ch, shape: SHRINES[ch] });
     else if (ch === 'M' || ch === 'N') {
       const [dr, dc] = ch === 'M' ? [0, 1] : [1, 0];
@@ -208,6 +212,8 @@ export function minTime(i) { return STAGES[i].par * 0.12; }
 //   T tree   R house   ~ pond   n villager (talk to them)
 //   1-5 shrines: each teaches a new shape (1 ball, 2 prism, 3 star, 4 hex, 5 gem)
 //   F the crown at the Summit (the end of the adventure)
+//   Y star door: only the Star can go through   = low bar: only a sliding Ball fits under
+//   $ treasure chest (money)
 // Checked by a solver: all shrines, the crown and every gem can be reached in order.
 export const WORLD = {
   name: 'Shape Isles', seed: 101,
@@ -243,11 +249,11 @@ export const WORLD = {
       " ############          ,         ############# ",
       "                       ,                       ",
       "                       ,                       ",
-      "                 ######.#####                  ",
-      "                 #....c.....#                  ",
-      "                 #.##.#####.#                  ",
-      "                 #.#*.#...#.#                  ",
-      "                 #.#.##.#.#.#                  ",
+      "                 ######.##########             ",
+      "                 #....c.....Y*..*#             ",
+      "            ######.##.#####.#.$..#             ",
+      "            #$*..=.#*.#...#.######             ",
+      "            ######.#.##.#.#.#                  ",
       "                 #.#....#.c.#                  ",
       "                 #.####.#.#.#                  ",
       "                 #....#.#.#*#                  ",

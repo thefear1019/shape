@@ -239,3 +239,65 @@ body.playing #chat{top:calc(max(12px,env(safe-area-inset-top)) + 58px);bottom:au
 @media(max-width:600px){#xp{top:calc(max(12px,env(safe-area-inset-top)) + 112px);padding:4px 10px;font-size:12px}#xp .bar{width:110px}#badgePop{top:auto;bottom:250px}}
 @media(prefers-reduced-motion:reduce){.bigstars span,#badgePop.show .medal{animation-duration:.01s}}
 @media(max-width:600px){.pill:has(> #hTime[hidden]){display:none}}
+
+/* ---------- combat, quests, shop ---------- */
+body.world #game-canvas, body.world canvas{cursor:crosshair}
+#cbar{position:absolute;right:14px;bottom:max(16px,env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:end;pointer-events:none}
+#cbar>*{pointer-events:auto}
+#cbar .hp{display:flex;align-items:center;gap:8px;background:rgba(16,28,36,.66);backdrop-filter:blur(6px);padding:6px 12px;border-radius:14px;font-weight:800}
+#cbar .hp .lbl{font-size:12px;opacity:.8}
+#cbar .hp .bar{width:170px;height:14px;border-radius:7px;background:rgba(255,255,255,.18);overflow:hidden}
+#cbar .hp .bar i{display:block;height:100%;width:100%;background:#4ade80;border-radius:7px;transition:width .25s,background .25s}
+#cbar .hp b{font:600 18px Fredoka,sans-serif;min-width:3ch;text-align:right}
+.tag{font-size:10px;font-weight:800;letter-spacing:.08em;background:#3a86ff;color:#fff;border-radius:6px;padding:2px 6px}
+#cbar .wpn{display:flex;align-items:baseline;gap:10px;background:rgba(16,28,36,.66);backdrop-filter:blur(6px);color:#fff;border:0;padding:6px 14px;border-radius:14px;font:700 14px Nunito,sans-serif;cursor:pointer}
+#cbar .wpn b{font:600 28px Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+#cbar .wpn b small{font-size:16px;opacity:.7}
+#cbar .wpn.low b{color:#ff8f8f}
+#cbar .money{font:600 24px Fredoka,sans-serif;color:#7dffa0;text-shadow:0 2px 0 rgba(0,0,0,.35);background:rgba(16,28,36,.55);padding:2px 12px;border-radius:12px}
+#cbar .money.bump{animation:bump .35s ease-out}
+#cbar .skill{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;border:0;border-radius:14px;padding:8px 14px;background:linear-gradient(135deg,#c77dff,#7b2ff7);color:#fff;font:600 17px Fredoka,sans-serif;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+#cbar .skill small{background:rgba(255,255,255,.25);border-radius:6px;padding:0 6px;font-size:12px}
+#cbar .skill i{position:absolute;left:0;bottom:0;width:100%;height:0;background:rgba(16,28,36,.6);pointer-events:none}
+#cbar .skill span,#cbar .skill small{position:relative}
+#weapons{position:absolute;right:14px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 196px);display:flex;gap:6px;pointer-events:auto}
+#weapons button{border:0;border-radius:10px;padding:5px 9px;background:rgba(16,28,36,.55);color:#fff;font:700 12px Nunito,sans-serif;cursor:pointer}
+#weapons button.on{background:#ffd23f;color:#1b2030}
+#quests{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 112px);width:250px;display:grid;gap:6px;pointer-events:none}
+#quests h4{margin:0;font:600 13px Fredoka,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--sun);text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.quest{background:rgba(16,28,36,.62);backdrop-filter:blur(6px);border-radius:12px;padding:7px 10px;display:grid;gap:3px}
+.quest b{font:600 15px Fredoka,sans-serif}
+.quest span{font-size:12px;opacity:.9;line-height:1.3}
+.quest .qbar{height:6px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+.quest .qbar i{display:block;height:100%;background:var(--sun);transition:width .4s}
+.quest em{font-style:normal;font-size:11px;color:#7dffa0;font-weight:800}
+#shopBtn{position:absolute;left:50%;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 150px);transform:translateX(-50%);pointer-events:auto}
+#hurt{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;box-shadow:inset 0 0 120px 40px rgba(230,30,50,.75);transition:opacity .35s}
+#hurt.on{opacity:1;transition:none}
+#shop .card{width:min(560px,94vw);max-height:88vh;overflow:auto}
+#shopList{display:grid;gap:8px;margin:10px 0 14px}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--soft,rgba(0,0,0,.04));border:2px solid var(--line)}
+.item b{font:600 18px Fredoka,sans-serif}
+.item span{font-size:13px;opacity:.8;grid-column:1}
+.item .btn{grid-row:1/3;grid-column:2}
+.item.owned{border-color:#1fb5a8}
+.floater.dmg{font-size:20px;color:#fff}.floater.crit{color:#ffd23f;font-size:26px}.floater.kill{color:#ff5a5f;font-size:28px}
+.floater.money{color:#7dffa0;font-size:20px}.floater.heal{color:#ff8fa3;font-size:20px}
+#banner.quest{border-color:#7dffa0;background:linear-gradient(135deg,rgba(31,181,168,.92),rgba(58,134,255,.92))}#banner.quest small{color:#fff}
+#touch .fire,#touch .tskill{display:none}
+body.world #touch .fire{display:block;right:118px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 8px);background:rgba(230,57,70,.8);font-size:17px}
+body.world #touch .tskill{display:block;right:22px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 104px);width:70px;height:70px;font-size:15px;background:rgba(123,47,247,.8)}
+@media(pointer:coarse),(max-width:600px){
+  #cbar{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 146px);display:flex;align-items:center;gap:6px}
+  #cbar .hp{padding:4px 8px;gap:5px}#cbar .hp .lbl{display:none}#cbar .hp .bar{width:70px;height:10px}#cbar .hp b{font-size:14px}
+  #cbar .wpn{padding:4px 8px;gap:5px;font-size:11px}#cbar .wpn b{font-size:18px}#cbar .wpn b small{font-size:12px}
+  #cbar .money{font-size:16px;padding:2px 8px}
+  #cbar .skill{display:none}
+  #weapons{display:none}
+  #quests{top:calc(max(12px,env(safe-area-inset-top)) + 184px);width:200px}
+  #quests .quest:nth-of-type(n+2){display:none}
+  .quest b{font-size:13px}.quest span{font-size:11px}
+  #shopBtn{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 184px);left:auto;right:12px;transform:none}
+}
+#cbar .wpn span{white-space:nowrap}
+@media(pointer:coarse){body.world #shapebar{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 182px)}}

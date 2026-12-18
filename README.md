@@ -22,9 +22,33 @@ One connected world of seven regions joined by bridges: the Village in the middl
 - You start knowing only the Cube and your own home shape. Locked shapes show as **?** on the shape bar.
 - Each **shrine** (glowing pedestal) teaches one shape: Ball, Prism, Star, Hex and Gem. The gates out of each region need the shape found there, so the world opens up as you learn.
 - **Villagers** give hints. Walk up to one and press **E** (or tap **Talk**).
-- 17 gems are hidden around the world. The crown at the Summit is the ending.
+- 20 gems are hidden around the world. The crown at the Summit is the ending.
 - Progress saves on its own in your browser: position, shrines, gems, open doors and crate bridges. *Continue exploring* picks up where you left off, and *Start a new adventure* erases it (tap twice).
 - **Everyone online shares the world**: you see other explorers walking around with name tags and can chat. Puzzles stay your own, so nobody can undo your crate bridges.
+
+## Shape skills
+Every shape has its own skill. Press **F**, or tap **Skill**. Each shape has its own cooldown, so you can morph and chain skills together.
+
+| Shape | Skill |
+|---|---|
+| Cube | **Shove**: only the Cube can push crates. F sends out a shockwave that knocks enemies back and shoves the crate in front of you. |
+| Ball | **Slide**: a fast roll that hurts enemies. Only a sliding Ball fits under low bars. |
+| Prism | **Spike burst**: spikes fly out in every direction. Passive: your bullets pierce through enemies. |
+| Star | **Star spin**: slashes everything around you and swats away shots. Only the Star can open star doors. |
+| Hex | **Shield**: blocks every hit for 3 seconds. |
+| Gem | **Blink**: teleport up to 3 cells ahead, even across gaps. |
+
+The Cube-only crate rule applies in the arenas too. The F skills work in Shape Isles.
+
+## Combat (Shape Isles)
+- **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big, tough and hit hard. They drop coins, sometimes a heart, and come back after a while.
+- **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the **shop** (B, only in Shape Village), along with ammo, medkits and Shape plating (armour). Guns have magazines, reloads and spread that grows as you keep firing.
+- **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), R to reload, Z / X or the mouse wheel to switch weapons. On a phone, Fire auto-aims at the nearest enemy.
+- **Health**: 100 HP that regenerates slowly once you're out of combat. Spikes and boulders hurt instead of sending you back. At 0 HP you're knocked out, go back to your flag and drop a little money.
+- **Treasure**: two chests worth $500 each are hidden behind the star door and the low bar in the Cube Maze.
+
+## Quests
+15 quests appear on the left, three at a time, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Shield up*, *Blink of an eye*, *Brute force*, *Treasure hunter*, *Master of shapes* and *The crown*. Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shape Isles. Gems give 10 XP, villagers 5, new areas 20, shrines 50 and the crown 100. Levelling up sets off a banner, a fanfare and confetti.
@@ -40,6 +64,10 @@ One connected world of seven regions joined by bridges: the Village in the middl
 | Jump | Space | Jump button |
 | Morph | 1–6, or Q / E to cycle | Shape bar |
 | Talk to a villager (Explore) | E | Talk button |
+| Shape skill (Explore) | F | Skill button |
+| Shoot / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
+| Reload / switch weapon | R / Z, X, wheel | Tap the weapon |
+| Shop (Shape Village) | B | Shop button |
 | Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |
 | Chat | Enter | Chat button |

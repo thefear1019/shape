@@ -56,7 +56,7 @@
     </div>
   </div>
 
-  <p class="keys"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Talk</b> E · <b>Music</b> M</p>
+  <p class="keys"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Talk</b> E · <b>Music</b> M<br><b>Explore:</b> <b>Shoot</b> click or J · <b>Aim</b> mouse · <b>Skill</b> F · <b>Reload</b> R · <b>Weapon</b> Z / X or wheel · <b>Shop</b> B (in the village)</p>
 </section>
 
 <!-- STAGE SELECT -->
@@ -124,10 +124,21 @@
     <button class="btn alt small" id="hudMusic" aria-pressed="true">Music on</button>
   </div>
   <button class="btn" id="talkBtn" hidden>Talk (E)</button>
+  <button class="btn alt small" id="shopBtn" hidden>Shop (B)</button>
+  <div id="quests" hidden></div>
+  <div id="cbar" hidden>
+    <div class="hp"><span class="lbl">HP</span><div class="bar"><i id="cHp"></i></div><b id="cHpN">100</b><span id="cArmor" class="tag" hidden>ARMOR</span></div>
+    <button class="wpn" id="cWpn" title="Switch weapon (Z / X or mouse wheel)"><span id="cWName">P9 Pistol</span><b id="cAmmo">12</b></button>
+    <b id="cMoney" class="money">$400</b>
+    <button class="skill" id="skillBtn" title="Use your shape's skill (F)"><i id="cCd"></i><span id="cSkill">Shove</span><small>F</small></button>
+  </div>
+  <div id="weapons" hidden></div>
   <div id="shapebar"></div>
   <div id="touch">
     <div id="joy" aria-label="Move"><i></i></div>
     <button data-in="jump" aria-label="Jump" class="jump">Jump</button>
+    <button data-in="fire" aria-label="Fire" class="fire">Fire</button>
+    <button id="tSkill" aria-label="Skill" class="tskill">Skill</button>
   </div>
 </div>
 <div id="count" hidden></div>
@@ -135,6 +146,15 @@
   <div class="card"><b id="dlgWho"></b><p id="dlgText"></p><button class="btn small" id="dlgNext">Next</button></div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<div id="hurt" aria-hidden="true"></div>
+<div id="shop" class="overlay" hidden>
+  <div class="card">
+    <h2>Shape Village shop</h2>
+    <p class="sub">You have <b id="shopMoney">$0</b> · earn more from enemies, chests and quests</p>
+    <div id="shopList"></div>
+    <button class="btn" id="shopClose">Close (B)</button>
+  </div>
+</div>
 <div id="banner" hidden aria-live="polite"><small id="bnTop"></small><b id="bnMain"></b></div>
 <div id="badgePop" role="status" aria-live="polite"><span class="medal" aria-hidden="true"></span><div><em>Badge unlocked</em><b></b><small></small></div></div>
 

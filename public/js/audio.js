@@ -47,6 +47,20 @@ function tone(f, d = 0.12, type = 'sine', v = 0.14, slide = 0) {
   } catch { /* audio not available */ }
 }
 
+function noise(d = 0.1, v = 0.2, f = 2000, type = 'lowpass', slide = 0) {
+  if (!settings.sfx) return;
+  try {
+    const c = ac(), t = c.currentTime, src = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    src.buffer = noiseBuf;
+    fl.type = type; fl.frequency.setValueAtTime(f, t);
+    if (slide) fl.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+    g.gain.setValueAtTime(v, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    src.connect(fl).connect(g).connect(sfxGain);
+    src.start(t, Math.random() * 0.5); src.stop(t + d + 0.02);
+  } catch { /* audio not available */ }
+}
+
 export const sfx = {
   get on() { return settings.sfx; },
   toggle() { settings.sfx = !settings.sfx; saveSettings(); return settings.sfx; },
@@ -64,6 +78,33 @@ export const sfx = {
     tone(1320 * up, 0.08, 'triangle', 0.1); setTimeout(() => tone(1760 * up, 0.14, 'triangle', 0.1), 60);
     if (combo >= 3) setTimeout(() => tone(2640 * up, 0.1, 'sine', 0.06), 120);
   },
+  shot(w) {
+    if (w === 'shotgun') { noise(0.32, 0.45, 1600, 'lowpass', 0.2); tone(90, 0.2, 'sawtooth', 0.1, 0.5); }
+    else if (w === 'sniper') { noise(0.55, 0.45, 2600, 'lowpass', 0.1); tone(70, 0.45, 'sawtooth', 0.12, 0.4); }
+    else if (w === 'rifle') { noise(0.09, 0.28, 3800, 'lowpass', 0.3); tone(160, 0.06, 'square', 0.05, 0.5); }
+    else { noise(0.12, 0.3, 3000, 'lowpass', 0.3); tone(200, 0.08, 'square', 0.06, 0.5); }
+  },
+  slash() { noise(0.12, 0.18, 5000, 'highpass'); },
+  hit() { tone(1600, 0.04, 'square', 0.04); },
+  kill() { tone(520, 0.08, 'square', 0.07, 0.5); noise(0.2, 0.2, 1200, 'lowpass', 0.3); setTimeout(() => tone(1400, 0.08, 'triangle', 0.06), 60); },
+  dry() { tone(1800, 0.03, 'square', 0.04); },
+  reload() { tone(700, 0.04, 'square', 0.05); setTimeout(() => tone(500, 0.05, 'square', 0.05), 140); },
+  reloaded() { tone(900, 0.04, 'square', 0.06); setTimeout(() => tone(1200, 0.05, 'square', 0.06), 60); },
+  equip() { tone(600, 0.05, 'triangle', 0.06, 1.4); },
+  hurt() { tone(220, 0.18, 'sawtooth', 0.1, 0.5); noise(0.12, 0.15, 900); },
+  block() { tone(1100, 0.12, 'sine', 0.1, 0.7); tone(1650, 0.1, 'sine', 0.05); },
+  coin() { tone(1568, 0.05, 'square', 0.04); setTimeout(() => tone(2093, 0.09, 'square', 0.04), 45); },
+  heal() { [784, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, 0.12, 'sine', 0.08), i * 50)); },
+  chest() { [523, 784, 1047, 1568, 2093].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.1), i * 70)); },
+  buy() { tone(1319, 0.06, 'square', 0.05); setTimeout(() => tone(1760, 0.12, 'square', 0.05), 70); noise(0.1, 0.1, 6000, 'highpass'); },
+  enemyShot() { tone(300, 0.15, 'sine', 0.05, 2); },
+  shove() { noise(0.25, 0.35, 500, 'lowpass', 0.4); tone(110, 0.2, 'square', 0.08, 0.5); },
+  slide() { noise(0.4, 0.2, 800, 'bandpass', 3); },
+  burstShot() { for (let i = 0; i < 5; i++) setTimeout(() => tone(900 + i * 150, 0.05, 'square', 0.04), i * 25); },
+  spin() { noise(0.45, 0.22, 1200, 'bandpass', 4); tone(400, 0.4, 'triangle', 0.06, 3); },
+  shield() { tone(330, 0.5, 'sine', 0.1, 2); tone(495, 0.5, 'sine', 0.06, 2); },
+  blink() { tone(1800, 0.15, 'sine', 0.08, 0.3); tone(600, 0.15, 'triangle', 0.06, 3); },
+  quest() { [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.25, 'triangle', 0.11), i * 100)); setTimeout(() => tone(1319, 0.5, 'sine', 0.08), 420); },
   xp() { tone(1047, 0.05, 'sine', 0.05, 1.3); },
   star(i) { const f = [784, 988, 1319][i] || 1319; tone(f, 0.25, 'triangle', 0.13); setTimeout(() => tone(f * 1.5, 0.3, 'sine', 0.07), 50); },
   badge() { [784, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.11), i * 80)); },
