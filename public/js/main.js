@@ -1,4 +1,4 @@
-import { Game } from './game.js';
+import { Game, GFX } from './game.js';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld } from './stages.js';
 import { Net } from './net.js';
@@ -41,6 +41,7 @@ try {
     onRegion: (name) => toast(name, 'info', 1800),
     onSave: () => { saveSoon(); if (state.inWorld) checkRewards(); },
     onGem, onDiscover: (name) => banner('New area discovered', name),
+    onGraphics: (...a) => renderGfx(...a),
     onCombat, onHit, onHurt, onMoney, onTarget, onBoss, onBossDefeated, onSkill, onKey,
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
@@ -860,6 +861,18 @@ function pickDiff(e) {
   toast(`Difficulty: ${DIFFICULTY[b.dataset.d].label}`, 'info');
 }
 $('diffMenu').addEventListener('click', pickDiff);
+// graphics quality
+function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
+  if (!$('gfxSet') || !pick) return;
+  $('gfxSet').innerHTML = Object.entries(GFX).map(([k, q]) => `<button data-g="${k}" class="${k === pick ? 'on' : ''}">${q.label}</button>`).join('');
+  $('gfxDesc').textContent = GFX[pick].desc + (pick === 'auto' ? ` · now: ${GFX[level].label}` : '') + (game?.fps ? ` · ${Math.round(game.fps.value)} FPS` : '');
+}
+$('gfxSet').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-g]');
+  if (!b) return;
+  game.setGraphics(b.dataset.g);
+  toast(`Graphics: ${GFX[b.dataset.g].label}`, 'info');
+});
 $('diffSet').addEventListener('click', pickDiff);
 
 let waiting = null;
@@ -894,7 +907,7 @@ addEventListener('keydown', (e) => {
 $('bindReset').addEventListener('click', () => { resetBinds(); renderBinds(); toast('Controls reset', 'info'); });
 let settingsPaused = false;
 function openSettings() {
-  renderDiff(); renderBinds();
+  renderDiff(); renderBinds(); renderGfx();
   $('settings').hidden = false;
   if (state.screen === 'game' && !game.paused) { game.paused = true; settingsPaused = true; for (const k in game.input) game.input[k] = false; }
 }

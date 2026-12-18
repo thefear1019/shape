@@ -103,6 +103,17 @@ function labelSprite(text, color) {
 const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName);
 
 
+// ---------- graphics quality ----------
+// Low: sharp-enough pixels, no shadows, fewer effects. Auto picks for the device and steps down if it stutters.
+export const GFX = {
+  auto: { label: 'Auto', desc: 'Picks for your device, and steps down by itself if the game stutters' },
+  low: { label: 'Low', desc: 'Smoothest: lower resolution, no shadows, fewer effects', ratio: 1, shadows: false, map: 0, fx: 0.4, far: 130 },
+  medium: { label: 'Medium', desc: 'Balanced: simpler shadows, medium resolution', ratio: 1.5, shadows: true, map: 1024, fx: 0.7, far: 200 },
+  high: { label: 'High', desc: 'Best looking: soft shadows, full resolution', ratio: 2, shadows: true, map: 2048, fx: 1, far: 200 },
+};
+const GFX_KEY = 'shape.gfx';
+const coarse = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches;
+
 // ---------- game ----------
 export class Game {
   constructor(canvas, ui) {
@@ -127,6 +138,9 @@ export class Game {
     Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 });
     sun.shadow.bias = -0.0005;
     sc.add(sun, sun.target);
+    this.gfxPick = (() => { try { return localStorage.getItem(GFX_KEY) || 'auto'; } catch { return 'auto'; } })();
+    if (!GFX[this.gfxPick]) this.gfxPick = 'auto';
+    this.fps = { t: 0, n: 0, slow: 0, value: 60 };
 
     this.world = new THREE.Group();
     sc.add(this.world);
@@ -150,11 +164,53 @@ export class Game {
     this.sparkMats = new Map();
 
     this.bindKeys();
+    this.applyGfx(this.gfxPick === 'auto' ? (coarse ? 'medium' : 'high') : this.gfxPick);
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     this.clock = new THREE.Clock();
     this.showroom();
     r.setAnimationLoop(() => this.frame());
+  }
+
+  // graphics: 'auto', 'low', 'medium' or 'high'
+  setGraphics(pick) {
+    if (!GFX[pick]) return;
+    this.gfxPick = pick;
+    try { localStorage.setItem(GFX_KEY, pick); } catch { /* no storage */ }
+    this.fps.slow = 0;
+    this.applyGfx(pick === 'auto' ? (coarse ? 'medium' : 'high') : pick);
+  }
+  applyGfx(level) {
+    const q = GFX[level], r = this.renderer;
+    this.gfx = level; this.fxScale = q.fx;
+    r.setPixelRatio(Math.min(devicePixelRatio, q.ratio));
+    const shadowsChanged = r.shadowMap.enabled !== q.shadows;
+    r.shadowMap.enabled = q.shadows;
+    r.shadowMap.type = level === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    this.sun.castShadow = q.shadows;
+    if (q.map && this.sun.shadow.mapSize.x !== q.map) {
+      this.sun.shadow.mapSize.set(q.map, q.map);
+      this.sun.shadow.map?.dispose(); this.sun.shadow.map = null;
+    }
+    this.scene.fog.far = q.far; this.camera.far = q.far + 40; this.camera.updateProjectionMatrix();
+    if (shadowsChanged) this.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+    if (this.butterflies) for (const b of this.butterflies.list) b.g.visible = level !== 'low';
+    this.resize();
+    this.ui.onGraphics?.(this.gfxPick, level);
+  }
+  // Auto: if the frame rate stays low, step down one level
+  watchFps(raw) {
+    const f = this.fps;
+    f.t += raw; f.n++;
+    if (f.t < 1) return;
+    f.value = f.n / f.t; f.t = 0; f.n = 0;
+    if (this.gfxPick !== 'auto' || document.hidden || this.mode === 'idle') { f.slow = 0; return; }
+    f.slow = f.value < 40 ? f.slow + 1 : 0;
+    if (f.slow >= 3 && this.gfx !== 'low') {
+      f.slow = 0;
+      this.applyGfx(this.gfx === 'high' ? 'medium' : 'low');
+      this.ui.onMessage?.('Graphics lowered for smoother play', 'info', 1800);
+    }
   }
 
   resize() {
@@ -256,7 +312,7 @@ export class Game {
     this.fx = [];
     this.stage = null;
     this.lv = null;
-    this.butterflies = new Butterflies(this.world, 14);
+    this.butterflies = new Butterflies(this.world, this.gfx === 'low' ? 0 : 14);
   }
 
   showroom() {
@@ -914,7 +970,8 @@ export class Game {
 
   // little cubes that fly out and fall: gems, morphs, landings, confetti
   sparks(pos, colors, n, { speed = 4, up = 4, life = 0.8, gravity = 14, size = 1 } = {}) {
-    if (this.fx.length > 500) return;
+    n = Math.max(1, Math.round(n * (this.fxScale ?? 1)));
+    if (this.fx.length > 500 * (this.fxScale ?? 1)) return;
     for (let i = 0; i < n; i++) {
       const col = colors[i % colors.length];
       let mat = this.sparkMats.get(col);
@@ -1044,6 +1101,7 @@ export class Game {
 
   frame() {
     const raw = this.clock.getDelta();
+    this.watchFps(raw);
     const dt = Math.min(raw, 0.05);
     const now = this.clock.elapsedTime;
 

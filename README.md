@@ -63,6 +63,7 @@ Everyone has these, in any shape:
 Open **Controls & settings** from the menu or the in-game **Settings** button. The game pauses while it's open.
 - **Difficulty** (Easy, Normal or Hard) changes enemy health, damage, speed, fire rate and how far away they notice you, plus your healing and the money they drop. You can change it at any time, including from the Explore card on the menu.
 - **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–6. Your bindings are saved, and all hints, tooltips and the intro update to match.
+- **Graphics** (Auto, Low, Medium or High). Lower it if the game feels laggy: Low drops shadows, renders at a lower resolution and uses fewer effects. Auto picks Medium on phones and High on computers, then steps down by itself if the frame rate stays below 40.
 
 **Tooltips**: point the mouse at a shape on the shape bar or the profile, the Skill button, or a weapon. You'll see what it does, its key and cooldown, and where to learn a locked shape.
 
