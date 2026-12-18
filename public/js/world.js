@@ -3,7 +3,8 @@
 // stages stay fast. Shared textures/materials are flagged `keep` so clearing a stage
 // doesn't dispose them.
 import * as THREE from 'three';
-import { CELL, WALL, SHRINES, HEIGHT } from './stages.js';
+import { CELL, WALL, SHRINES, HEIGHT, TOWNS } from './stages.js';
+import { pieceGeometry, outlinePoints } from './shapes.js';
 
 // Deterministic 0..1 hash for per-block variation.
 export function hash(a, b, c = 0) {
@@ -112,6 +113,9 @@ export function mats() {
     water: keep(new THREE.MeshStandardMaterial({ color: '#3aa7e0', transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.1 })),
     crate: std({ map: crateTex(), roughness: 0.7 }),
     blockTex: blockTex(),
+    tile: (() => { const b = std({ map: blockTex(), roughness: 0.7 }); const d2 = std({ map: dirt() }); return [b, b, b, d2, b, b]; })(),
+    paint: std({ color: '#ffffff', roughness: 0.55 }),
+    shine: std({ color: '#ffffff', roughness: 0.25, metalness: 0.2, emissive: '#222222' }),
   };
   return M;
 }
@@ -218,7 +222,7 @@ export class Scenery {
 // dirt underneath that gets deeper away from the edges, trees on some hedges,
 // plus distant islands and clouds.
 export function buildMapScenery(st, parent) {
-  const sc = new Scenery(CELL), roof = new Scenery(CELL), brk = new Breakables();
+  const sc = new Scenery(CELL), roof = new Scenery(CELL), brk = new Breakables(), town3d = [];
   const { W, H, at } = st;
   // distance (in cells) from the island edge, so the underside tapers like a floating rock
   const dist = Array.from({ length: H }, () => Array(W).fill(99));
@@ -239,7 +243,14 @@ export function buildMapScenery(st, parent) {
     if (ch === ' ') continue;
     const x = c * CELL, z = r * CELL;
     const depth = 1 + Math.min(4, dist[r][c] + (hash(r, c, 3) < 0.4 ? 1 : 0));
-    if (ch === WALL) {
+    const town = st.townShape?.(r, c);
+    if (ch === WALL && town) {
+      // town wall: painted blocks in the town's colour, topped with the town's shape
+      const tc = new THREE.Color(TOWNS[town].color).lerp(new THREE.Color('#ffffff'), 0.55 + hash(r, c, 2) * 0.1);
+      (sc.blocks.tile ||= []).push({ x, y: CELL / 2, z, s: CELL, c: tc });
+      for (let d = 1; d <= depth + 1; d++) sc.block('dirt', x, CELL / 2 - d * CELL, z, 0.82 + hash(x, z, d) * 0.2);
+      if ((r + c) % 2 === 0) town3d.push({ kind: 'cap', shape: town, x, z, c: TOWNS[town].color });
+    } else if (ch === WALL) {
       sc.column('grass', x, CELL / 2, z, depth + 1, r * 31 + c);
       // trees on hedges at the island's far/side edges (never facing the camera, so they don't hide you)
       const h = hash(r, c, 11);
@@ -279,7 +290,12 @@ export function buildMapScenery(st, parent) {
     } else {
       const top = ch === ',' || ch === 'S' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
       sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
-      if (ch === 'T') sc.tree(x, 0, z, 1.5 + hash(r, c, 5) * 0.4, 'b' + r + ',' + c);
+      if (ch === 'T' && town) town3d.push({ kind: 'tree', shape: town, x, z, id: 'b' + r + ',' + c, h: hash(r, c, 5) });
+      else if (ch === 'T') sc.tree(x, 0, z, 1.5 + hash(r, c, 5) * 0.4, 'b' + r + ',' + c);
+      // houses and statues fill 2x2 blocks: one building on the top-left cell of each block
+      if ((ch === 'R' || ch === 'Z') && town && at(r - 1, c) !== ch && at(r, c - 1) !== ch) town3d.push({ kind: ch === 'R' ? 'house' : 'statue', shape: town, x: x + CELL / 2, z: z + CELL / 2, c: TOWNS[town].color, h: hash(r, c, 9) });
+      if (ch === 'L') town3d.push({ kind: 'shelf', x, z, r, c });
+      if (ch === 'j') town3d.push({ kind: 'bench', x, z });
       if (ch === 'r') sc.boulders.push({ x, y: 0.75, z, s: 2.9 + hash(r, c, 4) * 0.5, ry: hash(r, c, 8) * 6, rx: hash(r, c, 7), id: 'b' + r + ',' + c });
     }
   }
@@ -294,12 +310,82 @@ export function buildMapScenery(st, parent) {
     sc.cloud(cx + Math.cos(a) * d, -16 + hash(i, 8) * 14, cz + Math.sin(a) * d, 1.5 + hash(i, 9) * 1.5);
   }
   sc.build(parent, brk.reg);
+  if (town3d.length) buildTowns(town3d, parent, brk.reg);
   // tunnel roofs live in their own group with their own materials, so they can fade out
   const roofGroup = new THREE.Group(), m = mats(), fade = [...new Set(m.mtn)].map((x) => { const c = x.clone(); c.userData = {}; c.transparent = true; return c; });
   if (roof.blocks.mtn) chunked(UNIT, [fade[0], fade[0], fade[1] || fade[0], fade[0], fade[0], fade[0]], roof.blocks.mtn, roofGroup);
   parent.add(roofGroup);
   brk.roof = { group: roofGroup, mats: fade, a: 1 };
   return brk;
+}
+
+// ---------- Shapetown: every town is built from its own shape ----------
+const townGeo = {};
+const tg = (k, make) => (townGeo[k] ||= keepGeo(make()));
+// a prism of a 2D outline (from shapes.js) standing up: the outline lies on the ground
+function flatPrism(shape, r, h) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(outlinePoints(shape, r).map(([a, b]) => new THREE.Vector2(a, b))), { depth: h, bevelEnabled: false, curveSegments: 16 });
+  g.rotateX(-Math.PI / 2);
+  return g;
+}
+// house body, roof and where the door goes, per shape (a house is about 3.4 wide: two cells)
+const HOUSE = {
+  cube: () => ({ body: new THREE.BoxGeometry(3.2, 2.4, 3.2).translate(0, 1.2, 0), roof: new THREE.ConeGeometry(2.6, 1.7, 4).rotateY(Math.PI / 4).translate(0, 3.25, 0), door: 1.61 }),
+  sphere: () => ({ body: new THREE.CylinderGeometry(1.65, 1.65, 2.2, 28).translate(0, 1.1, 0), roof: new THREE.SphereGeometry(1.75, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 2.2, 0), door: 1.66 }),
+  prism: () => {
+    const tri = new THREE.Shape([new THREE.Vector2(-1.85, 0), new THREE.Vector2(1.85, 0), new THREE.Vector2(0, 3.6)]);
+    return { body: new THREE.BoxGeometry(3.0, 0.9, 3.0).translate(0, 0.45, 0), roof: new THREE.ExtrudeGeometry(tri, { depth: 3.2, bevelEnabled: false }).translate(0, 0.6, -1.6), door: 1.62 };
+  },
+  star: () => ({ body: flatPrism('star', 1.45, 2.2), roof: flatPrism('star', 1.6, 0.35).translate(0, 2.2, 0), door: 1.5, rot: Math.PI }),
+  hex: () => ({ body: new THREE.CylinderGeometry(1.75, 1.75, 2.3, 6).translate(0, 1.15, 0), roof: new THREE.ConeGeometry(2.05, 1.5, 6).translate(0, 3.05, 0), door: 1.53 }),
+  gem: () => ({ body: new THREE.CylinderGeometry(1.35, 1.6, 2.0, 8).translate(0, 1.0, 0), roof: new THREE.ConeGeometry(1.5, 2.6, 8).translate(0, 3.3, 0), door: 1.5 }),
+};
+function buildTowns(items, parent, reg) {
+  const m = mats(), by = (k) => items.filter((i) => i.kind === k);
+  const white = new THREE.Color('#ffffff');
+  for (const shape of Object.keys(TOWNS)) {
+    const houses = by('house').filter((h) => h.shape === shape);
+    if (houses.length) {
+      const H = (townGeo['h' + shape] ||= (() => { const o = HOUSE[shape](); keepGeo(o.body); keepGeo(o.roof); return o; })());
+      const rot = (h) => Math.floor(h.h * 4) * Math.PI / 2;
+      instanced(H.body, m.paint, houses.map((h) => ({ x: h.x, y: 0, z: h.z, ry: rot(h) + (H.rot || 0), c: new THREE.Color(h.c).lerp(white, 0.72 + h.h * 0.12) })), parent, { cast: true });
+      instanced(H.roof, m.paint, houses.map((h) => ({ x: h.x, y: 0, z: h.z, ry: rot(h) + (H.rot || 0), c: new THREE.Color(h.c).offsetHSL(h.h * 0.06 - 0.03, 0, -0.05 + h.h * 0.1) })), parent, { cast: true });
+      const DOOR = tg('door', () => new THREE.BoxGeometry(0.75, 1.3, 0.12).translate(0, 0.65, 0));
+      instanced(DOOR, m.paint, houses.map((h) => { const a = rot(h); return { x: h.x + Math.sin(a) * H.door, y: 0, z: h.z + Math.cos(a) * H.door, ry: a, c: '#7a4a28' }; }), parent);
+      const WIN = tg('win', () => new THREE.BoxGeometry(0.55, 0.55, 0.1).translate(0, 1.55, 0));
+      instanced(WIN, m.shine, houses.flatMap((h) => { const a = rot(h); return [-1, 1].map((sd) => ({ x: h.x + Math.sin(a) * H.door * 0.97 + Math.cos(a) * sd * 0.95, y: shape === 'prism' ? -0.75 : 0, z: h.z + Math.cos(a) * H.door * 0.97 - Math.sin(a) * sd * 0.95, ry: a, c: '#bfe6ff' })); }), parent);
+    }
+    const geo = tg('p' + shape, () => pieceGeometry(shape)); // the shape itself, about 1.2 across
+    const trees = by('tree').filter((t) => t.shape === shape);
+    instanced(TRUNK, m.trunk, trees.map((t) => ({ x: t.x, y: 0, z: t.z, sx: 1.4, sy: 1.3, sz: 1.4, id: t.id })), parent, { cast: true, reg });
+    instanced(geo, m.paint, trees.map((t) => ({ x: t.x, y: 2.1, z: t.z, s: 1.6 + t.h * 0.4, ry: t.h * 6, c: new THREE.Color('#3fae3a').lerp(new THREE.Color(TOWNS[shape].color), 0.25), id: t.id })), parent, { cast: true, reg });
+    const caps = by('cap').filter((t) => t.shape === shape);
+    instanced(geo, m.paint, caps.map((t) => ({ x: t.x, y: CELL + 0.55, z: t.z, s: 0.9, ry: (t.x + t.z) * 0.3, c: t.c })), parent, { cast: true });
+    for (const st of by('statue').filter((t) => t.shape === shape)) {
+      const ped = new THREE.Mesh(tg('ped', () => new THREE.CylinderGeometry(1.9, 2.1, 0.8, 24)), new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.7 }));
+      ped.position.set(st.x, 0.4, st.z);
+      const fig = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: st.c, roughness: 0.3, metalness: 0.35, emissive: st.c, emissiveIntensity: 0.15 }));
+      fig.scale.setScalar(2.0); fig.position.set(st.x, 2.05, st.z);
+      fig.userData.spin = true;
+      ped.castShadow = fig.castShadow = true; ped.receiveShadow = true;
+      parent.add(ped, fig);
+    }
+  }
+  // supermarket shelves with products, and workshop benches
+  const shelves = by('shelf');
+  if (shelves.length) {
+    instanced(tg('shelf', () => new THREE.BoxGeometry(CELL * 0.98, 1.7, CELL * 0.8).translate(0, 0.85, 0)), m.paint, shelves.map((s) => ({ x: s.x, y: 0, z: s.z, c: '#d9c7a7' })), parent, { cast: true });
+    const goods = [];
+    const cols = ['#ff5a5f', '#ffd23f', '#3a86ff', '#8ac926', '#ff9f1c', '#c77dff', '#1fb5a8'];
+    for (const s of shelves) for (let i = 0; i < 3; i++) for (const y of [0.55, 1.2, 1.75]) goods.push({ x: s.x - 0.6 + i * 0.6, y, z: s.z, sx: 0.42, sy: 0.4 + hash(s.r, s.c, i) * 0.2, sz: 0.6, c: cols[Math.floor(hash(s.r * 3 + i, s.c, y * 10) * cols.length)] });
+    instanced(UNIT, m.paint, goods, parent);
+  }
+  const benches = by('bench');
+  if (benches.length) {
+    instanced(tg('bench', () => new THREE.BoxGeometry(CELL * 0.9, 0.2, CELL * 0.7).translate(0, 1.0, 0)), m.paint, benches.map((b) => ({ x: b.x, y: 0, z: b.z, c: '#b07a47' })), parent, { cast: true });
+    instanced(tg('legs', () => new THREE.BoxGeometry(CELL * 0.8, 0.9, CELL * 0.55).translate(0, 0.45, 0)), m.paint, benches.map((b) => ({ x: b.x, y: 0, z: b.z, c: '#7a4a28' })), parent);
+    instanced(tg('tool', () => new THREE.BoxGeometry(0.5, 0.25, 0.25).translate(0, 1.22, 0)), m.paint, benches.map((b, i) => ({ x: b.x + 0.3, y: 0, z: b.z, ry: i, c: '#9aa6b2' })), parent);
+  }
 }
 
 // Menu backdrop: a little island with the player's shape on top.

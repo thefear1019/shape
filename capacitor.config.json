@@ -1,6 +1,6 @@
 {
   "appId": "io.github.thefear1019.shape",
-  "appName": "Shape",
+  "appName": "Shapetown",
   "webDir": "public",
   "backgroundColor": "#1f7fb0",
   "android": { "allowMixedContent": false, "captureInput": true }

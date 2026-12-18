@@ -1,4 +1,4 @@
-// Items, equipment and skill levels for Shape Isles (pure data).
+// Items, equipment and skill levels for Shapetown (pure data).
 
 // Equipment: one item per slot. Stats add up:
 //   hp: extra max health   def: damage taken is reduced by this share   speed / jump / dmg: extra share
@@ -25,6 +25,9 @@ export const ITEMS = {
   hunterbelt:{ kind: 'gear', slot: 'belt', name: "Hunter's belt", price: 400, hp: 15, money: 0.15, icon: 'belt', color: '#8b5a2b', desc: '+15 max HP, +15% money from enemies' },
   luckycharm:{ kind: 'gear', slot: 'belt', name: 'Lucky clover', price: 500, money: 0.35, icon: 'clover', color: '#4ade80', desc: '+35% money from enemies' },
   heartstone:{ kind: 'gear', slot: 'belt', name: 'Heart stone', price: 650, regen: 4, hp: 10, icon: 'heart', color: '#ff4f6d', desc: '+4 HP per second, +10 max HP' },
+  // crafted at the DIY Workshop from logs and stones
+  logvest:   { kind: 'gear', slot: 'body', name: 'Log armour', price: 0, def: 0.2, hp: 10, icon: 'vest', color: '#8b5a2b', desc: 'Crafted at the DIY Workshop. 20% less damage, +10 max HP', noShop: true },
+  stonehelm: { kind: 'gear', slot: 'head', name: 'Stone helm', price: 0, hp: 25, def: 0.08, icon: 'helm', color: '#8f897e', desc: 'Crafted at the DIY Workshop. +25 max HP, 8% less damage', noShop: true },
   titancrown:{ kind: 'gear', slot: 'head', name: 'Titan crown', price: 0, dmg: 0.3, hp: 30, def: 0.1, cd: 0.15, icon: 'crown', color: '#ffd23f', desc: 'Dropped by the Titan. +30% damage, +30 HP, 10% less damage, faster skills', noShop: true },
   // potions
   potion:    { kind: 'use', name: 'Health potion', price: 60, heal: 50, icon: 'potion', color: '#ff4f6d', desc: 'Heal 50 HP (quick key {potion})' },
@@ -36,8 +39,8 @@ export const ITEMS = {
   bomb:      { kind: 'use', name: 'Bomb', price: 80, icon: 'bomb', color: '#2b2f3a', desc: 'Throw it at your aim ({bomb}): 70 damage blast' },
   tome:      { kind: 'use', name: 'Skill tome', price: 700, icon: 'tome', color: '#7b2ff7', desc: '+1 skill point to level up a shape skill' },
   // materials: picked up in the wild, used for bridges and errands
-  log:       { kind: 'mat', name: 'Log', price: 0, icon: 'log', color: '#8b5a2b', desc: 'From a chopped tree. Build a bridge with it (E at a river)', noShop: true },
-  stone:     { kind: 'mat', name: 'Stone', price: 0, icon: 'stone', color: '#8f897e', desc: 'From a broken boulder. Build a bridge with it (E at a river)', noShop: true },
+  log:       { kind: 'mat', name: 'Log', price: 0, icon: 'log', color: '#8b5a2b', desc: 'From a chopped tree. Build a bridge with it (E at a river), or craft with it at the DIY Workshop', noShop: true },
+  stone:     { kind: 'mat', name: 'Stone', price: 0, icon: 'stone', color: '#8f897e', desc: 'From a broken boulder. Build a bridge with it (E at a river), or craft with it at the DIY Workshop', noShop: true },
   ammo:      { kind: 'now', name: 'Ammo pack', price: 150, icon: 'ammo', color: '#c9a227', desc: 'Fill every gun you own' },
 };
 export const SHOP_TABS = {
@@ -48,7 +51,7 @@ export const SHOP_TABS = {
 };
 
 // ---------- characters ----------
-// In Shape Isles you play one character for the whole adventure. Each has a nature (built-in strengths
+// In Shapetown you play one character for the whole adventure. Each has a nature (built-in strengths
 // and weaknesses) and a skill tree: its own skill (levels 1-3) plus two branches of perks.
 // Perks use the same stats as equipment. Nodes in a branch unlock in order; the last one costs 2 points.
 export const NATURES = {

@@ -1,10 +1,10 @@
-# Shape on Google Play: listing and upload guide
+# Shapetown on Google Play: listing and upload guide
 
 Everything the Play Console asks for, in the order it asks.
 
 | | |
 |---|---|
-| App name | Shape |
+| App name | Shapetown |
 | Package name | `io.github.thefear1019.shape` (set once and never changes) |
 | Default language | English (United States) |
 | App or game | Game |
@@ -17,26 +17,26 @@ Everything the Play Console asks for, in the order it asks.
 
 **Short description** (80 characters max):
 
-> Explore floating voxel islands, help villagers and grow your skill tree.
+> Live as your shape in its own town. Visit six shape towns, race, craft and shop.
 
 **Full description:**
 
-> Shape is a colourful 3D adventure across floating voxel islands. Design your own character, step into Shape Isles and explore an open world full of puzzles, villagers and secrets.
+> Shapetown is a colourful 3D open world where every shape has its own town. Pick your shape, paint it, and start at home.
 >
-> PLAY AS YOUR SHAPE
-> Pick the Cube, Ball, Prism, Star, Hex or Gem, and paint it with one, two or three colours. Each character has its own nature, such as sturdy, nimble, sharp or lucky, plus a signature skill: shockwaves, slides, spike bursts, star spins, shields and blinks.
+> SIX SHAPE TOWNS
+> Square Town, Circle Town, Triangle Town, Star Town, Hex Town and Gem Town, each built entirely out of its shape: dome houses and ball trees in Circle Town, A-frames in Triangle Town, crystal spires in Gem Town. Cross the bridges and visit them all.
 >
-> GROW YOUR SKILL TREE
-> Level up your skill and unlock perks across two branches for every character. Earn points by levelling up, finding shrine keys and reading skill tomes.
+> YOU ARE YOUR SHAPE
+> Play the Cube, Ball, Prism, Star, Hex or Gem. Each has its own nature, signature skill and skill tree, and every shape keeps its own save, so you can live six different stories.
 >
-> EXPLORE SHAPE ISLANDS
-> Cross bridges and hop between islands. Get through hedge mazes, crate works, spike gardens, whispering woods and a sky citadel, then climb to the crown at the summit. Find a key at each shrine to open the locked gates of its colour. Climb cliffs, cross rivers on bridges you build from logs and stones, smash boulders, find secret passages, and team up with friendly shapes who help you along.
+> THE OUTSKIRTS
+> Race other shapes around the track at Shape Race. Craft armour and bombs from logs and stones, or get repainted, at the DIY Workshop. Shop for gear at the Shape Supermarket, or beat the clock in the Supermarket Sweep.
 >
-> HELP THE VILLAGERS
-> Chat with the villagers, deliver their parcels, rescue a friend stuck in the woods and walk a stranded traveller home.
+> THE WILD
+> The Whisper Woods, the Misty Mountains and the Ember Fields hide gems, chests, secret passages, rivers to bridge and boulders to smash. Team up with friendly shapes who help you along, run errands for villagers, and take on the mighty Titan.
 >
-> FIGHT AND GEAR UP
-> Battle blobs, spikers, brutes and the mighty Titan with a wheel of weapons. Buy hats, armour, gloves, boots and belts at the village shop and see them on your character. Drink potions, throw bombs and chase every gem.
+> GROW AND GEAR UP
+> Level up to learn new moves: double jump, slide, high jump, rush, break rocks and chop trees. Battle blobs, spikers and brutes with a wheel of weapons, and see your hats, armour and boots on your character.
 >
 > PLAY YOUR WAY
 > Third-person or top-down view, zoom, easy/normal/hard difficulty, graphics settings for smooth play and fully customisable controls. Touch controls are built for phones.
@@ -76,7 +76,7 @@ Everything the Play Console asks for, in the order it asks.
 2. Testing > **Closed testing** (or Internal testing for a quick try) > Create track > Create new release.
 3. Accept **Play App Signing** (Google keeps the app signing key; your file is only the *upload* key).
 4. Upload `shape-release.aab`, signed with `shape-upload-key.jks`.
-5. Release name: `1.0.1`. Release notes: "First release of Shape."
+5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "Shape is now Shapetown: six shape towns, Shape Race, the DIY Workshop, the Shape Supermarket, and a save for every shape."
 6. Save, Review release, Start rollout.
 
 New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before Google allows a production release. Invite testers by email list or Google Group, ask them to opt in from the test link, then apply for production under Dashboard.

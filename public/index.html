@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Shape</title>
-<meta name="claude:search" content="Shape is a small open-world 3D adventure on floating voxel islands. Customise your own shape and colour, then explore a village and six islands, talk to villagers, and find shrines that teach new shapes to open shape gates, while pushing crates, pressing buttons, jumping gaps and dodging spikes and boulders. Everyone online shares the world with chat, plus team and competition races. Similar to cosy block adventure games.">
+<title>Shapetown</title>
+<meta name="claude:search" content="Shapetown is a small open-world 3D adventure. Pick your shape and colour and start in your own town: Square, Circle, Triangle, Star, Hex or Gem Town, each built entirely from its shape. Visit the other towns, race shapes at Shape Race, craft and repaint at the DIY Workshop, shop or do the Supermarket Sweep, and fight enemies in the wild. Every shape keeps its own save. Everyone online shares the world with chat, plus team and competition races.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f7fb0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -21,18 +21,18 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<div id="loading"><b>Shape</b><span>Loading the 3D world…</span></div>
+<div id="loading"><b>Shapetown</b><span>Loading the 3D world…</span></div>
 
 <!-- MENU -->
 <section id="menu" class="screen" hidden>
   <header class="brand">
-    <h1>Shape</h1>
-    <p>Explore floating islands as your own shape.</p>
+    <h1>Shapetown</h1>
+    <p>Live as your shape. Visit every shape's town.</p>
   </header>
 
   <!-- phones and narrow windows: the character stays in view, with Play pinned at the bottom -->
   <div class="quickplay" id="quickPlay">
-    <button class="mode explore" data-mode="explore"><b>▶ Play</b><span id="qpSub">Explore Shape Isles</span></button>
+    <button class="mode explore" data-mode="explore"><b>▶ Play</b><span id="qpSub">Play Shapetown</span></button>
     <div class="qrow"><button class="btn alt" id="qpCustom">Customise</button><button class="btn alt" id="qpModes">More modes</button></div>
   </div>
 
@@ -53,7 +53,7 @@
 
   <div class="card modes">
     <div class="sheethead"><h2>Play</h2><button class="btn small sheetdone" data-sheet="">Done</button></div>
-    <button class="mode explore" data-mode="explore"><b id="exploreTitle">Explore Shape Isles</b><span id="exploreSub">An open world of islands, shrines and secrets · everyone online shares it</span></button>
+    <button class="mode explore" data-mode="explore"><b id="exploreTitle">Play Shapetown</b><span id="exploreSub">Six shape towns and their outskirts · everyone online shares it</span></button>
     <div class="diffrow"><span class="lbl">Difficulty</span><div class="seg" id="diffMenu"></div></div>
     <button class="linkbtn" id="resetWorld" hidden>Start a new adventure</button>
     <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · teammates share doors, crates and gems</span></button>
@@ -126,7 +126,7 @@
   <div class="top">
     <div class="pill"><span id="hStage"></span><b id="hTime">0.00</b></div>
     <div class="pill need" id="hNeedBox" hidden><span>Gate</span><span id="hNeed" class="ico"></span></div>
-    <div class="pill gems"><span class="ico gem-ico"></span><b id="hGems">0/0</b><span id="hShrBox" hidden>· Keys <b id="hShr">0/5</b></span></div>
+    <div class="pill gems"><span class="ico gem-ico"></span><b id="hGems">0/0</b><span id="hShrBox" hidden>· Towns <b id="hShr">0/6</b></span></div>
   </div>
   <div id="xp" hidden><b id="hLv">Lv 1</b><div class="bar"><i id="hXpFill"></i></div><span id="hXpTxt">0/40 XP</span></div>
   <button id="moreBtn" aria-label="Menu, music and settings" aria-expanded="false">☰</button>
@@ -168,6 +168,7 @@
   </div>
 </div>
 <div id="count" hidden></div>
+<div id="mini" hidden aria-live="polite"></div>
 <div id="dialog" hidden role="dialog" aria-labelledby="dlgWho">
   <div class="card conv">
     <div class="convhead"><span class="face" id="dlgFace" aria-hidden="true"></span><b id="dlgWho"></b><button class="x" id="dlgClose" aria-label="End conversation">×</button></div>
@@ -182,7 +183,7 @@
 <div id="settings" class="overlay" hidden>
   <div class="card">
     <div class="bar"><h2>Controls &amp; settings</h2><button class="btn small" id="setClose">Done</button></div>
-    <h3>Difficulty <small>(Shape Isles)</small></h3>
+    <h3>Difficulty <small>(Shapetown)</small></h3>
     <div class="seg" id="diffSet"></div>
     <p class="sub" id="diffDesc"></p>
     <h3>Camera</h3>
@@ -196,13 +197,13 @@
     <p class="sub">Click a key to change it, then press the new key (Esc cancels, Backspace clears). Shapes are always 1–6.</p>
     <div id="bindList"></div>
     <button class="linkbtn" id="bindReset">Reset all controls</button>
-    <h3>Moves in Shape Isles</h3>
+    <h3>Moves in Shapetown</h3>
     <ul id="movesList"></ul>
   </div>
 </div>
 <div id="shop" class="overlay" hidden>
   <div class="card">
-    <h2>Shape Village shop</h2>
+    <h2>Shape Supermarket</h2>
     <p class="sub">You have <b id="shopMoney">$0</b> · earn more from enemies, chests and quests</p>
     <div class="seg tabs2" id="shopTabs"></div>
     <div id="shopList"></div>
@@ -220,7 +221,7 @@
 </div>
 <div id="bigmap" class="overlay" hidden>
   <div class="card">
-    <div class="bar"><h2>Shape Isles</h2><button class="btn small" id="mapClose">Close (Tab)</button></div>
+    <div class="bar"><h2>Shapetown</h2><button class="btn small" id="mapClose">Close (Tab)</button></div>
     <canvas id="bigmapCv" width="900" height="820"></canvas>
     <p class="legend"><i style="--c:#ffffff"></i>You <i style="--c:#7fdcff"></i>Gem <i style="--c:#c77dff"></i>Shrine <i style="--c:#ffb703"></i>Chest <i style="--c:#ff4d5a"></i>Enemy <i style="--c:#ffd23f"></i>Titan <i style="--c:#3a86ff"></i>Friend <i style="--c:#9fb3c2"></i>Not found yet</p>
   </div>

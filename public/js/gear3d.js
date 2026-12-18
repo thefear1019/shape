@@ -129,6 +129,8 @@ const BELT = {
   },
   heartstone(g, b, it) { const s = strap(g, b, '#3c2f4a'); add(g, geo('oct', () => new THREE.OctahedronGeometry(0.09)), mat(it.color, 'gem'), 0, s.y, s.front - 0.02); },
 };
+HEAD.stonehelm = HEAD.ironhelm; // crafted gear looks like its shop cousins, in its own colour
+BODY.logvest = BODY.vest;
 const BUILDERS = { head: HEAD, body: BODY, hand: HAND, feet: FEET, belt: BELT };
 
 // Build a group with every worn item for this shape. bbox is the piece geometry's bounding box.

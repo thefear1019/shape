@@ -685,3 +685,12 @@ body.world #touch .fire.reloading{background:conic-gradient(rgba(255,210,63,.85)
 #inv .move.talent { border-color: #ffc93c; }
 #inv .move span { font-size: .85em; opacity: .85; }
 #talkBtn.locked { opacity: .8; filter: grayscale(.4); }
+
+/* Shapetown: you are your shape, so no shape bar in the world; mini-game banner */
+body.world #shapebar{display:none}
+#mini{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 64px);left:50%;transform:translateX(-50%);z-index:6;pointer-events:none;
+  background:rgba(27,32,48,.82);color:#fff;font:700 18px Nunito,sans-serif;padding:8px 18px;border-radius:999px;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 0 rgba(0,0,0,.2)}
+#mini.race{border:3px solid #ffd23f}
+#mini.sweep{border:3px solid #8ac926;font-size:15px}
+#pShapes button{position:relative}
+#pShapes .slv{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#1b2030;color:#fff;font:700 10px Nunito,sans-serif;padding:1px 5px;border-radius:8px;white-space:nowrap}

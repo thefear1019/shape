@@ -1,4 +1,4 @@
-// Combat for Shape Isles: weapons, shape skills, enemies, coins and chests.
+// Combat for Shapetown: weapons, shape skills, enemies, coins and chests.
 // One Combat lives inside the Game while you are in the open world.
 import * as THREE from 'three';
 import { CELL, SOLID, rng } from './stages.js';
@@ -34,9 +34,8 @@ export const ENEMIES = {
   titan:  { name: 'Titan', hp: 3000, speed: 2.8, dmg: 34, reward: 2500, r: 2.0, color: '#ffb703', aggro: 40, boss: true },
 };
 const SPAWNS = {
-  'Cube Maze': { blob: 6, spiker: 2 }, 'Hop Islands': { blob: 5, spiker: 3 }, 'Crate Garden': { blob: 5, spiker: 2 },
-  'Spike Ruins': { blob: 5, spiker: 3, brute: 1 }, 'Sky Citadel': { blob: 4, spiker: 4, brute: 2 }, 'The Summit': { blob: 3, brute: 1 },
-  'Whisper Woods': { blob: 8, spiker: 3, brute: 2 }, 'Ember Fields': { blob: 6, spiker: 4, brute: 3 },
+  'Whisper Woods': { blob: 9, spiker: 3, brute: 1 }, 'Misty Mountains': { blob: 6, spiker: 4, brute: 2 },
+  'Ember Fields': { blob: 6, spiker: 4, brute: 3 },
 };
 export const MAX_HP = 100;
 
@@ -57,7 +56,7 @@ export function setDifficulty(name) {
   try { localStorage.setItem('shape.difficulty', name); } catch { /* no storage */ }
 }
 
-// moves everyone has in Shape Isles (shown in tooltips and settings)
+// moves everyone has in Shapetown (shown in tooltips and settings)
 export const MOVES_INFO = [
   ['Run', 'Hold {run} (or push the joystick all the way) to run faster.'],
   ['Long jump', 'Run and jump to leap two gaps at once.'],
@@ -230,8 +229,8 @@ export class Combat {
   enemyCanEnter(r, c) {
     const st = this.g.stage, ch = st.at(r, c);
     if (this.g.solidAt(r, c) || GATE_CH.has(ch) || ch === 'w' || this.g.heightAt(r, c) > 0 || this.g.isVoid(r, c) || this.g.crateAt(r, c)) return false;
-    const reg = st.regionAt(r, c);
-    return !!reg && reg !== 'Shape Village';
+    const kind = st.regionInfo?.(r, c)?.kind;
+    return kind === 'wild' || kind === 'boss';
   }
 
   buildEnemies() {
@@ -246,6 +245,7 @@ export class Combat {
       for (let r = reg.r0; r <= reg.r1; r++) for (let c = reg.c0; c <= reg.c1; c++) {
         const ch = st.at(r, c);
         if (ch !== '.' && ch !== ',' && ch !== '*' && ch !== '^') continue;
+        if (st.regionAt(r, c) !== reg.name) continue; // not inside a smaller area (Titan's Ring)
         if (avoid.some((a) => Math.abs(a.r - r) + Math.abs(a.c - c) <= 2)) continue;
         cells.push({ r, c });
       }
@@ -442,7 +442,7 @@ export class Combat {
     if (this.cool > 0 || this.reloading > 0) return;
     const a = this.ammo[this.weapon];
     if (W.mag && a[0] <= 0) {
-      if (a[1] > 0) this.reload(); else if (!this.latch) { sfx.dry?.(); this.g.msg('Out of ammo! Buy more in Shape Village (B)', 'bad'); }
+      if (a[1] > 0) this.reload(); else if (!this.latch) { sfx.dry?.(); this.g.msg('Out of ammo! Buy more at the Shape Supermarket', 'bad'); }
       this.cool = 0.3;
       return;
     }

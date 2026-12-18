@@ -73,7 +73,7 @@ function roomList() {
 }
 const pushRooms = () => sendAll(clients.values(), { t: 'rooms', rooms: roomList() });
 const pushRoom = (room) => sendAll(members(room), { t: 'room', room: roomInfo(room) });
-const sysChat = (room, text) => sendAll(members(room), { t: 'chat', scope: 'room', from: 0, name: 'Shape', color: '#ffd23f', text, ts: Date.now() });
+const sysChat = (room, text) => sendAll(members(room), { t: 'chat', scope: 'room', from: 0, name: 'Shapetown', color: '#ffd23f', text, ts: Date.now() });
 
 function makeCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -310,4 +310,4 @@ setInterval(() => {
   }
 }, 20_000);
 
-server.listen(PORT, () => console.log(`Shape running at http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Shapetown running at http://localhost:${PORT}`));

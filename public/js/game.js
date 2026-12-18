@@ -1,17 +1,14 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
-import { buildStage, buildWorld, CELL, SOLID, WORLD, SHRINES, KEYS, KEY_FOR, MOVES as MOVE_LIST } from './stages.js';
+import { buildStage, buildWorld, CELL, SOLID, WORLD, SHRINES, KEYS, KEY_FOR, TOWNS, MOVES as MOVE_LIST } from './stages.js';
 
-// Saves from before the islands were made bigger point at cells of the old, smaller map.
-function migrateSave(sv) {
-  if (!sv || sv.map === WORLD.version || !Number.isFinite(sv.x)) return sv;
-  const mk = (k) => { const [r, c] = String(k).split(',').map(Number); const [nr, nc] = WORLD.remap(r, c); return nr + ',' + nc; };
+// Saves from the old Shapetown map: keep money, gear, skills and stats; the map itself is new,
+// so positions, gems, chests and errands start over.
+export function migrateSave(sv) {
+  if (!sv || sv.map === WORLD.version) return sv;
   const out = { ...sv, map: WORLD.version };
-  for (const f of ['gems', 'pressed', 'filled', 'talked', 'chests']) if (Array.isArray(sv[f])) out[f] = sv[f].map(mk);
-  if (Array.isArray(sv.crates)) out.crates = sv.crates.map(([r, c, s]) => [...WORLD.remap(r, c), s]);
-  if (Array.isArray(sv.check)) out.check = WORLD.remap(sv.check[0], sv.check[1]);
-  [out.x, out.z] = WORLD.remapPos(sv.x, sv.z);
+  for (const f of ['x', 'z', 'check', 'gems', 'pressed', 'filled', 'talked', 'chests', 'crates', 'shrines', 'visited', 'errands', 'broken', 'bridges', 'revealed', 'drops', 'buddy', 'crown']) delete out[f];
   return out;
 }
 import { buildGear } from './gear3d.js';
@@ -30,6 +27,7 @@ const RUN = 1.55;            // Shift: run this much faster
 const MOVES = ['up', 'down', 'left', 'right', 'jump', 'run', 'crouch', 'fire'];
 const SPIKE_PERIOD = 2.4, SPIKE_UP = 1.0;
 const BOULDER_SPEED = 3.6, BOULDER_R = 0.8;
+const TOWN_NAMES = new Set(Object.values(TOWNS).map((t) => t.name));
 const GATES = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
 const idx = (v) => Math.floor(v / CELL + 0.5);   // world coordinate -> cell index
 // a key (or, with lock = true, a padlock) in a colour
@@ -241,7 +239,7 @@ export class Game {
     this.view = (() => { try { return localStorage.getItem('shape.view') || 'third'; } catch { return 'third'; } })();
     if (this.view !== 'top') this.view = 'third';
     // camera zoom: <1 is closer, >1 is further out (both views)
-    this.moveLv = 1; // explorer level (main.js keeps it up to date): unlocks moves in Shape Isles
+    this.moveLv = 1; // explorer level (main.js keeps it up to date): unlocks moves in Shapetown
     this.zoom = (() => { try { const z = +localStorage.getItem('shape.zoom'); return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : 1; } catch { return 1; } })();
     this.yaw = 0; this.pitch = 0.42; this.sens = 1;
 
@@ -482,10 +480,7 @@ export class Game {
 
   morph(shape) {
     if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom' || this.paused) return;
-    if (this.isWorld && this.mode !== 'showroom') {
-      this.ui.onCharPick?.(shape);
-      return;
-    }
+    if (this.isWorld && this.mode !== 'showroom') return; // Shapetown: you are your shape for good
     if (this.known && !this.known.has(shape)) {
       this.msg(`You haven't learned the ${SHAPE_INFO[shape].label} yet. Find its shrine!`, 'bad');
       return;
@@ -498,7 +493,7 @@ export class Game {
     this.ui.onShape?.(shape);
   }
 
-  // Shape Isles: change who you play as (each character keeps its own skill tree)
+  // Shapetown: change who you play as (each character keeps its own skill tree)
   switchCharacter(shape) {
     if (!SHAPES.includes(shape) || shape === this.shape) return;
     this.shape = shape;
@@ -567,6 +562,13 @@ export class Game {
     this.known = new Set([this.profile.shape]);
     this.load(buildWorld(), opts);
     const lv = this.lv;
+    // a new game starts in your own shape's town
+    const home = WORLD.spawns[this.profile.shape];
+    if (home) {
+      lv.check = { r: home[0], c: home[1] };
+      const hp = this.center(lv.check);
+      this.p.x = hp.x; this.p.z = hp.z;
+    }
     this.combat = new Combat(this);
     // restore progress
     if (Array.isArray(sv.crates)) sv.crates.forEach(([r, c, sunk], i) => {
@@ -589,8 +591,8 @@ export class Game {
     lv.crown = !!sv.crown;
     lv.playTime = sv.playTime || 0;
     lv.errands = JSON.parse(JSON.stringify(sv.errands || {}));
-    // rescued villagers live in Shape Village; a villager you were escorting waits where they were
-    for (const e of ERRANDS) if (e.npc && lv.errands[e.id]?.s >= 3) this.moveNpc(e.npc, WORLD.remap(...e.home));
+    // rescued villagers move to their new home town; a villager you were escorting waits where they were
+    for (const e of ERRANDS) if (e.npc && e.home && lv.errands[e.id]?.s >= 3) this.moveNpc(e.npc, e.home);
     for (const e of ERRANDS) if (e.kind === 'escort' && lv.errands[e.id]?.s === 1) this.follower = e.npc;
     if (Array.isArray(sv.check)) lv.check = { r: sv.check[0], c: sv.check[1] };
     for (const k of sv.broken || []) this.breakCell(...k.split(',').map(Number), true);
@@ -654,7 +656,7 @@ export class Game {
     const at = (cell, y = 0) => { const p = this.center(cell); return new THREE.Vector3(p.x, y, p.z); };
     const rotFor = (cell) => (cell.axis === 'x' ? Math.PI / 2 : 0);
 
-    // Shape Isles: gates are locked doors in their key's colour (wooden ones are open arches)
+    // Shapetown: gates are locked doors in their key's colour (wooden ones are open arches)
     this.lockObjs = [];
     if (this.isWorld) {
       const woodM = new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.8 });
@@ -832,7 +834,7 @@ export class Game {
     const wallM = new THREE.MeshStandardMaterial({ map: M.blockTex, color: '#fff3dc', roughness: 0.8 });
     const roofM = new THREE.MeshStandardMaterial({ color: '#d9534f', roughness: 0.6, flatShading: true });
     const doorM = new THREE.MeshStandardMaterial({ color: '#7a4a28' });
-    for (const h of st.houses) {
+    for (const h of this.isWorld ? [] : st.houses) {
       const grp = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.8), wallM);
       body.position.y = 0.7;
@@ -907,10 +909,11 @@ export class Game {
     return mv.axis === 'x' ? { x: base.x + d, z: base.z, dir: 1 } : { x: base.x, z: base.z + d, dir: 1 };
   }
 
-  // Shape Isles: you play one character. Each shrine holds a key, and a key opens the locked gates of
+  // Shapetown: you play one character. Each shrine holds a key, and a key opens the locked gates of
   // its colour (the Gold key also opens star doors). Wooden gates are always open.
   hasKey(gate) { return this.isWorld && !!this.lv?.shrines.has(KEY_FOR[gate]); }
-  gateOpen(ch) { return this.isWorld ? ch === 'c' || this.hasKey(ch) : this.shape === GATES[ch]; }
+  // Shapetown: the red gate of Titan's Ring opens at explorer level 5; other gates are open
+  gateOpen(ch) { return this.isWorld ? ch !== 'g' || this.moveLv >= 5 : this.shape === GATES[ch]; }
   starOpen() { return this.shape === 'star' || this.hasKey('s') || this.buddyShape() === 'star'; }
   // moves are learned with explorer levels (arena levels have no such moves at all)
   can(move) { return !this.isWorld || this.moveLv >= (MOVE_LIST.find((m) => m.id === move)?.lv ?? 1); }
@@ -942,7 +945,7 @@ export class Game {
     return false;
   }
 
-  // ---------- breaking, building and finding things (Shape Isles) ----------
+  // ---------- breaking, building and finding things (Shapetown) ----------
   // a boulder or cracked wall breaks along with the copies next to it (one big rock is 2x2 cells)
   breakCell(r, c, silent = false, by = null) {
     const st = this.stage, lv = this.lv, ch = st.at(r, c);
@@ -1303,7 +1306,7 @@ export class Game {
       } else if (hit.b === 'gate' && this.t > lv.hintAt) {
         lv.hintAt = this.t + 1.6;
         const gch = st.at(hit.r, hit.c), gl = SHAPE_INFO[GATES[gch]].label;
-        if (this.isWorld) this.msg(`Locked! It needs the ${KEYS[KEY_FOR[gch]].name}. Find it at a shrine`, 'bad');
+        if (this.isWorld) this.msg('Locked! The red gate opens for explorers of level 5 and up', 'bad');
         else { this.msg(`Morph into a ${gl} to fit`, 'bad'); this.ui.onNeed?.(GATES[gch]); }
       }
     }
@@ -1319,7 +1322,7 @@ export class Game {
     }
 
     // jumping and falling
-    // jumping: run + jump = long jump; jump again in the air = double jump (Shape Isles)
+    // jumping: run + jump = long jump; jump again in the air = double jump (Shapetown)
     const moves = !!this.combat, cb = this.combat;
     const pressed = ((inp.jump && !p.jumpLock) || this.tap.jump) && !this.paused;
     if (pressed && p.grounded) {
@@ -1635,7 +1638,7 @@ export class Game {
     }
     // locked gates sink into the ground when you hold their key
     for (const gt of this.lockObjs || []) {
-      const c = this.center(gt.g), near = Math.hypot(c.x - this.p.x, c.z - this.p.z) < 4.5 && this.hasKey(gt.ch);
+      const c = this.center(gt.g), near = Math.hypot(c.x - this.p.x, c.z - this.p.z) < 4.5 && this.gateOpen(gt.ch);
       gt.open += ((near ? 1 : 0) - gt.open) * Math.min(1, dt * 5);
       gt.door.position.y = -CELL * 1.05 * gt.open;
     }
@@ -1707,6 +1710,7 @@ export class Game {
         this.t += dt;
         if (this.isWorld && !this.paused) this.lv.playTime += dt;
         this.step(dt);
+        if (this.isWorld && this.mode === 'play') this.onTick?.(dt);
       }
       this.animateLevel(dt);
       if (this.combat) this.combat.animate(dt, now);
@@ -1739,6 +1743,7 @@ export class Game {
           for (let t = 0.8; t < d; t += 0.25) {
             const y = ty - 1 + sp * t, r = idx(tz + oz * t), cc = idx(tx + ox * t), ch = this.stage.at(r, cc);
             if (ch === 'm' && y < 6.3) return t;
+            if ((ch === 'R' || ch === 'Z' || ch === 'L') && this.isWorld && y < 4.4) return t; // town houses, statues, shelves
             if (y < (ch === 'T' ? 3.6 : 2.8) && (ch === '#' || ch === 'R' || ch === 'n' || ((ch === 'T' || ch === 'r' || ch === 'x') && !lvb?.broken.has(key(r, cc))) || (ch === 'q' && !lvb?.revealed.has(key(r, cc))))) return t;
           }
           return null;
@@ -1782,7 +1787,8 @@ export class Game {
           if (d < best) { best = d; need = g.shape; }
         }
         this.ui.onHud?.({ t: this.t, gems: this.lv.gems.size, total: this.stage.gems.length, need,
-          shrines: this.lv.shrines.size, shrineTotal: this.stage.shrines.length, world: this.isWorld });
+          shrines: this.isWorld ? [...this.lv.visited].filter((v) => TOWN_NAMES.has(v)).length : this.lv.shrines.size,
+          shrineTotal: this.isWorld ? TOWN_NAMES.size : this.stage.shrines.length, world: this.isWorld });
         if (this.combat) this.ui.onCombat?.(this.combat.hud());
       }
       if (this.online && this.mode !== 'countdown' && (this.netTimer -= dt) <= 0) {

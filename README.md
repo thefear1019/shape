@@ -1,6 +1,6 @@
-# Shape
+# Shapetown
 
-A 3D shape-shifting adventure on floating voxel islands. Design your own shape, then **explore Shape Isles**, a small open world: walk between islands, chat with villagers, run errands for them, team up with friends, find five shrine keys, and climb to the crown at the summit. In Shape Isles you play one character the whole way, with its own nature and skill tree. In the arenas you morph into the right shape to slip through shape gates, push crates, press buttons, hold pressure plates, jump gaps, time the spikes and dodge rolling boulders. Play solo for stars, or with friends in teams or head-to-head, with live chat.
+A 3D open-world adventure where every shape has its own town. Pick your shape (Cube, Ball, Prism, Star, Hex or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Hex Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Supermarket Sweep** at the **Shape Supermarket**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -16,29 +16,40 @@ Solo works by opening the page even with no server (for example from a static ho
 ## Play on the web
 The game is published with GitHub Pages at **https://thefear1019.github.io/shape/**. Every push to `main` redeploys it (see `.github/workflows/pages.yml`). Turn it on once in the repository's **Settings > Pages**, with **Source: GitHub Actions**.
 
-That site is static, so it has no Shape server: Explore, the arenas, the shop, quests and the Titan all work, but online rooms, the shared world and chat don't. For those, run `server.js` on a host that runs Node.
+That site is static, so it has no Shapetown server: Explore, the arenas, the shop, quests and the Titan all work, but online rooms, the shared world and chat don't. For those, run `server.js` on a host that runs Node.
 
 ## Look
 A bright voxel world: each level is a floating island of grass-topped dirt blocks with hedge walls, stone paths, trees, distant islands, clouds and butterflies, seen from a high three-quarter camera that follows you.
 
-## Explore: Shape Isles
-One connected world of seven regions joined by bridges: the Village in the middle, the Hedge Maze, the Hopping Isles, the Crate Works, the Spike Gardens, the Sky Citadel, and the Summit at the top.
+## Explore: Shapetown
+One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges over the sky:
 
-- **You play one character.** The shape you pick on the menu is who you are in Shape Isles: no morphing there. The arenas still let you morph. To play someone else, tap your character slot (the one with ⇄ on the left) or press 1–6, and pick from the list. Your gems, keys, money and gear stay; each character keeps its own skill tree.
-- Each **shrine** (glowing pedestal) holds a **key**: Blue, Green, Gold, Purple and Red. Locked gates show a padlock in their key's colour and sink into the ground once you hold that key. The Gold key also opens star doors. Wooden gates are open to everyone, and anyone can push crates in Shape Isles.
+| | West | | | East |
+|---|---|---|---|---|
+| North | **Star Town** | Whisper Woods | Misty Mountains | **Hex Town** |
+| Middle | **Circle Town** | Shape Race | Shape Supermarket | **Triangle Town** |
+| South | **Square Town** | DIY Workshop | Ember Fields (+ Titan's Ring) | **Gem Town** |
+
+- **You are your shape.** The shape you pick on the menu is who you are in Shapetown, and you can't change it in the game. You start in your own shape's town.
+- **Every shape has its own save.** Pick another shape on the menu to start (or continue) its story. The shape buttons show the level of each save, and the Play button says *Continue as …* or *Start as …*. *Start the …'s story over* erases only that shape's save (tap twice). A save from the old Shape Isles keeps its money, gear, skills and stats in the shape you were playing.
+- **Towns are built from their shape**: Square Town has box houses with pyramid roofs and cube topiary, Circle Town has round houses with domes and ball trees, Triangle Town has A-frames, Star Town star-shaped houses, Hex Town hex towers and Gem Town crystal spires. Every town has a plaza with a giant statue of its shape, walls topped with that shape, a mayor and villagers, three gems and a chest. Towns are always safe: no enemies.
+- **Shape Race** (talk to Zoom): two laps around the track against Zoom, Dash and Bolt. Hold Run the whole way. 1st place pays $300 (2nd $150, 3rd $80); your best time is kept.
+- **Shape Supermarket** (talk to Penny, or press B inside): the shop, plus the **Supermarket Sweep**: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
+- **DIY Workshop**: Tinker crafts from logs and stones (Log armour: 3 logs; Stone helm: 3 stones; 2 bombs: 1 log + 2 stones; a health potion: 2 logs). Dabble the painter repaints you in any of eight colours, a random three-colour mix, or a new finish. Trees and boulders grow right around the workshop.
+- **The wild**: the Whisper Woods (trees, a pond, a spike ring around a chest, a secret room and a cracked wall), the Misty Mountains (a plateau, a river, an old tunnel blocked by a rockfall, a hidden pocket) and the Ember Fields (spikes and rolling boulders). Enemies live only here. **Titan's Ring** sits behind the red gate in the Ember Fields, which opens at explorer level 5.
 - **Moves come with explorer levels.** Everyone starts with jump and run (run + jump is a long jump). Then: double jump (level 2), slide crush and ground pound (3), high jump (4), rush (5: crouch while running, it smashes cracked walls), breaking rocks (6) and cutting trees (7). The skill tree tab lists them.
-- **Terrain**: low ledges and high ground (double or high jump), mountains with a tunnel (its roof fades while you're inside), rivers that sweep you back to the bank, boulders, cracked walls and **secret passages** that look like hedges.
-- **Logs and stones**: chop a tree or smash a boulder (E, or slide into it) and pick up what falls. Stand at a river and press E to build a bridge with them. Mayor Bloop also needs some.
-- **Team up**: Twinkle the Star (Shape Village) makes secret passages sparkle and opens star doors; Rocky the Cube and Chip the Prism (Misty Mountains, east of Hop Islands) smash rocks and chop trees for you. Talk to them and ask. Your own shape has a talent too: the Cube smashes rocks, the Prism chops trees, the Ball floats across rivers, the Star sees secrets.
+- **Logs and stones**: chop a tree or smash a boulder (E, or slide into it) and pick up what falls. Stand at a river and press E to build a bridge with them, or take them to Tinker.
+- **Team up**: Twinkle the Star (Star Town) makes secret passages sparkle and opens star doors; Chip the Prism (Whisper Woods) chops trees and Rocky the Cube (Misty Mountains) smashes rocks for you. Your own shape has a talent too: the Cube smashes rocks, the Prism chops trees, the Ball floats across rivers, the Star sees secrets.
 - **Villagers talk in a pop-up conversation**: their lines appear as chat bubbles and you answer with choices. Walk up to one and press **E** (or tap **Talk**). Press **Enter**, **Space** or **E** for the next line, **1–9** to pick an answer and **Esc** to close.
 - **Errands**: villagers marked **!** have a job for you, and **?** means one is ready to hand in.
-  - *Parcels*: carry Mayor Bloop's jump seeds to Hopper, Tinker's toolbox to Old Flint, and Ash's letter to Fern.
-  - *Moss is stuck* in the Whisper Woods with enemies all around: defeat 4 nearby, then talk to Moss, who walks home.
-  - *Pip is stranded* on a far island: Pip follows you, and the errand is done when you both reach Shape Village.
-  - Errands sit at the top of the quest list with a ✉ and pay $250–$400.
-- 20 gems are hidden around the world. The crown at the Summit is the ending.
-- Progress saves on its own in your browser: position, shrines, gems, open doors and crate bridges. *Continue exploring* picks up where you left off, and *Start a new adventure* erases it (tap twice).
-- **Everyone online shares the world**: you see other explorers walking around with name tags and can chat. Puzzles stay your own, so nobody can undo your crate bridges.
+  - *Parcels*: Mayor Bloop's jump seeds to Mayor Orbit in Circle Town, Tinker's toolbox to Mayor Honey in Hex Town, and Ash's letter to Fern in the Whisper Woods.
+  - *Moss is stuck* in the Whisper Woods: defeat 4 enemies there, then talk to Moss, who moves to Star Town.
+  - *Pip is stranded* in the Misty Mountains: Pip follows you, and the errand is done when you both reach Circle Town.
+  - *Building supplies* for Mayor Bloop (2 logs, 2 stones) and *Clear the old tunnel* with Rocky.
+  - Errands sit at the top of the quest list with a ✉.
+- 36 gems are hidden around the world, and the HUD counts the towns you've visited.
+- Progress saves on its own in your browser.
+- **Everyone online shares the world**: you see other explorers walking around with name tags and can chat.
 
 ## Characters, natures and skill trees
 Every character has its own **nature**, a built-in strength, shown under the character picker:
@@ -52,7 +63,7 @@ Every character has its own **nature**, a built-in strength, shown under the cha
 | Hex | Steady | Tough and heals over time |
 | Gem | Bright mind | Skills recharge much faster |
 
-Each character also has a **skill tree**. Open it with the tree button on the HUD (it glows and shows a number when you have points to spend), press **K**, or open the Bag (I) and pick *Skill tree*. Your character sits at the top, then its active skill (levels 1–3), then two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level, every key and every skill tome.
+Each character also has a **skill tree**. Open it with the tree button on the HUD (it glows and shows a number when you have points to spend), press **K**, or open the Bag (I) and pick *Skill tree*. Your character sits at the top, then its active skill (levels 1–3), then two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level and every skill tome.
 
 ## Shape skills
 Every shape has its own skill. Press **F**, **right click**, or tap **Skill**. In the arenas each shape has its own cooldown, so you can morph and chain skills together. The Skill button shows the skill's icon, its level and a cooldown bar that fills back up; it flashes when the skill is ready again.
@@ -68,9 +79,9 @@ Each skill has **three levels**. You get one skill point per explorer level and 
 | Hex: **Shield** | Block every hit for 2 s | 3 s, and shots that hit it fly back | 4 s, heal 25, then burst for 40 |
 | Gem: **Blink** | Teleport 2 cells, even over gaps | 3 cells, with a blast where you land | 4 cells, plus an exploding afterimage |
 
-The Cube-only crate rule applies in the arenas too. The skills themselves work in Shape Isles.
+The Cube-only crate rule applies in the arenas too. The skills themselves work in Shapetown.
 
-## Moves (Shape Isles)
+## Moves (Shapetown)
 Everyone has these, in any shape:
 
 | Move | How |
@@ -88,16 +99,16 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–6. Your bindings are saved, and all hints, tooltips and the intro update to match.
 - **Camera** (Third person or 2D view). Switch any time with the View button on the game screen or the V key, or in Settings. Third person is the default: the camera sits behind your shape, moving the mouse turns it and you walk the way the camera faces. The mouse is not locked by default; right click locks it for full turns, and right click again or Esc frees it. On phones, drag the open screen to turn (the View button is in the ☰ menu). The aim ring snaps red onto an enemy near the middle of the screen. In the 2D view the mouse is never locked: hold the right button and move the mouse to turn the view, and a quick right click uses your skill (F works in both).
 - **Zoom** works in both views: scroll the mouse wheel, the + and − keys, pinch with two fingers on phones, or the slider in Settings → Camera.
-- **Ponds** in Shape Isles can be waded into: you sink to half height and move slower. Enemies won't follow you in.
+- **Ponds** in Shapetown can be waded into: you sink to half height and move slower. Enemies won't follow you in.
 - **Graphics** (Auto, Low, Medium or High). Lower it if the game feels laggy: Low drops shadows, renders at a lower resolution and uses fewer effects. Auto picks Medium on phones and High on computers, then steps down by itself if the frame rate stays below 40.
 
 **Tooltips**: point the mouse at a shape on the shape bar or the profile, the Skill button, or a weapon. You'll see what it does, its key and cooldown, and where to learn a locked shape.
 
 **Enemy health**: every enemy has a name tag and a health bar that changes colour as it loses health. The enemy you last hit also gets a bar at the top of the screen.
 
-## Combat (Shape Isles)
+## Combat (Shapetown)
 - **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big and tough; they wind up and **charge** when you keep your distance. They drop coins, sometimes a heart, and come back after a while.
-- **The Titan** sleeps in **Titan's Ring** in the far south-east, behind a Gem gate past the Ember Fields. It has three phases. It fires rings of orbs, leaps and slams out **shockwaves you have to jump over**, charges, and from phase 2 calls Blobs for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** (head) and a skill tome. If you're knocked out or leave the ring, it heals back to full.
+- **The Titan** sleeps in **Titan's Ring** in the Ember Fields (south, middle-right), behind the red gate that opens at explorer level 5. It has three phases. It fires rings of orbs, leaps and slams out **shockwaves you have to jump over**, charges, and from phase 2 calls Blobs for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** (head) and a skill tome. If you're knocked out or leave the ring, it heals back to full.
 - **Bigger islands**: every area is about twice as big as before. Gates, doors and jump gaps keep their size, and older saves carry over to the same spots.
 - **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the shop. Guns have magazines, reloads and spread that grows as you keep firing. Your weapons sit on a **half-circle wheel** above the health bar that turns when you switch (Z / X, or click a weapon on it). Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
 - **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), right click (or F) for your skill, R to reload, Z / X to switch weapons, the mouse wheel to zoom, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
@@ -105,23 +116,23 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Treasure**: chests worth $500 each are hidden around the isles, behind the star door and the low bar in the Cube Maze, and out in the south.
 
 ## Shop, inventory and equipment
-- **Shop** (B, only in Shape Village) has four tabs: Weapons (plus ammo), Equipment, Potions and Items. Ammo can't be bought when every gun is already full, so you're never charged for nothing.
+- **Shop** (B, only in the Shape Supermarket) has four tabs: Weapons (plus ammo), Equipment, Potions and Items. Ammo can't be bought when every gun is already full, so you're never charged for nothing.
 - **Equipment**: one item each for head, body, hand, foot and belt. The shop and bag tag every item with the part it's worn on, and what you wear shows on your shape: hats and helmets, vests, armour and capes, gloves, boots and belts. Items add max health, cut the damage you take, or make you faster, jump higher, hit harder, recharge skills sooner, heal over time or earn more money.
 - **Potions**: health potions, a big potion, and brews that make you faster, stronger or tougher for 30 seconds (timers show above the HUD).
 - **Items**: bombs (a 70-damage blast) and skill tomes.
 - **Bag** (I): wear or take off equipment, use items, hold a weapon, level up skills, and see all your stats.
 
 ## Maps
-A round **minimap** in the top right shows the land around you, gems, shrines, chests, enemies, villagers and friends. Click it, or press **Tab**, for the whole of Shape Isles with area names. Areas you haven't found yet stay hidden. Shape Isles now has three more areas in the south: the **Whisper Woods**, the **Ember Fields** and **Titan's Ring**.
+A round **minimap** in the top right shows the land around you, gems, chests, enemies, villagers and friends. Click it, or press **Tab**, for the whole of Shapetown with area names. Town walls show in each town's colour. Areas you haven't found yet stay hidden in the clouds.
 
 ## Quests
-27 quests and 7 errands sit on the left, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Keymaster*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Into the wild*, *Titan slayer* and *The crown*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+28 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
-- **Explorer level**: an XP bar in Shape Isles. Gems give 10 XP, villagers 5, new areas 20, shrines 50 and the crown 100. Levelling up sets off a banner, a fanfare and confetti.
+- **Explorer level**: an XP bar in Shapetown. Gems give 10 XP, villagers 5, new areas 20, a race win 30, a full sweep 20 and crafting 10. Levelling up sets off a banner, a fanfare and confetti.
 - **Gem combos**: grab gems within 4 seconds of each other to chain a combo. Each one rings a note higher and flies into your gem counter.
 - **Badges**: 16 to unlock, such as *Shiny!*, *Combo!*, *Giant slayer*, *Skill master*, *Keymaster*, *Snoop*, *Better together*, *Wanderer*, *Crowned*, *Flawless* (3 stars on an arena level) and *Champion*. They're saved in your browser, and the Explore card shows how many you have.
-- **Juice everywhere**: new areas get a "New area discovered" banner, and shrines and the crown set off confetti and a fanfare. Landing kicks up dust, morphing sparkles, and arena stars pop in one by one.
+- **Juice everywhere**: new areas get a "New area discovered" banner, and race wins and level-ups set off confetti and a fanfare. Landing kicks up dust, morphing sparkles, and arena stars pop in one by one.
 
 ## How to play
 
@@ -135,7 +146,7 @@ A round **minimap** in the top right shows the land around you, gems, shrines, c
 | Shoot / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
 | Reload / switch weapon | R / Z, X | Tap the weapon |
 | Zoom | Mouse wheel, + / − | Pinch |
-| Shop (Shape Village) | B | Shop button |
+| Shop (Shape Supermarket) | B | Shop button |
 | Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |
 | Chat | Enter | Chat button |
@@ -144,7 +155,7 @@ A round **minimap** in the top right shows the land around you, gems, shrines, c
 ### What's in a level
 | Thing | What it does |
 |---|---|
-| Shape gate | Arenas: a coloured block wall with a shaped hole. Only that shape fits; the HUD shows the gate's shape when you're near one. In Shape Isles gates are locked doors that need a key instead. |
+| Shape gate | Arenas: a coloured block wall with a shaped hole. Only that shape fits; the HUD shows the gate's shape when you're near one. In Shapetown the only gate is the red gate of Titan's Ring, which opens at explorer level 5. |
 | Gap | Open sky. Jump across a one-block gap; fall in and you go back to your last flag. |
 | Checkpoint flag | Touch it to respawn there. |
 | Button (orange) | Step on it once to open every orange door. |
@@ -193,12 +204,13 @@ public/index.html    Screens: menu, stages, lobby, room, HUD, results, chat
 public/style.css
 public/js/main.js    UI glue, profile, progress, chat, online flow
 public/js/game.js    Three.js scene, free movement + collisions, level objects and rules, camera, ghosts
-public/js/world.js   Voxel floating-island scenery built from a level map: blocks, trees, clouds, butterflies
+public/js/world.js   Voxel floating-island scenery built from a level map: blocks, trees, clouds, butterflies, and the shape-built towns
 public/js/shapes.js  The 6 shapes: one outline drives piece, wall hole and icon
-public/js/stages.js  The level maps + parser (shared with the server)
+public/js/stages.js  The arena level maps, the Shapetown world generator + parser (shared with the server)
 public/js/combat.js  Weapons, skills and skill levels, enemies, the Titan, shop purchases
 public/js/items.js   Equipment, potions and items, natures, skill trees, inline icons
 public/js/errands.js Villager errands: parcels and rescues
+public/js/minigames.js Shape Race and the Supermarket Sweep
 public/js/controls.js Key bindings (two keys per action, saved in the browser)
 public/js/minimap.js Minimap and world map
 public/js/net.js     WebSocket client with auto-reconnect

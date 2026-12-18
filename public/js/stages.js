@@ -8,7 +8,7 @@
 //   P  pressure plate (held by a crate or a player) -> opens H doors while held
 //   X  crate: push it by walking into it; push it into a hole to make a bridge
 //   ^  spikes (go up and down)   M  boulder rolling left-right   N  boulder rolling up-down
-// Shape Isles terrain:
+// Shapetown terrain:
 //   v  low ledge (jump up)   u  high ground (double or high jump)   m  mountain   t  tunnel under a mountain
 //   w  river (it sweeps you back; build a bridge)   r  boulder (break it)   x  cracked wall (rush or smash it)
 //   q  secret passage: looks like a hedge, but you can walk through
@@ -19,10 +19,10 @@ export const SHAPES = ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'];
 export const CELL = 2;
 export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
-export const SOLID = new Set(['#', 'T', 'R', '~', 'n', 'm', 'r', 'x']); // you can't walk into these (r, x and T can be broken)
-// Shape Isles terrain: raised ground you jump up onto (height in world units; a cell is 2 wide)
+export const SOLID = new Set(['#', 'T', 'R', '~', 'n', 'm', 'r', 'x', 'Z', 'L', 'j']); // you can't walk into these (r, x and T can be broken)
+// Shapetown terrain: raised ground you jump up onto (height in world units; a cell is 2 wide)
 export const HEIGHT = { v: 0.8, u: 1.6 };
-// Shape Isles keys: each shrine holds one, and a key opens the locked gates of its colour.
+// Shapetown keys: each shrine holds one, and a key opens the locked gates of its colour.
 // (Wooden 'c' gates are always open there; the arena levels still use shape gates.)
 export const KEYS = {
   1: { gate: 'o', name: 'Blue key', color: '#3a86ff' },
@@ -240,7 +240,9 @@ export function parseMap(d, index) {
     if (h) hs.set(r * 4096 + c, h);
   }
   st.height = (r, c) => hs.get(r * 4096 + c) || 0;
-  st.regionAt = (r, c) => d.regions?.find((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1)?.name || null;
+  st.regionInfo = (r, c) => d.regions?.find((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1) || null;
+  st.regionAt = (r, c) => st.regionInfo(r, c)?.name || null;
+  st.townShape = (r, c) => { const g = st.regionInfo(r, c); return g?.kind === 'town' ? g.shape : null; };
   return st;
 }
 
@@ -252,202 +254,212 @@ export function starsFor(i, time, gems, total) {
 // Fastest believable time (the server rejects anything quicker).
 export function minTime(i) { return STAGES[i].par * 0.12; }
 
-// ---------- Shape Isles: the open world ----------
-// Same legend as the arena maps, plus:
-//   T tree   R house   ~ pond   n villager (talk to them)
-//   1-5 shrines: each teaches a new shape (1 ball, 2 prism, 3 star, 4 hex, 5 gem)
-//   F the crown at the Summit (the end of the adventure)
-//   Y star door: only the Star can go through   = low bar: only a sliding Ball fits under
-//   $ treasure chest (money)
-// Checked by a solver: all shrines, the crown and every gem can be reached in order.
-const WORLD_BASE = {
-  name: 'Shape Isles', seed: 101,
-  map: [
-      "                                                                   ",
-      " #############                  #############                      ",
-      " #*...4.....*#                  #*....5....*#                      ",
-      " #...........#    ##########    #...........#                      ",
-      " #M..........#    #...F....#    ######D######                      ",
-      " #^^^^^^^^^^^#    #.*....*.#    #...........#                      ",
-      " #...........#    #..,,,,..#    #M..........#                      ",
-      " #..........M#    #..,..,..#    #....^^^....#                      ",
-      " #.....C.....#    #..,,,,..#    #.B.......*.#                      ",
-      " #..^^...^^..#    #........#    ##s####.....#                      ",
-      " #....n......#    #......n.#    #.....#..n..#                      ",
-      " #...........#    ####g#####    #.*...#.....#                      ",
-      " #####s#######        ,         #######h#####                      ",
-      "      ,               ,                ,                           ",
-      "      ,               ,                ,        ###################",
-      " #####.######         ,          ######.######  #mmmmmmmmmmmmmmmmm#",
-      " #....,....*#   ######.#######   #.*...2....*#  #muu*uumm...*.mmmm#",
-      " #..3.,.....#   #..T.....T...#   #...........#  #mu$uuv....C...m*.#",
-      " #####H##########.R..,,,,..R.#   #### ########  #mvvv....*.....x.$#",
-      " #....,.....#.*.q....,..,....#   #....C......#  #mmmmmmmmttmmmmmmm#",
-      " #.X..P..*..#..$#.n..,~~,..*.#   #...........#  #mmmmmmmmttmmmmmmm#",
-      " #....,.....#####....,~~,.....,,,o...........#  #mmmmmmmmrrmmmmmmm#",
-      " ####...#####   #.C..,,,,..n.#   #...........#  #.......,..,......#",
-      " ####   #####   #....S.......#   ######## ####  #wwwwwwwwwwwwwwwww#",
-      " ####   #####   #.R......n.R.#   #.n.....,...#  #wwwwwwwwwwwwwwwww#",
-      " #.....X....#   #..T.....T...#   #..  ...,.*.#  #wwwwwwwwwwwwwwwww#",
-      " #*.........p,,,.............#   #..  .n.,...#  #.T..T...,.n..T..T#",
-      " #..n.,.....#   #######.######   #...........,,,,,,,.....,.....r..#",
-      " ############          ,         #############  #..r..uuu,..T.....#",
-      "                       ,                     ####.T...u*u,....r...#",
-      "                       ,                     #$*#.....uuu,.C...T..#",
-      "                 ######.##########           #..q..r..T..,..n..*..#",
-      "                 #....c.....Y*..*#           #*.#.....T..,.....T..#",
-      "            ######.##.#####.#.$..#           ####..*.....,..r.....#",
-      "            #$*..=.#*.#...#.######              #.T...T..,...T..*.#",
-      "            ######.#.##.#.#.#                   #....r...,........#",
-      "                 #.#....#.c.#                   #*..T....,...T...*#",
-      "                 #.####.#.#.#                   #........,........#",
-      "                 #....#.#.#*#                   ###################",
-      "                 #.n..#.1.#.#                                      ",
-      "                 #,########,#                                      ",
-      "                  ,        ,                                       ",
-      "                  ,        ,                    ###################",
-      "                  ,        ,                    #T...............T#",
-      "  ################.##   ###.#################   #.................#",
-      "  #T..T....T.....,.T#   #..,.....~~~....u*u.#   #...#.........#...#",
-      "  #..*...Tr...T..,..#   #..,..M.......~~uuu.#   #.................#",
-      "  #T...T....n....,.T#   #..,,,,,,.....~~..n.#   #.................#",
-      "  #....T..T...T..,..#   #.......,..^^^......#   #.................#",
-      "  #.T.....C......,,.#   #..*....,..^*^...C..#   #.................#",
-      "  #..rT.T....T.......,,,........,..^^^......#   #.................#",
-      "  #.*..........T....#   #..~~...,,,,,,,,,,,,g,,,.C.......K.......*#",
-      "  #T...^^^..T.....T.#   #..~~.......M.......#   #.................#",
-      "  #..T.^$^......*...#   #.......*.......~~~.#   #.................#",
-      "  #....^^^...Tr...T.#   #..^^^.......T...~..#   #.................#",
-      "  #T......T......T..#   #..^$^...T.......*..#   #.................#",
-      "  #..Tn.*....T...T..#   #..^^^.........T....#   #.................#",
-      "  #T....T.....T....T#   #.....T....*........#   #...#.........#...#",
-      "  ###################   #####################   #.................#",
-      "                                                #T...............T#",
-      "                                                ###################",
+// ---------- Shapetown: the open world ----------
+// Six towns, one for every shape, each built out of its own shape. Between them lie the outskirts
+// (Shape Race, the DIY Workshop, the Shape Supermarket) and three wild areas with enemies.
+// The map is generated from a 4 x 3 grid of areas joined by stone bridges.
+// Extra legend:  Z giant statue of the town's shape (2x2)   L supermarket shelf   j workbench
+export const TOWNS = {
+  cube:   { name: 'Square Town',   color: '#ff5a5f', mayor: 'bloop' },
+  sphere: { name: 'Circle Town',   color: '#1fb5a8', mayor: 'orbit' },
+  prism:  { name: 'Triangle Town', color: '#ffb703', mayor: 'tri' },
+  star:   { name: 'Star Town',     color: '#ff4fa3', mayor: 'nova' },
+  hex:    { name: 'Hex Town',      color: '#3a86ff', mayor: 'honey' },
+  gem:    { name: 'Gem Town',      color: '#8ac926', mayor: 'jewel' },
+};
+export const TOWN_OF = Object.fromEntries(Object.entries(TOWNS).map(([s, t]) => [t.name, s])); // town name -> shape
+const SW = 32, SH = 28, GAP = 6;
+const LAYOUT = [
+  ['town:star', 'woods', 'mountains', 'town:hex'],
+  ['town:sphere', 'race', 'market', 'town:prism'],
+  ['town:cube', 'workshop', 'ember', 'town:gem'],
+];
+const AREA_NAMES = { woods: 'Whisper Woods', mountains: 'Misty Mountains', race: 'Shape Race', market: 'Shape Supermarket', workshop: 'DIY Workshop', ember: 'Ember Fields' };
+
+// villagers of each town: [id, name, lines]; the first one is the mayor
+const TOWN_FOLK = {
+  cube: [
+    ['bloop', 'Mayor Bloop', ["Welcome to Square Town! Everything here is square: the houses, the trees, even the fountain.", "Every shape has its own town. Circle Town is north of here, the DIY Workshop is east.", "Out on the outskirts there's a race track, a workshop and the Supermarket. Have fun out there!"]],
+    ['dot', 'Dot', ["Square is the best shape. Four corners, no surprises.", "The bridges between areas have no railings. Don't look down!"]],
+    ['brick', 'Brick', ["I built half the houses here. The other half built themselves, I think.", "Logs and stones from the wild make good crafting at the DIY Workshop."]],
   ],
-  regions: [{"name": "Shape Village", "r0": 16, "c0": 16, "r1": 27, "c1": 29}, {"name": "Cube Maze", "r0": 31, "c0": 17, "r1": 40, "c1": 28}, {"name": "Hop Islands", "r0": 15, "c0": 33, "r1": 28, "c1": 45}, {"name": "Crate Garden", "r0": 15, "c0": 1, "r1": 28, "c1": 12}, {"name": "Spike Ruins", "r0": 1, "c0": 1, "r1": 12, "c1": 13}, {"name": "Sky Citadel", "r0": 1, "c0": 32, "r1": 12, "c1": 44}, {"name": "The Summit", "r0": 3, "c0": 18, "r1": 11, "c1": 27}, {"name": "Whisper Woods", "r0": 44, "c0": 2, "r1": 58, "c1": 20}, {"name": "Ember Fields", "r0": 44, "c0": 24, "r1": 58, "c1": 44}, {"name": "Titan's Ring", "r0": 42, "c0": 48, "r1": 60, "c1": 66}, {"name": "Misty Mountains", "r0": 14, "c0": 45, "r1": 38, "c1": 66}],
-  // villagers: id, name and what they say. Errands (errands.js) add more to their conversations.
-  npcs: {
-    "47,12": { id: 'fern', name: 'Fern', lines: [
-      "Shh... the Whisper Woods are full of Blobs.",
-      "There's a treasure chest ringed by spikes in the south. Time your steps, or pound your way through!",
-      "Long jumps and double jumps help a lot out here."] },
-    "47,42": { id: 'ash', name: 'Ash', lines: [
-      "Welcome to the Ember Fields. Watch out for the rolling boulders.",
-      "East of here sleeps the Titan, the biggest Cube there ever was. Only the Red key opens its gate.",
-      "Bring your best weapon, potions and armour before you go in. And keep moving!"] },
-    "20,18": { id: 'bloop', name: 'Mayor Bloop', lines: [
-      "Welcome to Shape Isles, traveller!",
-      "Every island has a shrine, and every shrine holds a key. A key opens the locked gates of its colour.",
-      "Start with the Cube Maze, over the bridge to the south. Its wooden gates are open for everyone.",
-      "Out in the wild you'll find boulders, rivers and old cracked walls. Friends can help: team up with them!"] },
-    "22,27": { id: 'dot', name: 'Dot', lines: [
-      "The blue gate to the east leads to Hop Islands. You'll need the Blue key from the Cube Maze.",
-      "If you fall off, you'll pop back at the last flag you touched."] },
-    "39,19": { id: 'quill', name: 'Quill', lines: [
-      "The shrine is in the heart of the maze.",
-      "Wooden gates are easy: they open for everyone!"] },
-    "24,35": { id: 'hopper', name: 'Hopper', lines: [
-      "Hop Islands! Press Space to jump a one-block gap.",
-      "The shrine with the Green key is on the northern island.",
-      "There's a path east to the Misty Mountains. Rocky and Chip live out there."] },
-    "27,4": { id: 'tinker', name: 'Tinker', lines: [
-      "Walk into a crate to push it. A crate in a hole makes a bridge.",
-      "A crate on the blue plate holds the blue door open."] },
-    "10,6": { id: 'flint', name: 'Old Flint', lines: [
-      "Spikes rise in waves, and they peek out just before they do.",
-      "Boulders roll back and forth. Stay out of their lane.",
-      "The Hex shrine waits at the top."] },
-    "10,41": { id: 'sky', name: 'Sky', lines: [
-      "Step on the orange button to open the orange door.",
-      "Something sparkles behind the gold gate..."] },
-    "10,25": { id: 'peak', name: 'Peak', lines: [
-      "You climbed all the way to the Summit!",
-      "The crown is just ahead. Go on, it's yours."] },
-    "56,6": { id: 'moss', name: 'Moss', lines: [
-      "Thank you again for saving me out there!"] },
-    "24,25": { id: 'twinkle', name: 'Twinkle', shape: 'star', color: '#ffd23f', buddy: true, lines: [
-      "Twinkle twinkle! I can see things other shapes can't.",
-      "Some hedges are not what they seem. Team up with me and I'll make secret passages sparkle.",
-      "I'm sure there's one right here in the village... somewhere near the Mayor."] },
-    "26,59": { id: 'rocky', name: 'Rocky', shape: 'cube', color: '#9aa6b2', buddy: true, lines: [
-      "Rocky's the name, smashing rocks is my game!",
-      "Team up with me and I'll break boulders and cracked walls for you. The stones make good stepping stones.",
-      "Can't cross the river? Build a bridge with logs or stones: stand at the water and press E."] },
-    "31,60": { id: 'chip', name: 'Chip', shape: 'prism', color: '#2fbf71', buddy: true, lines: [
-      "I'm Chip. I chop trees faster than you can say timber!",
-      "Team up with me and I'll cut trees for you. Pick up the logs: they make bridges.",
-      "Psst. The mountain wall west of here has a hollow sound to it..."] },
-    "26,39": { id: 'pip', name: 'Pip', lines: [
-      "Thanks for walking me home! I'll practise my jumps."] },
+  sphere: [
+    ['orbit', 'Mayor Orbit', ["Welcome to Circle Town, where nothing has corners!", "Shape Race is just east of here. Zoom runs it. Can you win a gold cup?", "Star Town is north, Square Town south."]],
+    ['bubble', 'Bubble', ["Round and round I go!", "Balls float on rivers. Everyone else gets swept away."]],
+    ['ringo', 'Ringo', ["Have you seen our dome houses? Perfectly round.", "The Whisper Woods are north-east. Full of Blobs, be careful."]],
+  ],
+  prism: [
+    ['tri', 'Mayor Tri', ["Welcome to Triangle Town! Three sides, three times the fun.", "The Shape Supermarket is just west of here. Penny sells everything.", "Hex Town is north, Gem Town south."]],
+    ['wedge', 'Wedge', ["Our roofs are pointy so the rain slides off.", "A triangle is the strongest shape. Ask any bridge."]],
+    ['pyra', 'Pyra', ["I'm saving up for a new helmet from the Supermarket.", "Have you tried the Supermarket Sweep? Grab everything on the list before time runs out!"]],
+  ],
+  star: [
+    ['nova', 'Mayor Nova', ["Welcome to Star Town, the brightest town in Shapetown!", "The Whisper Woods are east of here. Fern lives there.", "Circle Town is just south."]],
+    ['twinkle', 'Twinkle', ["Twinkle twinkle! I can see things other shapes can't.", "Some hedges and mountain walls are not what they seem. Team up with me and I'll make secret passages sparkle.", "There's a hollow wall in the Whisper Woods, and another in the Misty Mountains..."]],
+    ['comet', 'Comet', ["I used to race at Shape Race. Zoom still holds the record.", "Run (Shift) the whole way, and cut the corners close!"]],
+  ],
+  hex: [
+    ['honey', 'Mayor Honey', ["Welcome to Hex Town! Six sides fit together perfectly, like a honeycomb.", "The Misty Mountains are west of here. Rocky lives by the river.", "Triangle Town is south."]],
+    ['comb', 'Comb', ["Buzz buzz. Hex houses tile the whole world without gaps, you know.", "Have you been to the DIY Workshop? Tinker can craft armour from logs and stones."]],
+    ['cell', 'Cell', ["I count everything in sixes. Six towns, six shapes. Perfect!"]],
+  ],
+  gem: [
+    ['jewel', 'Mayor Jewel', ["Welcome to Gem Town, the sparkliest town of them all!", "The Ember Fields are west of here. The Titan sleeps there, behind a red gate.", "The gate only opens for explorers of level 5 and up."]],
+    ['facet', 'Facet', ["Every house here is cut like a crystal.", "Gems are scattered all over Shapetown. Collect them all!"]],
+    ['shard', 'Shard', ["The Titan's shockwaves can be jumped. Its charge can be dodged. Its punches... just run."]],
+  ],
+};
+const AREA_FOLK = {
+  'Shape Race': { '2,12': { id: 'zoom', name: 'Zoom', shape: 'sphere', color: '#ff9f1c', lines: ["Welcome to Shape Race! Two laps around the track against three of the fastest shapes in town.", "Hold Shift to run. Finish first for the gold cup!"] } },
+  'Shape Supermarket': { '12,13': { id: 'penny', name: 'Penny', shape: 'cube', color: '#ffd23f', lines: ["Welcome to the Shape Supermarket! Weapons, armour, potions, ammo: we have it all.", "Or try the Supermarket Sweep: grab every product on the list before the timer runs out!"] } },
+  'DIY Workshop': {
+    '12,11': { id: 'tinker', name: 'Tinker', shape: 'hex', color: '#c77dff', lines: ["Welcome to the DIY Workshop! Bring me logs and stones and I'll craft something for you.", "Chop trees and smash boulders out here to get them, or team up with someone who can."] },
+    '12,20': { id: 'dabble', name: 'Dabble', shape: 'star', color: '#ff70a6', lines: ["Splish splash! I'm Dabble, the painter.", "Want a new look? I can repaint you any colour, mix colours, and change your finish and eyes."] },
+  },
+  'Whisper Woods': {
+    '10,10': { id: 'fern', name: 'Fern', lines: ["Shh... the Whisper Woods are full of Blobs.", "There's a chest ringed by spikes in the south-east. Time your steps!"] },
+    '18,20': { id: 'moss', name: 'Moss', lines: ['Thank you again for saving me!'] },
+    '9,22': { id: 'chip', name: 'Chip', shape: 'prism', color: '#2fbf71', buddy: true, lines: ["I'm Chip. I chop trees faster than you can say timber!", "Team up with me and I'll cut trees for you. Pick up the logs: they make bridges, and Tinker crafts with them.", "Psst. There's a cracked wall in the south-west corner. Rush or smash it!"] },
+  },
+  'Misty Mountains': {
+    '21,16': { id: 'rocky', name: 'Rocky', shape: 'cube', color: '#9aa6b2', buddy: true, lines: ["Rocky's the name, smashing rocks is my game!", "Team up with me and I'll break boulders and cracked walls for you.", "Can't cross the river? Build a bridge with logs or stones: stand at the water and press E."] },
+    '12,6': { id: 'peak', name: 'Peak', lines: ["The plateau up there needs a double jump. Level up!", "The old tunnel north of the river leads into the mountain. A rockfall blocks it."] },
+    '10,12': { id: 'pip', name: 'Pip', lines: ['Thanks for walking me home! I\'ll practise my jumps.'] },
+  },
+  'Ember Fields': {
+    '11,10': { id: 'ash', name: 'Ash', lines: ["Welcome to the Ember Fields. Watch out for the rolling boulders.", "South of here sleeps the Titan, the biggest Cube there ever was. The red gate opens at explorer level 5.", "Bring your best weapon, potions and armour. And keep moving!"] },
   },
 };
 
-// ---------- bigger areas ----------
-// Every island is stretched to about twice its size by doubling rows and columns. A row or column is
-// left single when it holds a gate, door, star door or low bar (so those stay one cell wide), or when it
-// crosses a short gap you must jump or fill with crates (so gaps keep their size and puzzles still work).
-// Things (gems, villagers, crates...) are never copied: the copy gets plain ground instead.
-const KEEP_SINGLE = new Set(['D', 'H', 'Y', '=', ...Object.keys(GATE_SHAPE)]);
-const TERRAIN = new Set([' ', '#', '.', ',', 'T', '~', '^', 'v', 'u', 'm', 't', 'w', 'r', 'x', 'q']);
-function stretch(d) {
-  const rows = d.map, H = rows.length, W = rows[0].length;
-  const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
-  const walk = (ch) => ch !== ' ' && !SOLID.has(ch);
-  // a short run of empty cells with ground on both ends, along (dr, dc)
-  const gap = (r, c, dr, dc) => {
-    if (at(r, c) !== ' ') return false;
-    let a = 1, b = 1;
-    while (at(r - dr * a, c - dc * a) === ' ' && a < 5) a++;
-    while (at(r + dr * b, c + dc * b) === ' ' && b < 5) b++;
-    return a + b - 1 <= 3 && walk(at(r - dr * a, c - dc * a)) && walk(at(r + dr * b, c + dc * b));
-  };
-  const dupR = [], dupC = [];
-  for (let r = 0; r < H; r++) {
-    let ok = false, bad = false;
-    for (let c = 0; c < W; c++) { const ch = at(r, c); if (walk(ch)) ok = true; if (KEEP_SINGLE.has(ch) || gap(r, c, 1, 0)) bad = true; }
-    dupR[r] = ok && !bad;
-  }
-  for (let c = 0; c < W; c++) {
-    let ok = false, bad = false;
-    for (let r = 0; r < H; r++) { const ch = at(r, c); if (walk(ch)) ok = true; if (KEEP_SINGLE.has(ch) || gap(r, c, 0, 1)) bad = true; }
-    dupC[c] = ok && !bad;
-  }
-  // what a copied cell becomes: terrain is copied, things become the ground next to them
-  const copyOf = (r, c, dr, dc) => {
-    const ch = at(r, c);
-    if (TERRAIN.has(ch)) return ch;
-    for (const n of [at(r - dr, c - dc), at(r + dr, c + dc)]) if (HEIGHT[n]) return n; // keep raised ground whole
-    return at(r - dr, c - dc) === ',' || at(r + dr, c + dc) === ',' ? ',' : '.';
-  };
-  const rowMap = [], colMap = [], map = [];
-  let n = 0;
-  for (let c = 0; c < W; c++) { colMap[c] = n; n += dupC[c] ? 2 : 1; }
-  for (let r = 0; r < H; r++) {
-    rowMap[r] = map.length;
-    let line = '', copy = '';
-    for (let c = 0; c < W; c++) {
-      const v = copyOf(r, c, 1, 0); // the cell's copy in the doubled row (filler taken from its row neighbours)
-      line += at(r, c) + (dupC[c] ? copyOf(r, c, 0, 1) : '');
-      copy += (TERRAIN.has(at(r, c)) ? at(r, c) : copyOf(r, c, 0, 1)) + (dupC[c] ? (TERRAIN.has(at(r, c)) ? at(r, c) : v) : '');
-    }
-    map.push(line);
-    if (dupR[r]) map.push(copy);
-  }
-  const R = (r) => rowMap[r], C = (c) => colMap[c];
-  const last = (m, dup, i) => m[i] + (dup[i] ? 1 : 0);
-  const npcs = {};
-  for (const [k, lines] of Object.entries(d.npcs || {})) { const [r, c] = k.split(',').map(Number); npcs[R(r) + ',' + C(c)] = lines; }
-  return {
-    ...d, map, npcs,
-    regions: d.regions.map((g) => ({ ...g, r0: R(g.r0), c0: C(g.c0), r1: last(rowMap, dupR, g.r1), c1: last(colMap, dupC, g.c1) })),
-    // old saves stored cells of the smaller map: this moves them to the same place on the big one
-    remap: (r, c) => [R(r) ?? r, C(c) ?? c],
-    remapPos: (x, z) => {
-      const r = Math.floor(z / CELL + 0.5), c = Math.floor(x / CELL + 0.5);
-      return [x + ((C(c) ?? c) - c) * CELL, z + ((R(r) ?? r) - r) * CELL];
+function makeWorld() {
+  const H = 2 + 3 * SH + 2 * GAP, W = 2 + 4 * SW + 3 * GAP;
+  const g = Array.from({ length: H }, () => Array(W).fill(' '));
+  const regions = [], npcs = {}, spawns = {}, spots = {};
+  const R0 = (row) => 1 + row * (SH + GAP), C0 = (col) => 1 + col * (SW + GAP);
+  const area = (r0, c0) => ({
+    r0, c0,
+    put: (r, c, ch) => { g[r0 + r][c0 + c] = ch; },
+    get: (r, c) => g[r0 + r][c0 + c],
+    rect: (a, b, c2, d, ch) => { for (let r = a; r <= c2; r++) for (let c = b; c <= d; c++) g[r0 + r][c0 + c] = ch; },
+    abs: (r, c) => [r0 + r, c0 + c],
+  });
+  const npc = (A, r, c, info) => { A.put(r, c, 'n'); npcs[(A.r0 + r) + ',' + (A.c0 + c)] = info; };
+  const base = (A, floor = '.') => { A.rect(0, 0, SH - 1, SW - 1, '#'); A.rect(1, 1, SH - 2, SW - 2, floor); };
+  const roads = (A) => { A.rect(13, 1, 14, SW - 2, ','); A.rect(1, 15, SH - 2, 16, ','); };
+  const rand = rng(2024);
+
+  const builders = {
+    town(A, s) {
+      base(A); roads(A);
+      A.rect(10, 12, 17, 19, ',');     // plaza
+      A.rect(13, 15, 14, 16, 'Z');     // statue of the town's shape
+      for (const hr of [3, 7, 19, 23]) for (const hc of [3, 7, 11, 19, 23, 27]) A.rect(hr, hc, hr + 1, hc + 1, 'R');
+      for (const [r, c] of [[11, 4], [11, 8], [16, 4], [16, 8], [11, 23], [11, 27], [16, 23], [16, 27], [1, 14], [1, 17], [26, 14], [26, 17]]) A.put(r, c, 'T');
+      for (const [r, c] of [[2, 2], [2, 29], [25, 29]]) A.put(r, c, '*');
+      A.put(25, 2, '$');
+      A.put(11, 18, 'C');
+      spawns[s] = A.abs(16, 14);
+      spots[s + 'Home'] = A.abs(18, 10);
+      TOWN_FOLK[s].forEach(([id, name, lines], i) => {
+        const [r, c] = [[12, 13], [5, 9], [21, 21]][i];
+        const own = id === 'twinkle';
+        npc(A, r, c, { id, name, lines, shape: s, color: own ? '#ffd23f' : TOWNS[s].color, buddy: own, town: s });
+      });
     },
-    version: 2,
+    market(A) {
+      base(A, ','); roads(A);
+      for (const r of [4, 8, 19, 23]) { A.rect(r, 3, r, 12, 'L'); A.rect(r, 19, r, 28, 'L'); }
+      A.put(2, 2, '*'); A.put(11, 18, 'C');
+    },
+    workshop(A) {
+      base(A); roads(A);
+      A.rect(8, 8, 19, 23, ',');
+      for (const [r, c] of [[10, 10], [10, 12], [10, 19], [10, 21], [17, 10], [17, 12], [17, 19], [17, 21]]) A.put(r, c, 'j');
+      for (const [r, c] of [[3, 3], [3, 6], [5, 4], [4, 25], [6, 28], [22, 4], [24, 7], [23, 26], [25, 28], [2, 11], [25, 20], [5, 20]]) A.put(r, c, 'T');
+      for (const [r, c] of [[21, 9], [6, 23], [22, 22], [4, 10]]) A.put(r, c, 'r');
+      A.put(2, 29, '*'); A.put(15, 18, 'C');
+    },
+    race(A) {
+      base(A);
+      // track: three cells wide around a rectangle, a hedge round the infield
+      for (let r = 4; r <= 23; r++) for (let c = 4; c <= 27; c++) {
+        const d = Math.min(Math.abs(r - 5), Math.abs(r - 22), Math.abs(c - 5), Math.abs(c - 26));
+        const inside = r > 5 && r < 22 && c > 5 && c < 26;
+        if (d <= 1) A.put(r, c, ',');
+        else if (inside && (r === 7 || r === 20 || c === 7 || c === 24)) A.put(r, c, '#');
+        else if (inside) A.put(r, c, (r * 7 + c * 3) % 9 === 0 ? 'T' : '.');
+      }
+      A.rect(11, 12, 16, 19, '~');
+      A.rect(13, 1, 14, 3, ','); A.rect(13, 28, 14, 30, ','); A.rect(1, 15, 3, 16, ','); A.rect(24, 15, 26, 16, ',');
+      A.put(25, 2, '*'); A.put(2, 18, 'C');
+      spots.race = { start: A.abs(5, 12), path: [A.abs(5, 26), A.abs(22, 26), A.abs(22, 5), A.abs(5, 5)], line: A.abs(5, 13) };
+    },
+    woods(A) {
+      base(A);
+      for (let r = 1; r <= SH - 2; r++) for (let c = 1; c <= SW - 2; c++) {
+        const x = rand();
+        if (x < 0.22) A.put(r, c, 'T'); else if (x < 0.25) A.put(r, c, 'r');
+      }
+      roads(A);
+      A.rect(4, 4, 6, 7, '~');
+      A.rect(19, 21, 25, 27, '.'); A.rect(20, 22, 24, 26, '^'); A.put(22, 24, '$');
+      A.rect(1, 23, 7, 30, '.'); A.rect(2, 24, 6, 29, '#'); A.rect(3, 25, 5, 28, '.'); A.put(4, 26, '$'); A.put(4, 27, '*'); A.put(6, 26, 'q');
+      A.rect(19, 2, 25, 9, '.'); A.rect(20, 3, 24, 8, '#'); A.rect(21, 4, 23, 7, '.'); A.put(22, 5, '*'); A.put(22, 6, '$'); A.put(22, 8, 'x');
+      for (const [r, c] of [[8, 5], [17, 27], [25, 14]]) A.put(r, c, '*');
+      A.put(12, 17, 'C');
+      for (const k of Object.keys(AREA_FOLK['Whisper Woods'])) { const [r, c] = k.split(',').map(Number); A.rect(r - 1, c - 1, r + 1, c + 1, '.'); }
+    },
+    mountains(A) {
+      A.rect(0, 0, SH - 1, SW - 1, 'm'); A.rect(2, 2, SH - 3, SW - 3, '.');
+      A.rect(13, 2, 14, SW - 3, ',');
+      A.rect(17, 2, 19, SW - 3, 'w');
+      A.rect(3, 19, 11, 29, 'm'); A.rect(5, 24, 9, 28, '.'); A.put(7, 27, '$'); A.put(6, 26, '*'); A.put(8, 26, '*');
+      A.rect(7, 19, 7, 23, 't'); A.put(7, 17, 'r'); A.put(7, 18, 'r');
+      spots.tunnel = [A.abs(7, 17), A.abs(7, 18)];
+      A.rect(3, 3, 6, 10, 'u'); A.rect(7, 3, 8, 10, 'v'); A.put(4, 5, '*'); A.put(4, 8, '*');
+      A.rect(21, 2, 25, 7, 'm'); A.rect(22, 3, 24, 6, '.'); A.put(23, 4, '*'); A.put(23, 5, '$'); A.put(23, 7, 'q');
+      for (const [r, c] of [[11, 8], [15, 24], [22, 13], [24, 22]]) A.put(r, c, 'r');
+      for (const [r, c] of [[21, 11], [23, 25], [25, 18], [22, 28], [24, 9]]) A.put(r, c, 'T');
+      A.put(12, 10, 'C'); A.put(21, 21, 'C');
+    },
+    ember(A) {
+      base(A); A.rect(13, 1, 14, SW - 2, ','); A.rect(1, 15, 15, 16, ',');
+      A.rect(16, 7, 26, 24, '#'); A.rect(17, 8, 25, 23, '.'); A.put(16, 15, 'g'); A.put(21, 15, 'K');
+      A.rect(3, 4, 7, 8, '^'); A.put(5, 6, '$');
+      A.rect(3, 22, 5, 26, '~');
+      A.put(9, 18, 'M'); A.put(10, 3, 'N');
+      for (const [r, c] of [[3, 2], [10, 28], [20, 3], [24, 28], [8, 6]]) A.put(r, c, '*');
+      A.put(11, 18, 'C');
+      regions.push({ name: "Titan's Ring", kind: 'boss', r0: A.r0 + 17, c0: A.c0 + 8, r1: A.r0 + 25, c1: A.c0 + 23 });
+    },
+  };
+
+  LAYOUT.forEach((row, ri) => row.forEach((kind, ci) => {
+    const A = area(R0(ri), C0(ci));
+    const [k, s] = kind.split(':');
+    const name = s ? TOWNS[s].name : AREA_NAMES[k];
+    builders[k](A, s);
+    for (const [key, info] of Object.entries(AREA_FOLK[name] || {})) { const [r, c] = key.split(',').map(Number); npc(A, r, c, info); }
+    regions.push({ name, kind: s ? 'town' : ['woods', 'mountains', 'ember'].includes(k) ? 'wild' : k, shape: s || null, r0: A.r0, c0: A.c0, r1: A.r0 + SH - 1, c1: A.c0 + SW - 1 });
+  }));
+  // bridges between neighbouring areas, carved through the walls on both sides
+  const BLOCK = new Set(['#', 'm', 'T', 'r', 'R', 'L', 'j', '~', 'w', ' ', 'Z', '^']);
+  const carve = (r, c, dr, dc) => { for (let k = 0; k < 5 && BLOCK.has(g[r + dr * k][c + dc * k]); k++) g[r + dr * k][c + dc * k] = ','; };
+  for (let ri = 0; ri < 3; ri++) for (let ci = 0; ci < 4; ci++) {
+    if (ci < 3) for (const r of [R0(ri) + 13, R0(ri) + 14]) {
+      for (let c = C0(ci) + SW; c < C0(ci + 1); c++) g[r][c] = ',';
+      carve(r, C0(ci) + SW - 1, 0, -1); carve(r, C0(ci + 1), 0, 1);
+    }
+    if (ri < 2) for (const c of [C0(ci) + 15, C0(ci) + 16]) {
+      for (let r = R0(ri) + SH; r < R0(ri + 1); r++) g[r][c] = ',';
+      carve(R0(ri) + SH - 1, c, -1, 0); carve(R0(ri + 1), c, 1, 0);
+    }
+  }
+  g[spawns.cube[0]][spawns.cube[1]] = 'S';
+  return {
+    name: 'Shapetown', seed: 101, map: g.map((r) => r.join('')), regions, npcs, spawns, spots,
+    version: 3, remap: (r, c) => [r, c], remapPos: (x, z) => [x, z],
   };
 }
-export const WORLD = stretch(WORLD_BASE);
+const TERRAIN = new Set([' ', '#', '.', ',', 'T', '~', '^', 'v', 'u', 'm', 't', 'w', 'r', 'x', 'q']);
+export const WORLD = makeWorld();

@@ -1,9 +1,11 @@
-// Mini map and world map for Shape Isles, drawn on a 2D canvas.
+// Mini map and world map for Shapetown, drawn on a 2D canvas.
 // Areas you have not discovered yet stay hidden in the clouds.
+import { TOWNS } from './stages.js';
 const TILE = {
   ' ': null, '#': '#7d8796', R: '#b5835a', T: '#3f8f3a', '~': '#4cc3ff', n: '#ffd6a5', '^': '#e85d6a',
   c: '#c08a52', o: '#3a86ff', p: '#2fbf71', s: '#ffc93c', h: '#9b5de5', g: '#ff5a5f', D: '#ffb703', H: '#ffb703',
   Y: '#ffc93c', '=': '#c9ced6', X: '#c08a52', F: '#ffd23f', K: '#f2c14e',
+  Z: '#ffd23f', L: '#d9c7a7', j: '#b07a47',
   m: '#8d877c', t: '#b9b3a7', w: '#2f8fd8', r: '#6e6a62', x: '#a39d91', q: '#7d8796', v: '#bfd88f', u: '#9fc46b',
 };
 const FLOOR = '#cfe8a9', SEA = '#2f6f8f', FOG = '#9fb3c2';
@@ -22,7 +24,8 @@ function base(st, visited) {
     const ch = st.at(r, col);
     const reg = st.regionAt(r, col);
     if (reg && !visited.has(reg)) { x.fillStyle = FOG; x.fillRect(col, r, 1, 1); continue; }
-    const t = ch in TILE ? TILE[ch] : FLOOR;
+    const town = (ch === '#' || ch === 'R') && st.townShape?.(r, col);
+    const t = town ? TOWNS[town].color : ch in TILE ? TILE[ch] : FLOOR;
     if (!t) continue;
     x.fillStyle = t; x.fillRect(col, r, 1, 1);
   }
@@ -81,7 +84,8 @@ export function drawMap(cv, game, { whole = false, range = 26 } = {}) {
     x.textAlign = 'center'; x.textBaseline = 'middle';
     for (const g of st.def.regions || []) {
       const cx = ox + ((g.c0 + g.c1 + 1) / 2) * s, cy = oy + ((g.r0 + g.r1 + 1) / 2) * s;
-      const name = visited.has(g.name) ? g.name : '???';
+      if (g.kind === 'boss' && !visited.has(g.name)) continue;
+      const name = visited.has(g.name) || g.kind === 'town' ? g.name : '???';
       x.font = `600 ${Math.max(11, Math.round(s * 1.15))}px Fredoka, Nunito, sans-serif`;
       x.lineWidth = 4; x.strokeStyle = 'rgba(16,28,36,.8)'; x.strokeText(name, cx, cy);
       x.fillStyle = visited.has(g.name) ? '#ffffff' : '#dfe7ee'; x.fillText(name, cx, cy);

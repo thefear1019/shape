@@ -1,7 +1,7 @@
 {
-  "name": "Shape",
-  "short_name": "Shape",
-  "description": "Morph your shape to fit every wall. Solo, team and competition races with chat.",
+  "name": "Shapetown",
+  "short_name": "Shapetown",
+  "description": "An open world of shape towns. Live as your shape, visit every town, race, craft and shop. Team and competition races with chat.",
   "start_url": "./",
   "display": "fullscreen",
   "orientation": "any",
