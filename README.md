@@ -64,7 +64,7 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Difficulty** (Easy, Normal or Hard) changes enemy health, damage, speed, fire rate and how far away they notice you, plus your healing and the money they drop. You can change it at any time, including from the Explore card on the menu.
 - **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–6. Your bindings are saved, and all hints, tooltips and the intro update to match.
 - **Camera** (Third person or 2D view). Switch any time with the View button on the game screen or the V key, or in Settings. Third person is the default: the camera sits behind your shape, moving the mouse turns it and you walk the way the camera faces. The mouse is not locked by default; right click locks it for full turns, and right click again or Esc frees it. On phones, drag the open screen to turn (the View button is in the ☰ menu). The aim ring snaps red onto an enemy near the middle of the screen. In the 2D view the mouse is never locked: hold the right button and move the mouse to turn the view, and a quick right click uses your skill (F works in both).
-- **Zoom** works in both views: + and − keys, Ctrl + mouse wheel (or a trackpad pinch), pinch with two fingers on phones, or the slider in Settings → Camera.
+- **Zoom** works in both views: scroll the mouse wheel, the + and − keys, pinch with two fingers on phones, or the slider in Settings → Camera.
 - **Ponds** in Shape Isles can be waded into: you sink to half height and move slower. Enemies won't follow you in.
 - **Graphics** (Auto, Low, Medium or High). Lower it if the game feels laggy: Low drops shadows, renders at a lower resolution and uses fewer effects. Auto picks Medium on phones and High on computers, then steps down by itself if the frame rate stays below 40.
 
@@ -75,8 +75,9 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 ## Combat (Shape Isles)
 - **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big and tough; they wind up and **charge** when you keep your distance. They drop coins, sometimes a heart, and come back after a while.
 - **The Titan** sleeps in **Titan's Ring** in the far south-east, behind a Gem gate past the Ember Fields. It has three phases. It fires rings of orbs, leaps and slams out **shockwaves you have to jump over**, charges, and from phase 2 calls Blobs for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** (head) and a skill tome. If you're knocked out or leave the ring, it heals back to full.
-- **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the shop. Guns have magazines, reloads and spread that grows as you keep firing. Your weapons sit on a **half-circle wheel** above the health bar that turns when you scroll or switch. Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
-- **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), right click (or F) for your skill, R to reload, Z / X or the mouse wheel to switch weapons, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
+- **Bigger islands**: every area is about twice as big as before. Gates, doors and jump gaps keep their size, and older saves carry over to the same spots.
+- **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the shop. Guns have magazines, reloads and spread that grows as you keep firing. Your weapons sit on a **half-circle wheel** above the health bar that turns when you switch (Z / X, or click a weapon on it). Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
+- **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), right click (or F) for your skill, R to reload, Z / X to switch weapons, the mouse wheel to zoom, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
 - **Health**: 100 HP (more with equipment) that regenerates slowly once you're out of combat. Spikes and boulders hurt instead of sending you back. At 0 HP you're knocked out, go back to your flag and drop a little money.
 - **Treasure**: chests worth $500 each are hidden around the isles, behind the star door and the low bar in the Cube Maze, and out in the south.
 
@@ -109,7 +110,8 @@ A round **minimap** in the top right shows the land around you, gems, shrines, c
 | Talk to a villager (Explore) | E | Talk button |
 | Shape skill (Explore) | F | Skill button |
 | Shoot / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
-| Reload / switch weapon | R / Z, X, wheel | Tap the weapon |
+| Reload / switch weapon | R / Z, X | Tap the weapon |
+| Zoom | Mouse wheel, + / − | Pinch |
 | Shop (Shape Village) | B | Shop button |
 | Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |

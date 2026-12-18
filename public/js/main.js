@@ -818,7 +818,7 @@ function weaponTip(w) {
   const W = WEAPONS[w];
   if (W.melee) return `<b>${W.name}</b><span>${W.dmg} damage up close · never needs ammo.</span>`;
   return `<b>${W.name}</b><span>${W.pellets ? W.pellets + ' × ' : ''}${W.dmg} damage · ${W.mag}-round magazine · ${(1 / W.rate).toFixed(1)} shots/s${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}</span>
-    <span class="dim">${kbd(keyLabel('reload'))} reload · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or wheel to switch</span>`;
+    <span class="dim">${kbd(keyLabel('reload'))} reload · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or click one to switch</span>`;
 }
 function showTip(html, el) {
   const t = $('tip');
@@ -877,8 +877,8 @@ function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
 function renderView() {
   $('viewSet').innerHTML = [['third', 'Third person'], ['top', '2D view']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
   $('viewDesc').textContent = game.view === 'third'
-    ? (phone ? 'Behind your shape. Drag on the open screen to turn, pinch to zoom.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`)
-    : (phone ? 'A flat view from above, like a board game. Pinch to zoom.' : `A flat view from above, like a board game. The mouse stays free: aim with the pointer. Hold the right button and move the mouse to turn the view; a quick right click uses your skill. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`);
+    ? (phone ? 'Behind your shape. Drag on the open screen to turn, pinch to zoom.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or the mouse wheel zoom.`)
+    : (phone ? 'A flat view from above, like a board game. Pinch to zoom.' : `A flat view from above, like a board game. The mouse stays free: aim with the pointer. Hold the right button and move the mouse to turn the view; a quick right click uses your skill. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or the mouse wheel zoom.`);
   $('hudView').textContent = game.view === 'third' ? 'View: 3D' : 'View: 2D';
 }
 // zoom: the slider shows camera distance; + moves closer
@@ -1235,7 +1235,7 @@ function startExplore() {
   if (!loadWorld()) {
     openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
-        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, + and − zoom). Talk to villagers with E.',
+        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, scroll the mouse wheel to zoom). Talk to villagers with E.',
       `Every shape has its own skill: press ${keyLabel('skill')} (or the Skill button). Point at a shape on the bar to see what it does. Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.`,
       `Moves: hold ${keyLabel('run')} to run, run + jump for a long jump, jump in the air to double jump, ${keyLabel('crouch')} to slide crush (or ground pound in the air), and land on enemies to stomp them.`,
       `Blobs, Spikers and Brutes roam outside the village. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads, ${keyLabel('prevWeapon')} / ${keyLabel('nextWeapon')} switch weapons. Press ${keyLabel('shop')} in the village for the shop. Change controls and difficulty in Settings.`,

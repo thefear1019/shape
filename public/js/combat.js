@@ -34,9 +34,9 @@ export const ENEMIES = {
   titan:  { name: 'Titan', hp: 3000, speed: 2.8, dmg: 34, reward: 2500, r: 2.0, color: '#ffb703', aggro: 40, boss: true },
 };
 const SPAWNS = {
-  'Cube Maze': { blob: 4, spiker: 1 }, 'Hop Islands': { blob: 3, spiker: 2 }, 'Crate Garden': { blob: 3, spiker: 1 },
-  'Spike Ruins': { blob: 3, spiker: 2, brute: 1 }, 'Sky Citadel': { blob: 2, spiker: 3, brute: 2 }, 'The Summit': { blob: 2, brute: 1 },
-  'Whisper Woods': { blob: 5, spiker: 2, brute: 1 }, 'Ember Fields': { blob: 4, spiker: 3, brute: 2 },
+  'Cube Maze': { blob: 6, spiker: 2 }, 'Hop Islands': { blob: 5, spiker: 3 }, 'Crate Garden': { blob: 5, spiker: 2 },
+  'Spike Ruins': { blob: 5, spiker: 3, brute: 1 }, 'Sky Citadel': { blob: 4, spiker: 4, brute: 2 }, 'The Summit': { blob: 3, brute: 1 },
+  'Whisper Woods': { blob: 8, spiker: 3, brute: 2 }, 'Ember Fields': { blob: 6, spiker: 4, brute: 3 },
 };
 export const MAX_HP = 100;
 

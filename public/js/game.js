@@ -1,8 +1,21 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
-import { buildStage, buildWorld, CELL, SOLID } from './stages.js';
+import { buildStage, buildWorld, CELL, SOLID, WORLD } from './stages.js';
+
+// Saves from before the islands were made bigger point at cells of the old, smaller map.
+function migrateSave(sv) {
+  if (!sv || sv.map === WORLD.version || !Number.isFinite(sv.x)) return sv;
+  const mk = (k) => { const [r, c] = String(k).split(',').map(Number); const [nr, nc] = WORLD.remap(r, c); return nr + ',' + nc; };
+  const out = { ...sv, map: WORLD.version };
+  for (const f of ['gems', 'pressed', 'filled', 'talked', 'chests']) if (Array.isArray(sv[f])) out[f] = sv[f].map(mk);
+  if (Array.isArray(sv.crates)) out.crates = sv.crates.map(([r, c, s]) => [...WORLD.remap(r, c), s]);
+  if (Array.isArray(sv.check)) out.check = WORLD.remap(sv.check[0], sv.check[1]);
+  [out.x, out.z] = WORLD.remapPos(sv.x, sv.z);
+  return out;
+}
 import { buildGear } from './gear3d.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
 import { Combat } from './combat.js';
 import { is } from './controls.js';
@@ -377,8 +390,9 @@ export class Game {
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
     cv.addEventListener('wheel', (e) => {
       if (!playing()) return;
-      if (e.ctrlKey || e.altKey || !this.combat) { e.preventDefault(); this.zoomBy(Math.exp(Math.max(-1, Math.min(1, e.deltaY / 100)) * 0.12), true); return; }
-      if (this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); }
+      // the wheel zooms the camera (weapons swap with their keys or by tapping the weapon wheel)
+      e.preventDefault();
+      this.zoomBy(Math.exp(Math.max(-1, Math.min(1, e.deltaY / 100)) * 0.12), true);
     }, { passive: false });
     addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });
   }
@@ -456,7 +470,7 @@ export class Game {
   startWorld(save, opts = {}) {
     this.yaw = 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = true;
-    const sv = save || {};
+    const sv = migrateSave(save || {});
     this.known = new Set(['cube', this.profile.shape]);
     this.load(buildWorld(), opts);
     const lv = this.lv;
@@ -496,7 +510,7 @@ export class Game {
     if (!this.isWorld || !this.lv) return null;
     const lv = this.lv;
     return {
-      v: 1, x: +this.p.x.toFixed(2), z: +this.p.z.toFixed(2), check: [lv.check.r, lv.check.c],
+      v: 1, map: WORLD.version, x: +this.p.x.toFixed(2), z: +this.p.z.toFixed(2), check: [lv.check.r, lv.check.c],
       gems: [...lv.gems], shrines: [...lv.shrines], talked: [...lv.talked], visited: [...lv.visited], pressed: [...lv.pressed],
       filled: [...lv.filled], crates: lv.crates.map((k) => [k.r, k.c, k.sunk ? 1 : 0]),
       crown: lv.crown, playTime: Math.round(lv.playTime), ...this.combat?.getSave(),
@@ -617,19 +631,16 @@ export class Game {
     });
 
     // spikes
-    const coneGeo = new THREE.ConeGeometry(0.22, 0.7, 6);
+    // one mesh for the nine tips of a spike tile, and one shared plate (big spike fields stay cheap to draw)
+    const tipsGeo = mergeGeometries([...Array(9)].map((_, i) => new THREE.ConeGeometry(0.22, 0.7, 6).translate(((i % 3) - 1) * 0.6, 0.35, (Math.floor(i / 3) - 1) * 0.6)));
     const spikeMat = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.6, roughness: 0.3 });
+    const plateGeo = new THREE.BoxGeometry(1.9, 0.08, 1.9), plateMat = new THREE.MeshStandardMaterial({ color: '#6b6359', roughness: 0.8 });
     this.spikeObjs = st.spikes.map((sp) => {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.08, 1.9), new THREE.MeshStandardMaterial({ color: '#6b6359', roughness: 0.8 }));
+      const base = new THREE.Mesh(plateGeo, plateMat);
       base.position.copy(at(sp, 0.04));
       base.receiveShadow = true;
-      const tips = new THREE.Group();
-      for (let i = 0; i < 9; i++) {
-        const m = new THREE.Mesh(coneGeo, spikeMat);
-        m.position.set(((i % 3) - 1) * 0.6, 0.35, (Math.floor(i / 3) - 1) * 0.6);
-        m.castShadow = true;
-        tips.add(m);
-      }
+      const tips = new THREE.Mesh(tipsGeo, spikeMat);
+      tips.castShadow = true;
       tips.position.copy(at(sp, -0.6));
       W.add(base, tips);
       return { tips, cell: sp };
@@ -1210,6 +1221,7 @@ export class Game {
       const warn = !up && ph > SPIKE_PERIOD - 0.35; // peek out just before rising
       const want = up ? 0 : warn ? -0.4 : -0.7;
       s.tips.position.y += (want - s.tips.position.y) * Math.min(1, dt * 20);
+      s.tips.visible = s.tips.position.y > -0.68; // fully sunk tips are under the floor: skip drawing them
     }
     st.movers.forEach((mv, i) => {
       const m = this.moverPos(mv), o = this.moverObjs[i];

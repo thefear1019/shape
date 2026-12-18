@@ -24,7 +24,7 @@ export const ACTIONS = [
   { id: 'chat', label: 'Chat', keys: ['Enter', ''] },
   { id: 'music', label: 'Music on/off', keys: ['KeyM', ''] },
   { id: 'view', label: 'Switch camera: third person / 2D', keys: ['KeyV', ''] },
-  { id: 'zoomIn', label: 'Zoom in (or Ctrl + mouse wheel)', keys: ['Equal', 'NumpadAdd'] },
+  { id: 'zoomIn', label: 'Zoom in (or scroll the mouse wheel)', keys: ['Equal', 'NumpadAdd'] },
   { id: 'zoomOut', label: 'Zoom out', keys: ['Minus', 'NumpadSubtract'] },
 ];
 const STORE = 'shape.keys';

@@ -130,6 +130,19 @@ function instanced(geo, mat, items, parent, { cast = false, receive = true } = {
   return im;
 }
 
+// Same, split into square chunks so the parts of a big world that are off screen (or outside the
+// shadow area) are skipped instead of drawn every frame.
+const CHUNK = 24;
+function chunked(geo, mat, items, parent, opts) {
+  const parts = new Map();
+  for (const it of items) {
+    const k = Math.floor(it.x / CHUNK) + ',' + Math.floor(it.z / CHUNK);
+    if (!parts.has(k)) parts.set(k, []);
+    parts.get(k).push(it);
+  }
+  for (const list of parts.values()) instanced(geo, mat, list, parent, opts);
+}
+
 // Collects blocks, trees, rocks and clouds, then builds a few InstancedMeshes.
 export class Scenery {
   // size: edge length of one block (1 for the menu island, CELL for level maps)
@@ -158,8 +171,8 @@ export class Scenery {
 
   build(parent) {
     const m = mats();
-    for (const [type, items] of Object.entries(this.blocks)) instanced(UNIT, m[type], items, parent);
-    instanced(TRUNK, m.trunk, this.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s * 0.9, sz: t.s })), parent, { cast: true });
+    for (const [type, items] of Object.entries(this.blocks)) chunked(UNIT, m[type], items, parent);
+    chunked(TRUNK, m.trunk, this.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s * 0.9, sz: t.s })), parent, { cast: true });
     const leaves = [];
     for (const t of this.trees) {
       const c = ['#3fae3a', '#4cbb41', '#36a033', '#5cc94a'][Math.floor(hash(t.x * 5, t.z * 5) * 4)];
@@ -167,8 +180,8 @@ export class Scenery {
       leaves.push({ x: t.x + 0.3 * t.s, y: t.y + 1.0 * t.s, z: t.z + 0.2 * t.s, s: t.s * 0.75, c, ry: t.z });
       leaves.push({ x: t.x - 0.28 * t.s, y: t.y + 1.05 * t.s, z: t.z - 0.22 * t.s, s: t.s * 0.7, c });
     }
-    instanced(BLOB, m.leaf, leaves, parent, { cast: true });
-    instanced(ROCK, m.rock, this.rocks, parent, { cast: true });
+    chunked(BLOB, m.leaf, leaves, parent, { cast: true });
+    chunked(ROCK, m.rock, this.rocks, parent, { cast: true });
     const puffs = [];
     for (const c of this.clouds) {
       for (let i = 0; i < 5; i++) {

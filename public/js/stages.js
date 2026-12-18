@@ -216,7 +216,7 @@ export function minTime(i) { return STAGES[i].par * 0.12; }
 //   Y star door: only the Star can go through   = low bar: only a sliding Ball fits under
 //   $ treasure chest (money)
 // Checked by a solver: all shrines, the crown and every gem can be reached in order.
-export const WORLD = {
+const WORLD_BASE = {
   name: 'Shape Isles', seed: 101,
   map: [
       "                                                                   ",
@@ -330,3 +330,71 @@ export const WORLD = {
   ]
 },
 };
+
+// ---------- bigger areas ----------
+// Every island is stretched to about twice its size by doubling rows and columns. A row or column is
+// left single when it holds a gate, door, star door or low bar (so those stay one cell wide), or when it
+// crosses a short gap you must jump or fill with crates (so gaps keep their size and puzzles still work).
+// Things (gems, villagers, crates...) are never copied: the copy gets plain ground instead.
+const KEEP_SINGLE = new Set(['D', 'H', 'Y', '=', ...Object.keys(GATE_SHAPE)]);
+const TERRAIN = new Set([' ', '#', '.', ',', 'T', '~', '^']);
+function stretch(d) {
+  const rows = d.map, H = rows.length, W = rows[0].length;
+  const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
+  const walk = (ch) => ch !== ' ' && !SOLID.has(ch);
+  // a short run of empty cells with ground on both ends, along (dr, dc)
+  const gap = (r, c, dr, dc) => {
+    if (at(r, c) !== ' ') return false;
+    let a = 1, b = 1;
+    while (at(r - dr * a, c - dc * a) === ' ' && a < 5) a++;
+    while (at(r + dr * b, c + dc * b) === ' ' && b < 5) b++;
+    return a + b - 1 <= 3 && walk(at(r - dr * a, c - dc * a)) && walk(at(r + dr * b, c + dc * b));
+  };
+  const dupR = [], dupC = [];
+  for (let r = 0; r < H; r++) {
+    let ok = false, bad = false;
+    for (let c = 0; c < W; c++) { const ch = at(r, c); if (walk(ch)) ok = true; if (KEEP_SINGLE.has(ch) || gap(r, c, 1, 0)) bad = true; }
+    dupR[r] = ok && !bad;
+  }
+  for (let c = 0; c < W; c++) {
+    let ok = false, bad = false;
+    for (let r = 0; r < H; r++) { const ch = at(r, c); if (walk(ch)) ok = true; if (KEEP_SINGLE.has(ch) || gap(r, c, 0, 1)) bad = true; }
+    dupC[c] = ok && !bad;
+  }
+  // what a copied cell becomes: terrain is copied, things become the ground next to them
+  const copyOf = (r, c, dr, dc) => {
+    const ch = at(r, c);
+    if (TERRAIN.has(ch)) return ch;
+    return at(r - dr, c - dc) === ',' || at(r + dr, c + dc) === ',' ? ',' : '.';
+  };
+  const rowMap = [], colMap = [], map = [];
+  let n = 0;
+  for (let c = 0; c < W; c++) { colMap[c] = n; n += dupC[c] ? 2 : 1; }
+  for (let r = 0; r < H; r++) {
+    rowMap[r] = map.length;
+    let line = '', copy = '';
+    for (let c = 0; c < W; c++) {
+      const v = copyOf(r, c, 1, 0); // the cell's copy in the doubled row (filler taken from its row neighbours)
+      line += at(r, c) + (dupC[c] ? copyOf(r, c, 0, 1) : '');
+      copy += (TERRAIN.has(at(r, c)) ? at(r, c) : copyOf(r, c, 0, 1)) + (dupC[c] ? (TERRAIN.has(at(r, c)) ? at(r, c) : v) : '');
+    }
+    map.push(line);
+    if (dupR[r]) map.push(copy);
+  }
+  const R = (r) => rowMap[r], C = (c) => colMap[c];
+  const last = (m, dup, i) => m[i] + (dup[i] ? 1 : 0);
+  const npcs = {};
+  for (const [k, lines] of Object.entries(d.npcs || {})) { const [r, c] = k.split(',').map(Number); npcs[R(r) + ',' + C(c)] = lines; }
+  return {
+    ...d, map, npcs,
+    regions: d.regions.map((g) => ({ ...g, r0: R(g.r0), c0: C(g.c0), r1: last(rowMap, dupR, g.r1), c1: last(colMap, dupC, g.c1) })),
+    // old saves stored cells of the smaller map: this moves them to the same place on the big one
+    remap: (r, c) => [R(r) ?? r, C(c) ?? c],
+    remapPos: (x, z) => {
+      const r = Math.floor(z / CELL + 0.5), c = Math.floor(x / CELL + 0.5);
+      return [x + ((C(c) ?? c) - c) * CELL, z + ((R(r) ?? r) - r) * CELL];
+    },
+    version: 2,
+  };
+}
+export const WORLD = stretch(WORLD_BASE);
