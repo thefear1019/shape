@@ -45,6 +45,7 @@
   <div class="card modes">
     <h2>Play</h2>
     <button class="mode explore" data-mode="explore"><b id="exploreTitle">Explore Shape Isles</b><span id="exploreSub">An open world of islands, shrines and secrets · everyone online shares it</span></button>
+    <div class="diffrow"><span class="lbl">Difficulty</span><div class="seg" id="diffMenu"></div></div>
     <button class="linkbtn" id="resetWorld" hidden>Start a new adventure</button>
     <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · teammates share doors, crates and gems</span></button>
     <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races to the exit portal</span></button>
@@ -53,10 +54,11 @@
     <div class="audio">
       <button class="btn alt small" id="musicBtn" aria-pressed="true">Music on</button>
       <button class="btn alt small" id="sfxBtn" aria-pressed="true">Sounds on</button>
+      <button class="btn alt small" id="settingsBtn">Controls &amp; settings</button>
     </div>
   </div>
 
-  <p class="keys"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Talk</b> E · <b>Music</b> M<br><b>Explore:</b> <b>Shoot</b> click or J · <b>Aim</b> mouse · <b>Skill</b> F · <b>Reload</b> R · <b>Weapon</b> Z / X or wheel · <b>Shop</b> B (in the village)</p>
+  <p class="keys" id="keysHint"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Talk</b> E · <b>Music</b> M<br><b>Explore:</b> <b>Shoot</b> click or J · <b>Aim</b> mouse · <b>Skill</b> F · <b>Reload</b> R · <b>Weapon</b> Z / X or wheel · <b>Shop</b> B (in the village)</p>
 </section>
 
 <!-- STAGE SELECT -->
@@ -122,23 +124,26 @@
     <button class="btn alt small" id="quitBtn">Quit</button>
     <button class="btn alt small" id="restartBtn">Restart</button>
     <button class="btn alt small" id="hudMusic" aria-pressed="true">Music on</button>
+    <button class="btn alt small" id="hudSettings" aria-label="Controls and settings">Settings</button>
   </div>
   <button class="btn" id="talkBtn" hidden>Talk (E)</button>
   <button class="btn alt small" id="shopBtn" hidden>Shop (B)</button>
   <div id="quests" hidden></div>
   <div id="cbar" hidden>
     <div class="hp"><span class="lbl">HP</span><div class="bar"><i id="cHp"></i></div><b id="cHpN">100</b><span id="cArmor" class="tag" hidden>ARMOR</span></div>
-    <button class="wpn" id="cWpn" title="Switch weapon (Z / X or mouse wheel)"><span id="cWName">P9 Pistol</span><b id="cAmmo">12</b></button>
+    <button class="wpn" id="cWpn"><span id="cWName">P9 Pistol</span><b id="cAmmo">12</b></button>
     <b id="cMoney" class="money">$400</b>
-    <button class="skill" id="skillBtn" title="Use your shape's skill (F)"><i id="cCd"></i><span id="cSkill">Shove</span><small>F</small></button>
+    <button class="skill" id="skillBtn"><i id="cCd"></i><span id="cSkill">Shove</span><small>F</small></button>
   </div>
   <div id="weapons" hidden></div>
+  <div id="target" hidden><b id="tName"></b><div class="bar"><i id="tFill"></i></div><span id="tHp"></span></div>
   <div id="shapebar"></div>
   <div id="touch">
     <div id="joy" aria-label="Move"><i></i></div>
     <button data-in="jump" aria-label="Jump" class="jump">Jump</button>
     <button data-in="fire" aria-label="Fire" class="fire">Fire</button>
     <button id="tSkill" aria-label="Skill" class="tskill">Skill</button>
+    <button data-in="crouch" aria-label="Slide crush or ground pound" class="tcrouch">Crush</button>
   </div>
 </div>
 <div id="count" hidden></div>
@@ -147,6 +152,21 @@
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="hurt" aria-hidden="true"></div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="settings" class="overlay" hidden>
+  <div class="card">
+    <div class="bar"><h2>Controls &amp; settings</h2><button class="btn small" id="setClose">Done</button></div>
+    <h3>Difficulty <small>(Shape Isles)</small></h3>
+    <div class="seg" id="diffSet"></div>
+    <p class="sub" id="diffDesc"></p>
+    <h3>Controls</h3>
+    <p class="sub">Click a key to change it, then press the new key (Esc cancels, Backspace clears). Shapes are always 1–6.</p>
+    <div id="bindList"></div>
+    <button class="linkbtn" id="bindReset">Reset all controls</button>
+    <h3>Moves in Shape Isles</h3>
+    <ul id="movesList"></ul>
+  </div>
+</div>
 <div id="shop" class="overlay" hidden>
   <div class="card">
     <h2>Shape Village shop</h2>

@@ -4,11 +4,14 @@ import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './s
 import { buildStage, buildWorld, CELL, SOLID } from './stages.js';
 import { sfx } from './audio.js';
 import { Combat } from './combat.js';
+import { is } from './controls.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 
 const HOLE_Y = 0.7;          // centre height of every gate hole
 const PR = 0.5;              // half-size of the player's collision box
 const SPEED = 6, GRAVITY = 26, JUMP = 7; // a jump clears one empty cell, not two
+const RUN = 1.55;            // Shift: run this much faster
+const MOVES = ['up', 'down', 'left', 'right', 'jump', 'run', 'crouch', 'fire'];
 const SPIKE_PERIOD = 2.4, SPIKE_UP = 1.0;
 const BOULDER_SPEED = 3.6, BOULDER_R = 0.8;
 const GATES = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
@@ -134,8 +137,9 @@ export class Game {
 
     this.remotes = new Map();
     this.fx = [];
-    this.input = { left: false, right: false, up: false, down: false, jump: false, fire: false };
+    this.input = { left: false, right: false, up: false, down: false, jump: false, fire: false, run: false, crouch: false };
     this.stick = { x: 0, y: 0 };
+    this.tap = {}; // presses since the last step, so quick taps are never missed
     this.profile = { name: 'Player', shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true };
     this.shape = 'cube';
     this.mode = 'idle';
@@ -164,25 +168,24 @@ export class Game {
   }
 
   bindKeys() {
-    const map = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'jump' };
     addEventListener('keydown', (e) => {
       if (isTyping(e)) return;
       const playing = this.mode === 'play' || this.mode === 'countdown';
-      const k = map[e.code];
-      if (k) { this.input[k] = true; if (playing) e.preventDefault(); }
+      let used = false;
+      for (const a of MOVES) if (is(a, e.code)) { if (!e.repeat) this.tap[a] = true; this.input[a] = true; used = true; }
+      if (used && playing) e.preventDefault();
       if (/^Digit[1-6]$/.test(e.code)) this.morph(SHAPES[+e.code.slice(5) - 1]);
-      if (e.code === 'KeyQ') this.cycle(-1);
-      if (e.code === 'KeyE') this.cycle(1);
+      if (is('prevShape', e.code)) this.cycle(-1);
+      if (is('nextShape', e.code)) this.cycle(1);
       const cb = this.combat;
       if (cb && this.mode === 'play' && !this.paused) {
-        if (e.code === 'KeyF' && !e.repeat) cb.skill();
-        if (e.code === 'KeyR') cb.reload();
-        if (e.code === 'KeyZ') cb.cycleWeapon(-1);
-        if (e.code === 'KeyX') cb.cycleWeapon(1);
+        if (is('skill', e.code) && !e.repeat) cb.skill();
+        if (is('reload', e.code)) cb.reload();
+        if (is('prevWeapon', e.code)) cb.cycleWeapon(-1);
+        if (is('nextWeapon', e.code)) cb.cycleWeapon(1);
       }
-      if (e.code === 'KeyJ') this.input.fire = true;
     });
-    addEventListener('keyup', (e) => { if (e.code === 'KeyJ') this.input.fire = false; });
+    addEventListener('keyup', (e) => { for (const a of MOVES) if (is(a, e.code)) this.input[a] = false; });
     // mouse: aim with the pointer, hold the left button to shoot
     const cv = this.renderer.domElement;
     const setMouse = (e) => {
@@ -198,11 +201,10 @@ export class Game {
     });
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
     cv.addEventListener('wheel', (e) => { if (this.combat && this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); } }, { passive: false });
-    addEventListener('keyup', (e) => { const k = map[e.code]; if (k) this.input[k] = false; });
     addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });
   }
 
-  setInput(name, down) { this.input[name] = down; }
+  setInput(name, down) { if (down && !this.input[name]) this.tap[name] = true; this.input[name] = down; }
   setStick(x, y) { this.stick.x = x; this.stick.y = y; }
 
   cycle(dir) {
@@ -704,6 +706,7 @@ export class Game {
   respawn(why) {
     const p = this.p, c = this.center(this.lv.check);
     p.x = c.x; p.z = c.z; p.y = 0; p.vx = p.vz = p.vy = 0; p.stun = 0.5; p.grounded = true; p.slide = 0;
+    p.crush = 0; p.pound = false; p.long = false; p.dj = false;
     this.shake = 0.35;
     this.pop = 1;
     sfx.crash();
@@ -720,9 +723,20 @@ export class Game {
     const len = Math.hypot(ix, iz);
     if (len > 1) { ix /= len; iz /= len; }
     if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
-    const k = Math.min(1, dt * 14);
-    p.vx += (ix * SPEED - p.vx) * k;
-    p.vz += (iz * SPEED - p.vz) * k;
+    const touchRun = Math.hypot(this.stick.x, this.stick.y) > 0.95;
+    const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1);
+    const k = Math.min(1, dt * (p.long ? 1.5 : 14));
+    if (p.pound) { p.vx = 0; p.vz = 0; }
+    else {
+      p.vx += (ix * spd - p.vx) * k;
+      p.vz += (iz * spd - p.vz) * k;
+    }
+    if (p.crush > 0) {
+      p.crush -= dt;
+      p.vx = p.cdx * 12; p.vz = p.cdz * 12;
+      if (Math.random() < 0.6) this.sparks(this.feet(0.1), ['#ffffff', '#e8e2d0'], 1, { speed: 1.5, up: 1, life: 0.3, gravity: 2 });
+    }
+    if (spd > SPEED && p.grounded && Math.hypot(p.vx, p.vz) > SPEED * 1.2 && Math.random() < dt * 12) this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0'], 1, { speed: 1, up: 0.8, life: 0.3, gravity: 2 });
     if (len > 0.15 && !(this.combat?.aimHold > 0)) p.face = Math.atan2(-ix, -iz);
     if (p.slide > 0) {
       p.slide -= dt;
@@ -773,14 +787,46 @@ export class Game {
     }
 
     // jumping and falling
-    if (inp.jump && p.grounded && !p.jumpLock && !this.paused) { p.vy = JUMP; p.grounded = false; p.jumpLock = true; sfx.jump(); this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0'], 6, { speed: 1.6, up: 0.8, life: 0.35, gravity: 2 }); }
+    // jumping: run + jump = long jump; jump again in the air = double jump (Shape Isles)
+    const moves = !!this.combat, cb = this.combat;
+    const pressed = ((inp.jump && !p.jumpLock) || this.tap.jump) && !this.paused;
+    if (pressed && p.grounded) {
+      const sp = Math.hypot(p.vx, p.vz);
+      if (moves && (inp.run || touchRun) && sp > SPEED * 1.2) {
+        p.vy = JUMP * 0.78; p.vx = (p.vx / sp) * 13.5; p.vz = (p.vz / sp) * 13.5; p.long = true;
+        sfx.longjump?.(); cb.stats.longjumps = (cb.stats.longjumps || 0) + 1;
+        this.sparks(this.feet(0.05), ['#ffffff', '#ffd23f'], 12, { speed: 3, up: 1, life: 0.4, gravity: 2 });
+      } else { p.vy = JUMP; sfx.jump(); this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0'], 6, { speed: 1.6, up: 0.8, life: 0.35, gravity: 2 }); }
+      p.grounded = false; p.jumpLock = true;
+    } else if (pressed && moves && !p.grounded && !p.dj && !p.pound && p.y > -1.5) {
+      p.vy = JUMP * 0.95; p.dj = true; p.jumpLock = true; this.pop = 0.6;
+      sfx.djump?.(); cb.stats.djumps = (cb.stats.djumps || 0) + 1;
+      this.burst(this.feet(0.1), '#ffffff');
+      this.sparks(this.feet(0.1), ['#ffffff', '#7fdcff'], 10, { speed: 2.5, up: -1, life: 0.4, gravity: 2 });
+    }
     if (!inp.jump) p.jumpLock = false;
+    // crouch: on the ground = slide crush, in the air = ground pound
+    if (((inp.crouch && !p.crouchLock) || this.tap.crouch) && moves && !this.paused) {
+      p.crouchLock = true;
+      if (!p.grounded && p.y > 0.5 && !p.pound) { p.pound = true; p.long = false; p.vy = -32; sfx.poundStart?.(); }
+      else if (p.grounded && !(p.crush > 0) && !(cb.cds.crush > 0)) {
+        let dx = p.vx, dz = p.vz, l = Math.hypot(dx, dz);
+        if (l < 1) { dx = -Math.sin(p.face); dz = -Math.cos(p.face); l = 1; }
+        p.cdx = dx / l; p.cdz = dz / l; p.crush = 0.42; p.face = Math.atan2(-p.cdx, -p.cdz);
+        cb.cds.crush = 0.9; cb.crushId = (cb.crushId || 0) + 1;
+        sfx.crush?.();
+      }
+    }
+    if (!inp.crouch) p.crouchLock = false;
+    this.tap = {};
+    const prevY = p.y;
     p.vy -= GRAVITY * dt;
     p.y += p.vy * dt;
     const supported = !this.isVoid(r0, c0);
-    if (supported && p.y <= 0 && p.y > -0.6) {
+    if (supported && p.y <= 0 && (p.y > -0.6 || prevY >= -0.01)) {
       if (!p.grounded && p.vy < -5) { this.pop = -0.5; this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0', '#d8cfb4'], 10, { speed: 2.4, up: 0.9, life: 0.4, gravity: 2 }); }
-      p.y = 0; p.vy = 0; p.grounded = true;
+      if (p.pound) { p.pound = false; cb?.groundPound(); }
+      p.y = 0; p.vy = 0; p.grounded = true; p.long = false; p.dj = false;
     } else p.grounded = false;
     if (p.y < -6) return this.respawn('Whoops! Press Space to jump gaps');
 
@@ -995,7 +1041,8 @@ export class Game {
     if (this.pop) this.pop += (0 - this.pop) * Math.min(1, dt * 10);
     if (Math.abs(this.pop) < 0.01) this.pop = 0;
     const sq = 1 + this.pop * 0.35;
-    this.pieceGroup.scale.set(sq, 2 - sq, sq);
+    const low = this.p?.crush > 0 && this.mode === 'play';
+    this.pieceGroup.scale.set(sq * (low ? 1.3 : 1), (2 - sq) * (low ? 0.5 : 1), sq * (low ? 1.3 : 1));
 
     if (this.mode === 'showroom') {
       this.orbit += dt * 0.25;

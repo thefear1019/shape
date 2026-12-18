@@ -40,6 +40,27 @@ Every shape has its own skill. Press **F**, or tap **Skill**. Each shape has its
 
 The Cube-only crate rule applies in the arenas too. The F skills work in Shape Isles.
 
+## Moves (Shape Isles)
+Everyone has these, in any shape:
+
+| Move | How |
+|---|---|
+| Run | Hold Shift, or push the joystick all the way. Running also works in the arenas. |
+| Long jump | Run, then jump, to leap two gaps at once. |
+| Double jump | Jump again in mid-air. |
+| Slide crush | Press C while moving to slide low and bowl enemies over. |
+| Ground pound | Press C in mid-air to slam down with a shockwave. |
+| Stomp | Land on an enemy to squash it and bounce. This also gives you your double jump back. |
+
+## Settings
+Open **Controls & settings** from the menu or the in-game **Settings** button. The game pauses while it's open.
+- **Difficulty** (Easy, Normal or Hard) changes enemy health, damage, speed, fire rate and how far away they notice you, plus your healing and the money they drop. You can change it at any time, including from the Explore card on the menu.
+- **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–6. Your bindings are saved, and all hints, tooltips and the intro update to match.
+
+**Tooltips**: point the mouse at a shape on the shape bar or the profile, the Skill button, or a weapon. You'll see what it does, its key and cooldown, and where to learn a locked shape.
+
+**Enemy health**: every enemy has a name tag and a health bar that changes colour as it loses health. The enemy you last hit also gets a bar at the top of the screen.
+
 ## Combat (Shape Isles)
 - **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big, tough and hit hard. They drop coins, sometimes a heart, and come back after a while.
 - **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the **shop** (B, only in Shape Village), along with ammo, medkits and Shape plating (armour). Guns have magazines, reloads and spread that grows as you keep firing.
@@ -48,7 +69,7 @@ The Cube-only crate rule applies in the arenas too. The F skills work in Shape I
 - **Treasure**: two chests worth $500 each are hidden behind the star door and the low bar in the Cube Maze.
 
 ## Quests
-15 quests appear on the left, three at a time, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Shield up*, *Blink of an eye*, *Brute force*, *Treasure hunter*, *Master of shapes* and *The crown*. Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+18 quests appear on the left, three at a time, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Bounce house*, *Leap of faith*, *Crusher*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Shield up*, *Blink of an eye*, *Brute force*, *Treasure hunter*, *Master of shapes* and *The crown*. Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shape Isles. Gems give 10 XP, villagers 5, new areas 20, shrines 50 and the crown 100. Levelling up sets off a banner, a fanfare and confetti.

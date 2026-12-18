@@ -26,12 +26,12 @@ export const SHOP = [
 ];
 
 export const SKILLS = {
-  cube:   { name: 'Shove', cd: 2, desc: 'Only the Cube can shove crates. F: shockwave that knocks enemies back.' },
-  sphere: { name: 'Slide', cd: 1.1, desc: 'F: roll at top speed. Only a sliding Ball fits under low bars.' },
-  prism:  { name: 'Spike burst', cd: 3, desc: 'F: fire spikes in every direction. Passive: your bullets pierce.' },
-  star:   { name: 'Star spin', cd: 2.2, desc: 'Only the Star opens star doors. F: spin and slash all around you.' },
-  hex:    { name: 'Shield', cd: 6, desc: 'F: a hex shield that blocks every hit for 3 seconds.' },
-  gem:    { name: 'Blink', cd: 2.5, desc: 'F: teleport up to 3 cells ahead, even across gaps.' },
+  cube:   { name: 'Shove', cd: 2, desc: 'Only the Cube can shove crates. {skill}: shockwave that knocks enemies back.' },
+  sphere: { name: 'Slide', cd: 1.1, desc: '{skill}: roll at top speed. Only a sliding Ball fits under low bars.' },
+  prism:  { name: 'Spike burst', cd: 3, desc: '{skill}: fire spikes in every direction. Passive: your bullets pierce.' },
+  star:   { name: 'Star spin', cd: 2.2, desc: 'Only the Star opens star doors. {skill}: spin and slash all around you.' },
+  hex:    { name: 'Shield', cd: 6, desc: '{skill}: a hex shield that blocks every hit for 3 seconds.' },
+  gem:    { name: 'Blink', cd: 2.5, desc: '{skill}: teleport up to 3 cells ahead, even across gaps.' },
 };
 
 export const ENEMIES = {
@@ -44,8 +44,47 @@ const SPAWNS = {
   'Spike Ruins': { blob: 3, spiker: 2, brute: 1 }, 'Sky Citadel': { blob: 2, spiker: 3, brute: 2 }, 'The Summit': { blob: 2, brute: 1 },
 };
 export const MAX_HP = 100;
+
+// Difficulty changes enemies (health, damage, how far they notice you, fire rate, speed),
+// your health regeneration and how much money they drop.
+export const DIFFICULTY = {
+  easy:   { label: 'Easy', desc: 'Weaker enemies, faster healing, more money', hp: 0.7, dmg: 0.5, aggro: 0.8, fire: 1.4, speed: 0.9, regen: 12, money: 1.3 },
+  normal: { label: 'Normal', desc: 'The intended challenge', hp: 1, dmg: 1, aggro: 1, fire: 1, speed: 1, regen: 6, money: 1 },
+  hard:   { label: 'Hard', desc: 'Tough, fast enemies that hit hard; slow healing', hp: 1.5, dmg: 1.6, aggro: 1.3, fire: 0.7, speed: 1.15, regen: 2.5, money: 0.85 },
+};
+let diffName = (() => { try { return localStorage.getItem('shape.difficulty') || 'normal'; } catch { return 'normal'; } })();
+if (!DIFFICULTY[diffName]) diffName = 'normal';
+export const getDifficulty = () => diffName;
+const D = () => DIFFICULTY[diffName];
+export function setDifficulty(name) {
+  if (!DIFFICULTY[name]) return;
+  diffName = name;
+  try { localStorage.setItem('shape.difficulty', name); } catch { /* no storage */ }
+}
+
+// moves everyone has in Shape Isles (shown in tooltips and settings)
+export const MOVES_INFO = [
+  ['Run', 'Hold {run} (or push the joystick all the way) to run faster.'],
+  ['Long jump', 'Run and jump to leap two gaps at once.'],
+  ['Double jump', 'Press {jump} again in the air for a second jump.'],
+  ['Slide crush', 'Press {crouch} (or Crush) while moving to slide low and bowl enemies over.'],
+  ['Ground pound', 'Press {crouch} in the air to slam down and shock everything nearby.'],
+  ['Stomp', 'Land on an enemy to squash it and bounce (refreshes your double jump).'],
+];
 const RESPAWN = 45;
 
+const nameTexCache = {};
+function nameTex(text, color) {
+  if (nameTexCache[text]) return nameTexCache[text];
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.font = '600 38px Fredoka, Nunito, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.lineWidth = 8; x.strokeStyle = 'rgba(16,28,36,.85)'; x.strokeText(text, 128, 34);
+  x.fillStyle = '#ffffff'; x.fillText(text, 128, 34);
+  x.fillStyle = color; x.fillRect(128 - x.measureText(text).width / 2, 56, x.measureText(text).width, 4);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true;
+  return (nameTexCache[text] = t);
+}
 const flat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, flatShading: true });
 
 export class Combat {
@@ -55,7 +94,8 @@ export class Combat {
     this.owned = new Set(['knife', 'pistol']);
     this.ammo = {}; for (const w of WEAPON_ORDER) if (WEAPONS[w].mag) this.ammo[w] = [WEAPONS[w].mag, WEAPONS[w].reserve];
     this.weapon = 'pistol';
-    this.stats = { kills: {}, shoves: 0, bars: 0, stardoors: 0, blocks: 0, blinkGaps: 0, chests: 0, buys: 0 };
+    this.stats = { kills: {}, shoves: 0, bars: 0, stardoors: 0, blocks: 0, blinkGaps: 0, chests: 0, buys: 0,
+      stomps: 0, poundHits: 0, crushHits: 0, longjumps: 0, djumps: 0 };
     this.chests = new Set();
     this.cool = 0; this.reloading = 0; this.bloom = 0; this.cds = {};
     this.shield = 0; this.spin = 0; this.invuln = 0; this.lastHurt = -99; this.t = 0;
@@ -180,12 +220,16 @@ export class Combat {
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.16), new THREE.MeshBasicMaterial({ color: '#1b2030', transparent: true, opacity: 0.7, depthTest: false }));
     const fg = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.11), new THREE.MeshBasicMaterial({ color: '#ff5a5f', depthTest: false }));
     fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
-    bar.add(bg, fg); bar.position.y = type === 'brute' ? 2.4 : type === 'spiker' ? 2.0 : 1.4; bar.visible = false;
+    bar.add(bg, fg); bar.position.y = type === 'brute' ? 2.4 : type === 'spiker' ? 2.0 : 1.4;
     g.add(bar);
     const p = this.g.center(cell);
     g.position.set(p.x, 0, p.z);
     this.group.add(g);
-    return { type, def, hp: def.hp, alive: true, x: p.x, z: p.z, hx: p.x, hz: p.z, g, body, bar, fg, mats: [mat],
+    const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTex(def.name, def.color), depthTest: false, transparent: true }));
+    label.scale.set(2.2, 0.55, 1); label.position.y = bar.position.y + 0.4; label.renderOrder = 12;
+    g.add(label);
+    const max = Math.round(def.hp * D().hp);
+    return { type, def, hp: max, max, label, alive: true, x: p.x, z: p.z, hx: p.x, hz: p.z, g, body, bar, fg, mats: [mat],
       kx: 0, kz: 0, flash: 0, fireT: 1 + Math.random(), respawn: 0, los: false, losT: 0, hop: Math.random() * 6, slideHit: -1, spinHit: -1 };
   }
 
@@ -342,9 +386,9 @@ export class Combat {
     const crit = Math.random() < 0.12;
     const d = Math.round(dmg * (crit ? 1.6 : 1));
     e.hp -= d; e.flash = 0.12; e.kx += kx; e.kz += kz;
-    e.bar.visible = true;
-    e.fg.scale.x = Math.max(0.001, e.hp / e.def.hp); e.fg.position.x = -0.58 * (1 - e.fg.scale.x);
+    this.setBar(e);
     e.aggro = true;
+    this.g.ui.onTarget?.({ name: e.def.name, hp: Math.max(0, e.hp), max: e.max, color: e.def.color });
     const at = this.g.screenPos(new THREE.Vector3(e.x, e.type === 'brute' ? 1.8 : 1.2, e.z));
     if (e.hp <= 0) {
       e.alive = false; e.g.visible = false; e.respawn = RESPAWN;
@@ -352,8 +396,8 @@ export class Combat {
       const pos = new THREE.Vector3(e.x, 0.8, e.z);
       this.g.sparks(pos, [e.def.color, '#ffffff', '#1b2030'], e.type === 'brute' ? 50 : 30, { speed: 5, up: 6, life: 0.9 });
       this.g.burst(pos, e.def.color);
-      const n = Math.max(2, Math.round(e.def.reward / 20));
-      for (let i = 0; i < n; i++) this.dropCoin(e.x, e.z, e.def.reward / n);
+      const reward = e.def.reward * D().money, n = Math.max(2, Math.round(reward / 20));
+      for (let i = 0; i < n; i++) this.dropCoin(e.x, e.z, reward / n);
       if (Math.random() < 0.25) this.dropCoin(e.x, e.z, 0, true);
       sfx.kill?.();
       this.g.ui.onHit?.({ at, dmg: d, crit, kill: true, name: e.def.name });
@@ -362,6 +406,34 @@ export class Combat {
       sfx.hit?.();
       this.g.ui.onHit?.({ at, dmg: d, crit, kill: false });
     }
+  }
+
+  setBar(e) {
+    const f = Math.max(0.001, e.hp / e.max);
+    e.fg.scale.x = f; e.fg.position.x = -0.58 * (1 - f);
+    e.fg.material.color.set(f > 0.55 ? '#4ade80' : f > 0.25 ? '#ffd23f' : '#ff5a5f');
+  }
+  applyDifficulty() {
+    for (const e of this.enemies) {
+      const max = Math.round(e.def.hp * D().hp);
+      e.hp = Math.max(1, Math.round((e.hp / e.max) * max)); e.max = max;
+      this.setBar(e);
+    }
+  }
+
+  // landing a ground pound: a shockwave around you
+  groundPound() {
+    const g = this.g, p = g.p;
+    sfx.pound?.(); g.shake = 0.4; g.pop = -0.8;
+    g.burst(g.feet(0.2), '#ffffff');
+    g.sparks(g.feet(0.1), ['#ffffff', '#e8e2d0', '#ffd23f'], 30, { speed: 6, up: 2.5, life: 0.5, gravity: 6 });
+    let n = 0;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz) || 1;
+      if (d < 3.4) { this.damage(e, 30, (dx / d) * 13, (dz / d) * 13); n++; }
+    }
+    if (n) { this.stats.poundHits += n; g.ui.onSave?.(); }
   }
 
   dropCoin(x, z, value, heart = false) {
@@ -457,7 +529,7 @@ export class Combat {
       g.ui.onSave?.();
       return false;
     }
-    const d = Math.round(dmg * (this.armor ? 0.6 : 1));
+    const d = Math.max(1, Math.round(dmg * D().dmg * (this.armor ? 0.6 : 1)));
     this.hp -= d; this.invuln = 0.6; this.lastHurt = this.t;
     const kx = p.x - fromX, kz = p.z - fromZ, kl = Math.hypot(kx, kz) || 1;
     p.vx = (kx / kl) * 9; p.vz = (kz / kl) * 9; p.stun = 0.15;
@@ -483,7 +555,7 @@ export class Combat {
     this.cool -= dt; for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt); this.invuln -= dt;
     this.shield = Math.max(0, this.shield - dt); this.spin = Math.max(0, this.spin - dt);
     this.bloom = Math.max(0, this.bloom - dt * 0.35);
-    if (this.t - this.lastHurt > 5 && this.hp < MAX_HP) this.hp = Math.min(MAX_HP, this.hp + dt * 6);
+    if (this.t - this.lastHurt > 5 && this.hp < MAX_HP) this.hp = Math.min(MAX_HP, this.hp + dt * D().regen);
     if (this.reloading > 0) {
       this.reloading -= dt;
       if (this.reloading <= 0) {
@@ -518,29 +590,44 @@ export class Combat {
       if (!e.alive) {
         e.respawn -= dt;
         if (e.respawn <= 0 && Math.hypot(e.hx - p.x, e.hz - p.z) > 16) {
-          e.alive = true; e.hp = e.def.hp; e.x = e.hx; e.z = e.hz; e.aggro = false; e.bar.visible = false;
-          e.fg.scale.x = 1; e.fg.position.x = 0; e.g.visible = true;
+          e.alive = true; e.max = Math.round(e.def.hp * D().hp); e.hp = e.max; e.x = e.hx; e.z = e.hz; e.aggro = false;
+          this.setBar(e); e.g.visible = true;
         }
         continue;
       }
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
-      if ((e.losT -= dt) <= 0) { e.losT = 0.3; e.los = d < e.def.aggro + 2 && this.lineOfSight(e.x, e.z, p.x, p.z); }
-      if (d < e.def.aggro && e.los) e.aggro = true;
+      const aggro = e.def.aggro * D().aggro, speed = e.def.speed * D().speed;
+      if ((e.losT -= dt) <= 0) { e.losT = 0.3; e.los = d < aggro + 2 && this.lineOfSight(e.x, e.z, p.x, p.z); }
+      if (d < aggro && e.los) e.aggro = true;
       if (Math.hypot(e.x - e.hx, e.z - e.hz) > 14 || d > 18) e.aggro = false;
       let vx = 0, vz = 0;
-      if (e.def.speed) {
-        if (e.aggro && d > 0.3) { vx = (dx / d) * e.def.speed; vz = (dz / d) * e.def.speed; }
+      if (speed) {
+        if (e.aggro && d > 0.3) { vx = (dx / d) * speed; vz = (dz / d) * speed; }
         else if (!e.aggro) {
           const hx = e.hx - e.x, hz = e.hz - e.z, hd = Math.hypot(hx, hz);
-          if (hd > 0.3) { vx = (hx / hd) * e.def.speed * 0.6; vz = (hz / hd) * e.def.speed * 0.6; }
+          if (hd > 0.3) { vx = (hx / hd) * speed * 0.6; vz = (hz / hd) * speed * 0.6; }
         }
       }
       vx += e.kx; vz += e.kz;
       e.kx *= Math.exp(-dt * 6); e.kz *= Math.exp(-dt * 6);
       this.moveEnemy(e, vx * dt, vz * dt);
+      // stomp: land on top of an enemy
+      const top = e.type === 'blob' ? 0.9 : 1.6, reach = e.def.r + 0.5;
+      if (p.vy < -1 && p.y > top * 0.4 && p.y < top + 1.3 && d < e.def.r + 0.6) {
+        this.damage(e, p.pound ? 60 : 35, 0, 0);
+        p.vy = 9.5; p.dj = false; p.pound = false; p.long = false; this.invuln = Math.max(this.invuln, 0.25);
+        g.pop = 0.8; sfx.stomp?.(); this.stats.stomps++;
+        g.sparks(new THREE.Vector3(e.x, top, e.z), ['#ffffff', e.def.color], 14, { speed: 3, up: 3, life: 0.4 });
+        g.ui.onSave?.();
+        continue;
+      }
+      if (p.crush > 0 && d < reach + 0.3 && e.crushHit !== this.crushId) {
+        e.crushHit = this.crushId; this.stats.crushHits++;
+        this.damage(e, 28, p.cdx * 12, p.cdz * 12);
+        g.ui.onSave?.();
+      }
       // touching you
-      const reach = e.def.r + 0.5;
-      if (d < reach && p.y < 1.2) {
+      if (d < reach && p.y < 1.2 && !(p.crush > 0)) {
         if (p.slide > 0 && e.slideHit !== this.slideId) { e.slideHit = this.slideId; this.damage(e, 30, (dx / d) * -10, (dz / d) * -10); }
         else if (e.def.speed && this.hurt(e.def.dmg, e.x, e.z, e.def.name)) { e.kx -= (dx / (d || 1)) * 6; e.kz -= (dz / (d || 1)) * 6; }
       }
@@ -548,7 +635,7 @@ export class Combat {
       // spikers shoot
       if (e.type === 'spiker' && e.aggro && e.los && d < e.def.aggro) {
         e.fireT -= dt;
-        if (e.fireT <= 0) { e.fireT = e.def.fire; this.shootOrb(e, dx / d, dz / d); }
+        if (e.fireT <= 0) { e.fireT = e.def.fire * D().fire; this.shootOrb(e, dx / d, dz / d); }
       }
       if (d > 0.1 && (e.aggro || e.type === 'spiker')) e.face = Math.atan2(dx, dz);
     }
@@ -660,6 +747,8 @@ export class Combat {
       }
       e.flash = Math.max(0, e.flash - dt);
       for (const m of e.mats) m.emissive.set(e.flash > 0 ? '#ffffff' : '#000000');
+      const near = Math.hypot(e.x - p.x, e.z - p.z) < 20;
+      e.bar.visible = near; e.label.visible = near;
       e.bar.quaternion.copy(g.camera.quaternion);
     }
     for (const ch of this.chestObjs) {

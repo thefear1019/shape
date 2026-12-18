@@ -3,7 +3,8 @@ import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld } from './stages.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
-import { WEAPONS, WEAPON_ORDER, SHOP, SKILLS } from './combat.js';
+import { WEAPONS, WEAPON_ORDER, SHOP, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
+import { ACTIONS, is, keysFor, keyName, keyLabel, setBind, clearBind, resetBinds, RESERVED, slots } from './controls.js';
 
 {
 const $ = (id) => document.getElementById(id);
@@ -38,7 +39,7 @@ try {
     onRegion: (name) => toast(name, 'info', 1800),
     onSave: () => { saveSoon(); if (state.inWorld) checkRewards(); },
     onGem, onDiscover: (name) => banner('New area discovered', name),
-    onCombat, onHit, onHurt, onMoney,
+    onCombat, onHit, onHurt, onMoney, onTarget,
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
   });
@@ -67,7 +68,7 @@ document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('clic
 function renderProfile() {
   $('pName').value = profile.name;
   $('pShapes').innerHTML = SHAPES.map((s) =>
-    `<button data-v="${s}" class="${s === profile.shape ? 'on' : ''}" title="${SHAPE_INFO[s].label}" aria-label="${SHAPE_INFO[s].label}">${iconSVG(s, profile.color)}</button>`).join('');
+    `<button data-v="${s}" class="${s === profile.shape ? 'on' : ''}" aria-label="${SHAPE_INFO[s].label}">${iconSVG(s, profile.color)}</button>`).join('');
   const custom = !COLORS.includes(profile.color);
   $('pColors').innerHTML = COLORS.map((c) =>
     `<button data-v="${c}" class="${c === profile.color ? 'on' : ''}" aria-label="Colour ${c}"><i style="background:${c}"></i></button>`).join('') +
@@ -150,6 +151,7 @@ addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (!$('dialog').hidden) { closeDialog(); return; }
   if (!$('shop').hidden) { closeShop(); return; }
+  if (!$('settings').hidden) { closeSettings(); return; }
   if (!$('chat').hidden) { toggleChat(false); return; }
   if (state.screen === 'game' && $('results').hidden) quit();
 });
@@ -210,7 +212,7 @@ $('shapebar').addEventListener('pointerdown', (e) => {
 });
 let lastShape = null;
 function onShape(shape) {
-  if (state.inWorld && game.combat && lastShape && shape !== lastShape) toast(`${SHAPE_INFO[shape].label}: ${SKILLS[shape].name} (F)`, 'info', 1400);
+  if (state.inWorld && game.combat && lastShape && shape !== lastShape) toast(`${SHAPE_INFO[shape].label}: ${SKILLS[shape].name} (${keyLabel('skill')})`, 'info', 1400);
   lastShape = shape;
   for (const b of $('shapebar').children) {
     b.classList.toggle('on', b.dataset.s === shape);
@@ -268,7 +270,7 @@ function toast(text, kind = 'info', ms = 1100) {
 }
 $('restartBtn').addEventListener('click', () => { if (!state.room && state.solo != null) startSolo(state.solo); });
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyR' && state.screen === 'game' && !state.room && state.solo != null && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) startSolo(state.solo);
+  if (is('reload', e.code) && state.screen === 'game' && !state.room && state.solo != null && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) startSolo(state.solo);
 });
 document.querySelectorAll('#touch button').forEach((b) => {
   const set = (v) => (e) => { e.preventDefault(); game.setInput(b.dataset.in, v); b.classList.toggle('down', v); };
@@ -488,7 +490,7 @@ $('chatForm').addEventListener('submit', (e) => {
 });
 $('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.blur(); toggleChat(false); } });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && $('chat').hidden) { e.preventDefault(); toggleChat(true); }
+  if (is('chat', e.code) && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && $('chat').hidden && $('settings').hidden) { e.preventDefault(); toggleChat(true); }
 });
 
 // ---------- rewards: XP, levels, badges, flying gems ----------
@@ -605,6 +607,9 @@ const QUESTS = [
   { id: 'pest', title: 'Pest control', desc: 'Defeat 5 enemies outside the village', goal: 5, p: (s) => killsOf(s), reward: 250 },
   { id: 'shrine', title: 'Shrine seeker', desc: 'Learn a new shape at the shrine in the Cube Maze', goal: 1, p: (s) => s.shrines.length, reward: 150 },
   { id: 'gear', title: 'Gear up', desc: 'Buy something at the Shape Village shop (B)', goal: 1, p: (s) => s.stats.buys, reward: 100 },
+  { id: 'bounce', title: 'Bounce house', desc: 'Stomp 3 enemies by landing on them', goal: 3, p: (s) => s.stats.stomps || 0, reward: 200 },
+  { id: 'leap', title: 'Leap of faith', desc: 'Run and jump for a long jump, then double jump in the air', goal: 2, p: (s) => Math.min(1, s.stats.longjumps || 0) + Math.min(1, s.stats.djumps || 0), reward: 150 },
+  { id: 'crusher', title: 'Crusher', desc: 'Hit 5 enemies with a slide crush or a ground pound', goal: 5, p: (s) => (s.stats.crushHits || 0) + (s.stats.poundHits || 0), reward: 250 },
   { id: 'roll', title: 'Roll with it', desc: 'As the Ball, slide (F) under the low bar on the Cube Maze\'s west side', goal: 1, p: (s) => s.stats.bars, reward: 200 },
   { id: 'shove', title: 'Heavy lifting', desc: 'Shove 3 crates as the Cube', goal: 3, p: (s) => s.stats.shoves, reward: 200 },
   { id: 'turret', title: 'Turret trouble', desc: 'Destroy 3 Spikers (the purple turrets)', goal: 3, p: (s) => s.stats.kills.spiker || 0, reward: 300 },
@@ -657,6 +662,7 @@ function onCombat(h) {
   $('cWpn').classList.toggle('low', h.mag != null && h.mag <= Math.ceil((WEAPONS[h.weapon].mag || 1) * 0.25));
   $('cMoney').textContent = '$' + h.money;
   $('cSkill').textContent = h.skill;
+  $('skillBtn').querySelector('small').textContent = keyLabel('skill');
   $('cCd').style.height = h.cd > 0 ? (h.cd / h.cdMax) * 100 + '%' : '0';
   $('tSkill').textContent = h.cd > 0 ? h.cd.toFixed(1) : h.skill;
   const k = h.owned.join() + h.weapon;
@@ -690,6 +696,135 @@ $('weapons').addEventListener('click', (e) => { const b = e.target.closest('butt
 $('cWpn').addEventListener('click', () => game.combat?.cycleWeapon(1));
 $('skillBtn').addEventListener('click', () => game.combat?.skill());
 $('tSkill').addEventListener('pointerdown', (e) => { e.preventDefault(); game.combat?.skill(); });
+
+// ---------- target health (the enemy you last hit) ----------
+let targetTimer = null;
+function onTarget({ name, hp, max, color }) {
+  $('target').hidden = false;
+  $('tName').textContent = name;
+  $('tName').style.color = color;
+  $('tFill').style.width = (hp / max) * 100 + '%';
+  $('tFill').style.background = hp / max > 0.55 ? '#4ade80' : hp / max > 0.25 ? '#ffd23f' : '#ff5a5f';
+  $('tHp').textContent = hp > 0 ? `${hp}/${max}` : 'Defeated!';
+  clearTimeout(targetTimer);
+  targetTimer = setTimeout(() => { $('target').hidden = true; }, hp > 0 ? 3500 : 1200);
+}
+
+// ---------- tooltips: point at a shape, skill or weapon ----------
+const SHRINE_AT = { sphere: 'the Cube Maze', prism: 'the Hop Islands', star: 'the Crate Garden', hex: 'the Spike Ruins', gem: 'the Sky Citadel' };
+const kbd = (t) => `<kbd>${t}</kbd>`;
+const fillKeys = (t) => t.replace(/\{(\w+)\}/g, (_, a) => keyLabel(a));
+function shapeTip(shape) {
+  const info = SHAPE_INFO[shape], sk = SKILLS[shape], n = SHAPES.indexOf(shape) + 1;
+  const locked = game.known && !game.known.has(shape);
+  const world = !!game.combat;
+  return `<b>${info.label} ${kbd(n)}</b>
+    <span>Fits through ${info.label} gates.</span>
+    <span class="sk">Skill: ${sk.name} ${kbd(keyLabel('skill'))} · ${sk.cd}s cooldown</span>
+    <span>${fillKeys(sk.desc)}</span>
+    ${locked ? `<span class="lock">Locked: learn it at the shrine in ${SHAPE_INFO[shape] && SHRINE_AT[shape]}.</span>` : ''}
+    ${world ? '' : '<span class="dim">Skills work in Shape Isles. In the arenas only the Cube can shove crates.</span>'}`;
+}
+function weaponTip(w) {
+  const W = WEAPONS[w];
+  if (W.melee) return `<b>${W.name}</b><span>${W.dmg} damage up close · never needs ammo.</span>`;
+  return `<b>${W.name}</b><span>${W.pellets ? W.pellets + ' × ' : ''}${W.dmg} damage · ${W.mag}-round magazine · ${(1 / W.rate).toFixed(1)} shots/s${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}</span>
+    <span class="dim">${kbd(keyLabel('reload'))} reload · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or wheel to switch</span>`;
+}
+function showTip(html, el) {
+  const t = $('tip');
+  t.innerHTML = html;
+  t.hidden = false;
+  const r = el.getBoundingClientRect(), tr = t.getBoundingClientRect();
+  let x = r.left + r.width / 2 - tr.width / 2, y = r.top - tr.height - 10;
+  if (y < 8) y = r.bottom + 10;
+  x = Math.max(8, Math.min(innerWidth - tr.width - 8, x));
+  t.style.left = x + 'px'; t.style.top = y + 'px';
+}
+const hideTip = () => { $('tip').hidden = true; };
+function tipFor(el) {
+  if (el.closest('#shapebar button')) return shapeTip(el.closest('#shapebar button').dataset.s);
+  if (el.closest('#skillBtn') && game.combat) return shapeTip(game.shape);
+  if (el.closest('#weapons button')) return weaponTip(el.closest('#weapons button').dataset.w);
+  if (el.closest('#cWpn') && game.combat) return weaponTip(game.combat.weapon);
+  const ps = el.closest('#pShapes button');
+  if (ps) return shapeTip(ps.dataset.v);
+  return null;
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const html = tipFor(e.target);
+  if (html) showTip(html, e.target.closest('button')); else hideTip();
+});
+document.addEventListener('pointerdown', hideTip);
+
+// ---------- settings: difficulty + controls ----------
+function renderDiff() {
+  const cur = getDifficulty();
+  const html = Object.entries(DIFFICULTY).map(([k, d]) => `<button data-d="${k}" class="${k === cur ? 'on' : ''}" title="${d.desc}">${d.label}</button>`).join('');
+  $('diffMenu').innerHTML = html; $('diffSet').innerHTML = html;
+  $('diffDesc').textContent = DIFFICULTY[cur].desc;
+}
+function pickDiff(e) {
+  const b = e.target.closest('[data-d]');
+  if (!b) return;
+  setDifficulty(b.dataset.d);
+  game.combat?.applyDifficulty();
+  renderDiff();
+  toast(`Difficulty: ${DIFFICULTY[b.dataset.d].label}`, 'info');
+}
+$('diffMenu').addEventListener('click', pickDiff);
+$('diffSet').addEventListener('click', pickDiff);
+
+let waiting = null;
+function renderBinds() {
+  $('bindList').innerHTML = ACTIONS.map((a) => {
+    const k = [0, 1].map((i) => {
+      const code = slots(a.id)[i];
+      const w = waiting && waiting.a === a.id && waiting.i === i;
+      return `<button data-a="${a.id}" data-i="${i}" class="${w ? 'wait' : ''}">${w ? 'Press a key…' : keyName(code)}</button>`;
+    }).join('');
+    return `<span>${a.label}</span>${k}`;
+  }).join('');
+  $('movesList').innerHTML = MOVES_INFO.map(([n, d]) => `<li><b>${n}</b>: ${fillKeys(d)}</li>`).join('');
+  renderKeysHint();
+}
+$('bindList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]');
+  if (!b) return;
+  waiting = { a: b.dataset.a, i: +b.dataset.i };
+  renderBinds();
+});
+addEventListener('keydown', (e) => {
+  if (!waiting) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code === 'Escape') { waiting = null; renderBinds(); return; }
+  if (e.code === 'Backspace' || e.code === 'Delete') clearBind(waiting.a, waiting.i);
+  else if (RESERVED.has(e.code)) { toast(`${keyName(e.code)} is reserved`, 'bad'); return; }
+  else setBind(waiting.a, waiting.i, e.code);
+  waiting = null;
+  renderBinds();
+}, true);
+$('bindReset').addEventListener('click', () => { resetBinds(); renderBinds(); toast('Controls reset', 'info'); });
+let settingsPaused = false;
+function openSettings() {
+  renderDiff(); renderBinds();
+  $('settings').hidden = false;
+  if (state.screen === 'game' && !game.paused) { game.paused = true; settingsPaused = true; for (const k in game.input) game.input[k] = false; }
+}
+function closeSettings() {
+  waiting = null;
+  $('settings').hidden = true;
+  if (settingsPaused) { game.paused = false; settingsPaused = false; }
+}
+$('settingsBtn').addEventListener('click', openSettings);
+$('hudSettings').addEventListener('click', openSettings);
+$('setClose').addEventListener('click', closeSettings);
+function renderKeysHint() {
+  const k = (a) => `<b>${ACTIONS.find((x) => x.id === a).label.split(' ·')[0].replace(' (hold)', '')}</b> ${keysFor(a).map(keyName).join(' / ') || '—'}`;
+  $('keysHint').innerHTML = `<b>Move</b> ${['up', 'left', 'down', 'right'].map(keyLabel).join('')} · ${k('jump')} · <b>Morph</b> 1–6 · ${k('run')} · ${k('crouch')} · ${k('skill')} · ${k('fire')} / click · ${k('reload')} · ${k('shop')} · <a href="#" id="keysMore">change controls</a>`;
+  $('keysMore').onclick = (e) => { e.preventDefault(); openSettings(); };
+}
 
 // ---------- shop ----------
 function openShop() {
@@ -728,7 +863,7 @@ $('shopList').addEventListener('click', (e) => {
 $('shopClose').addEventListener('click', closeShop);
 $('shopBtn').addEventListener('click', openShop);
 addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyB' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !state.inWorld || state.screen !== 'game') return;
+  if (!is('shop', e.code) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !state.inWorld || state.screen !== 'game' || !$('settings').hidden) return;
   if ($('shop').hidden) openShop(); else closeShop();
 });
 
@@ -793,8 +928,9 @@ function startExplore() {
   if (!loadWorld()) {
     openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
       'Walk with WASD or the arrow keys (or the joystick). Talk to villagers with E.',
-      'Every shape has its own skill: press F (or the Skill button). Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.',
-      'Blobs, Spikers and Brutes roam outside the village. Click to shoot (or J, or the Fire button), R reloads, Z / X switch weapons. Press B in the village to visit the shop.',
+      `Every shape has its own skill: press ${keyLabel('skill')} (or the Skill button). Point at a shape on the bar to see what it does. Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.`,
+      `Moves: hold ${keyLabel('run')} to run, run + jump for a long jump, jump in the air to double jump, ${keyLabel('crouch')} to slide crush (or ground pound in the air), and land on enemies to stomp them.`,
+      `Blobs, Spikers and Brutes roam outside the village. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads, ${keyLabel('prevWeapon')} / ${keyLabel('nextWeapon')} switch weapons. Press ${keyLabel('shop')} in the village for the shop. Change controls and difficulty in Settings.`,
       'Follow your quests on the left. Find the five shrines to learn new shapes, and see what waits at the Summit.']);
   }
   saveNow();
@@ -857,7 +993,7 @@ addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (dlg && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeDialog(); return; }
   if (dlg && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); nextLine(); return; }
-  if (e.code === 'KeyE' && state.inWorld && state.screen === 'game' && game.lv?.near) { e.stopImmediatePropagation(); game.interact(); }
+  if (is('nextShape', e.code) && state.inWorld && state.screen === 'game' && game.lv?.near) { e.stopImmediatePropagation(); game.interact(); }
 }, true);
 
 // ---------- music + sound toggles ----------
@@ -872,11 +1008,13 @@ $('musicBtn').addEventListener('click', toggleMusic);
 $('hudMusic').addEventListener('click', toggleMusic);
 $('sfxBtn').addEventListener('click', () => { sfx.toggle(); renderAudio(); });
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { toggleMusic(); toast(music.on ? 'Music on' : 'Music off', 'info'); }
+  if (is('music', e.code) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && $('settings').hidden) { toggleMusic(); toast(music.on ? 'Music on' : 'Music off', 'info'); }
 });
 
 // ---------- boot ----------
 renderAudio();
+renderDiff();
+renderKeysHint();
 renderExploreCard();
 renderProfile();
 renderShapebar();

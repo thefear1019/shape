@@ -301,3 +301,30 @@ body.world #touch .tskill{display:block;right:22px;bottom:calc(max(20px,env(safe
 }
 #cbar .wpn span{white-space:nowrap}
 @media(pointer:coarse){body.world #shapebar{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 182px)}}
+
+/* ---------- tooltips, settings, target ---------- */
+#tip{position:fixed;z-index:20;max-width:300px;pointer-events:none;background:#fff;color:#1b2030;border-radius:14px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:grid;gap:3px;font-size:13px;line-height:1.35}
+#tip b{font:600 17px Fredoka,sans-serif;display:flex;align-items:center;gap:8px}
+#tip b kbd,#bindList kbd{font:700 11px Nunito,sans-serif;background:#eef1f5;border:1px solid #d5dbe3;border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:#1b2030}
+#tip .sk{font-weight:800;color:#7b2ff7}
+#tip .lock{color:#e63946;font-weight:700}
+#tip .dim{opacity:.7}
+#target{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 100px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(16,28,36,.66);backdrop-filter:blur(6px);border-radius:12px;padding:4px 12px;font-weight:800;font-size:13px}
+#target b{font:600 15px Fredoka,sans-serif}
+#target .bar{width:150px;height:9px;border-radius:5px;background:rgba(255,255,255,.18);overflow:hidden}
+#target .bar i{display:block;height:100%;transition:width .15s}
+.diffrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-2px 0 4px}
+.diffrow .seg button,#diffSet button{min-width:72px}
+#settings .card{width:min(640px,94vw);max-height:90vh;overflow:auto;display:grid;gap:6px}
+#settings .bar{display:flex;align-items:center;justify-content:space-between}
+#settings h3{margin:10px 0 0;font:600 18px Fredoka,sans-serif}#settings h3 small{font:600 13px Nunito,sans-serif;opacity:.6}
+#bindList{display:grid;grid-template-columns:1fr auto auto;gap:4px 8px;align-items:center}
+#bindList span{font-size:14px}
+#bindList button{min-width:92px;border:2px solid var(--line);border-radius:10px;padding:5px 8px;background:transparent;color:inherit;font:700 13px Nunito,sans-serif;cursor:pointer}
+#bindList button:hover{border-color:var(--coral)}
+#bindList button.wait{background:var(--sun);color:#1b2030;border-color:var(--sun);animation:need .6s infinite alternate}
+#movesList{margin:0;padding-left:18px;font-size:14px;display:grid;gap:3px}
+body.world #touch .tcrouch{display:block;right:118px;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 104px);width:64px;height:64px;font-size:14px;background:rgba(58,134,255,.8)}
+#touch .tcrouch{display:none}
+@media(pointer:coarse),(max-width:600px){#target{top:calc(max(12px,env(safe-area-inset-top)) + 228px)}#target .bar{width:90px}#hudSettings{display:none}}
+#settings .card{text-align:left}#settings .bar h2{margin:0}#bindList span{text-align:left}#diffDesc{margin:4px 0 0}
