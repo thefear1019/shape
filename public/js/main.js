@@ -62,6 +62,8 @@ function show(name) {
   const playing = name === 'game';
   $('hud').hidden = !playing;
   document.body.classList.toggle('playing', playing);
+  document.documentElement.classList.toggle('docscroll', !playing);
+  window.scrollTo(0, 0);
   if (!playing) { $('results').hidden = true; music.play('menu'); }
 }
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(b.dataset.back)));

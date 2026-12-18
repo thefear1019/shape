@@ -466,3 +466,10 @@ body.boss #target{display:none}
   #target,#bossbar{top:calc(max(12px,env(safe-area-inset-top)) + 380px)}
   #buffs{left:auto;right:10px;top:calc(max(12px,env(safe-area-inset-top)) + 372px);flex-direction:column;align-items:flex-end}
 }
+/* phones: menus scroll the page itself, not a fixed box inside it (in-app viewers often won't scroll those) */
+@media(max-width:880px),(pointer:coarse){
+  html.docscroll,html.docscroll body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto}
+  html.docscroll .screen:not([hidden]){position:relative;inset:auto;min-height:100vh;overflow:visible}
+  html.docscroll #menu{pointer-events:auto}
+}
+@media(max-width:880px),(pointer:coarse){html.docscroll .screen:not([hidden]){padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 84px)}}
