@@ -6,6 +6,7 @@ export class Net extends EventTarget {
     this.profile = profile;
     return new Promise((resolve) => {
       if (!/^https?:$/.test(location.protocol) || !location.host) return resolve(false);
+      if (/\.github\.io$/.test(location.hostname)) return resolve(false); // static hosting: no Shape server, play solo
       let ws;
       try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`); }
       catch { return resolve(false); }

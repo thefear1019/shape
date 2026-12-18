@@ -13,6 +13,11 @@ Open http://localhost:3000. To play with friends on the same Wi-Fi, they open `h
 
 Solo works by opening the page even with no server (for example from a static host). Team, Competition and chat need `npm start` running.
 
+## Play on the web
+The game is published with GitHub Pages at **https://thefear1019.github.io/shape/**. Every push to `main` redeploys it (see `.github/workflows/pages.yml`). Turn it on once in the repository's **Settings > Pages**, with **Source: GitHub Actions**.
+
+That site is static, so it has no Shape server: Explore, the arenas, the shop, quests and the Titan all work, but online rooms, the shared world and chat don't. For those, run `server.js` on a host that runs Node.
+
 ## Look
 A bright voxel world: each level is a floating island of grass-topped dirt blocks with hedge walls, stone paths, trees, distant islands, clouds and butterflies, seen from a high three-quarter camera that follows you.
 
