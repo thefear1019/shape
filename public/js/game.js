@@ -457,7 +457,7 @@ export class Game {
   morph(shape) {
     if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom' || this.paused) return;
     if (this.isWorld && this.mode !== 'showroom') {
-      if (this.t > (this.lv?.morphHint || 0)) { this.lv.morphHint = this.t + 3; this.msg(`You play as the ${SHAPE_INFO[this.shape].label}. Pick another character in the menu`, 'info'); }
+      this.ui.onCharPick?.(shape);
       return;
     }
     if (this.known && !this.known.has(shape)) {
@@ -469,6 +469,19 @@ export class Game {
     this.pop = 1;
     sfx.morph();
     if (this.p && this.mode !== 'showroom') this.sparks(this.feet(0.6), [this.profile.color, '#ffffff'], 18, { speed: 3.5, up: 2.5, life: 0.5 });
+    this.ui.onShape?.(shape);
+  }
+
+  // Shape Isles: change who you play as (each character keeps its own skill tree)
+  switchCharacter(shape) {
+    if (!SHAPES.includes(shape) || shape === this.shape) return;
+    this.shape = shape;
+    this.known = new Set([shape]);
+    fillPiece(this.pieceGroup, this.profile, shape);
+    this.pop = 1;
+    this.combat?.recalc();
+    sfx.morph();
+    if (this.p) this.sparks(this.feet(0.6), [this.profile.color, '#ffffff'], 24, { speed: 4, up: 3, life: 0.6 });
     this.ui.onShape?.(shape);
   }
 
@@ -1398,15 +1411,23 @@ export class Game {
         const fov = (this.portrait ? 72 : 60) * (1 - zm * 0.5);
         if (Math.abs(c.fov - fov) > 0.05) { c.fov = fov; c.updateProjectionMatrix(); }
         const tx = p.x + f.dx * zm * 3, ty = p.y + 1.2, tz = p.z + f.dz * zm * 3;
-        const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-        const ox = Math.sin(this.yaw) * cp, oy = sp, oz = Math.cos(this.yaw) * cp;
         let d = (this.portrait ? 8.5 : 7) * this.zoom;
-        // don't let hedges and walls get between you and the camera
-        for (let t = 0.8; t < d; t += 0.25) {
-          const y = ty + oy * t, ch = this.stage.at(idx(tz + oz * t), idx(tx + ox * t));
-          if (y < 2.6 && (ch === '#' || ch === 'T' || ch === 'R' || ch === 'n')) { d = Math.max(1.2, t - 0.4); break; }
-        }
-        this.camD = this.camD == null ? d : this.camD + (d - this.camD) * Math.min(1, dt * (d < this.camD ? 20 : 4));
+        // a wall behind you: lift the camera over it rather than pressing it against your back
+        const hitAt = (pt) => {
+          const cp = Math.cos(pt), sp = Math.sin(pt), ox = Math.sin(this.yaw) * cp, oz = Math.cos(this.yaw) * cp;
+          for (let t = 0.8; t < d; t += 0.25) {
+            const y = ty - 1 + sp * t, ch = this.stage.at(idx(tz + oz * t), idx(tx + ox * t));
+            if (y < 2.8 && (ch === '#' || ch === 'T' || ch === 'R' || ch === 'n')) return t;
+          }
+          return null;
+        };
+        let pt = this.pitch, hit = hitAt(pt);
+        while (hit != null && pt < 1.4) { pt = Math.min(1.4, pt + 0.1); hit = hitAt(pt); }
+        if (hit != null) d = Math.max(2.5, hit - 0.4);
+        this.camPitch = this.camPitch == null ? pt : this.camPitch + (pt - this.camPitch) * Math.min(1, dt * (pt > this.camPitch ? 12 : 3));
+        const cp = Math.cos(this.camPitch), sp = Math.sin(this.camPitch);
+        const ox = Math.sin(this.yaw) * cp, oy = sp, oz = Math.cos(this.yaw) * cp;
+        this.camD = this.camD == null ? d : this.camD + (d - this.camD) * Math.min(1, dt * (d < this.camD ? 12 : 4));
         const jx = (Math.random() - 0.5) * shake, jy = (Math.random() - 0.5) * shake;
         c.position.set(tx + ox * this.camD + jx, ty + oy * this.camD + jy, tz + oz * this.camD);
         c.lookAt(tx, ty, tz);

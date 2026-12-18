@@ -24,9 +24,9 @@ A bright voxel world: each level is a floating island of grass-topped dirt block
 ## Explore: Shape Isles
 One connected world of seven regions joined by bridges: the Village in the middle, the Hedge Maze, the Hopping Isles, the Crate Works, the Spike Gardens, the Sky Citadel, and the Summit at the top.
 
-- **You play one character.** The shape you pick on the menu is who you are in Shape Isles: no morphing there. The arenas still let you morph.
+- **You play one character.** The shape you pick on the menu is who you are in Shape Isles: no morphing there. The arenas still let you morph. To play someone else, tap your character slot (the one with ⇄ on the left) or press 1–6, and pick from the list. Your gems, seals, money and gear stay; each character keeps its own skill tree.
 - Each **shrine** (glowing pedestal) gives a **seal**: Ball, Prism, Star, Hex and Gem. A seal lets any character through the gates of that shape. The Star seal opens star doors, and the Ball seal lets your slide or crush pass under low bars. Cube gates are open to everyone, and anyone can push crates in Shape Isles.
-- **Villagers talk in a conversation window**: their lines appear as chat bubbles and you answer with choices. Walk up to one and press **E** (or tap **Talk**). Press **Enter**, **Space** or **E** for the next line, **1–9** to pick an answer and **Esc** to close.
+- **Villagers talk in a pop-up conversation**: their lines appear as chat bubbles and you answer with choices. Walk up to one and press **E** (or tap **Talk**). Press **Enter**, **Space** or **E** for the next line, **1–9** to pick an answer and **Esc** to close.
 - **Errands**: villagers marked **!** have a job for you, and **?** means one is ready to hand in.
   - *Parcels*: carry Mayor Bloop's jump seeds to Hopper, Tinker's toolbox to Old Flint, and Ash's letter to Fern.
   - *Moss is stuck* in the Whisper Woods with enemies all around: defeat 4 nearby, then talk to Moss, who walks home.

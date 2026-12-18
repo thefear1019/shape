@@ -37,6 +37,7 @@ let game;
 try {
   game = new Game($('view'), {
     onHud, onMessage: toast, onCount, onFinish, onShape, onNeed,
+    onCharPick: (s) => openCharPicker(s),
     onNear: (on) => { $('talkBtn').hidden = !on; },
     onTalk: (n) => talkTo(n), onKill: (e) => onKill(e),
     onShrine, onCrown,
@@ -249,7 +250,7 @@ function renderShapebar() {
 }
 $('shapebar').addEventListener('pointerdown', (e) => {
   const b = e.target.closest('button');
-  if (b) { e.preventDefault(); game.morph(b.dataset.s); }
+  if (b) { e.preventDefault(); if (state.inWorld) openCharPicker(); else game.morph(b.dataset.s); }
 });
 let lastShape = null;
 function onShape(shape) {
@@ -839,6 +840,11 @@ function shapeTip(shape) {
   const info = SHAPE_INFO[shape], sk = SKILLS[shape], n = SHAPES.indexOf(shape) + 1;
   const locked = game.known && !game.known.has(shape);
   const world = !!game.combat;
+  if (state.inWorld && game.isWorld) return `<b>${info.label} · ${NATURES[shape].name}</b>
+    <span>${NATURES[shape].desc}.</span>
+    <span class="sk">${SKILL_ICONS[shape].replace('<svg', '<svg width="18" height="18" style="vertical-align:-3px"')} Skill: ${sk.name} ${kbd(keyLabel('skill'))} · ${sk.cd}s cooldown</span>
+    ${skillLevelTip(shape)}
+    <span class="dim">Click to change character.</span>`;
   return `<b>${info.label} ${kbd(n)}</b>
     <span>Fits through ${info.label} gates.</span>
     <span class="sk">${SKILL_ICONS[shape].replace('<svg', '<svg width="18" height="18" style="vertical-align:-3px"')} Skill: ${sk.name} ${kbd(keyLabel('skill'))} · ${sk.cd}s cooldown</span>
@@ -1399,6 +1405,25 @@ function convChoose(i) {
   convActs();
 }
 function convStop() { if (dlg?.typing) clearInterval(dlg.typing.timer); }
+// Shape Isles: tap your character (or press 1-6) to play as someone else
+function openCharPicker(pre) {
+  if (dlg) return;
+  const cur = game.shape, lab = (s) => SHAPE_INFO[s].label;
+  convOpen('Change character', iconSVG(cur, profile.color));
+  const intro = [`You're playing as the ${lab(cur)}. In Shape Isles you are one character, so you don't morph. You can switch here whenever you like.`,
+    'Your gems, seals, money and gear stay with you. Each character keeps its own skill tree.'];
+  if (pre && pre !== cur) intro.push(`The ${lab(pre)} is ${NATURES[pre].name.toLowerCase()}: ${NATURES[pre].desc.toLowerCase()}. Skill: ${SKILLS[pre].name}.`);
+  convSay(intro);
+  const order = pre && pre !== cur ? [pre, ...SHAPES.filter((s) => s !== pre)] : [...SHAPES];
+  convAsk([
+    ...order.filter((s) => s !== cur).map((s) => ({ label: `${lab(s)} · ${NATURES[s].name}`, go: () => {
+      game.switchCharacter(s);
+      saveProfile({ shape: s });
+      convSay([{ sys: `You are now the ${lab(s)}` }, `${SKILLS[s].name} is your skill now. Spend points on the ${lab(s)}'s tree in the Bag (I).`]);
+    } })),
+    { label: `Stay as the ${lab(cur)}`, go: () => closeDialog() },
+  ]);
+}
 function openDialog(who, lines) { convOpen(who); convSay(lines); }
 function closeDialog() {
   convStop();
