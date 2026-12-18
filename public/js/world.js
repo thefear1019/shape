@@ -3,7 +3,7 @@
 // stages stay fast. Shared textures/materials are flagged `keep` so clearing a stage
 // doesn't dispose them.
 import * as THREE from 'three';
-import { CELL, WALL, SHRINES } from './stages.js';
+import { CELL, WALL, SHRINES, HEIGHT } from './stages.js';
 
 // Deterministic 0..1 hash for per-block variation.
 export function hash(a, b, c = 0) {
@@ -64,6 +64,12 @@ const stoneSide = () => tex((g, s) => {
   speckle(g, 0, 0, s, s, '#9e988c', ['#8f897e', '#aaa498', '#857f74'], 0.45);
   g.fillStyle = '#7b7569'; g.fillRect(0, 10, s, 2); g.fillRect(0, 22, s, 2);
 });
+const crackTex = () => tex((g, s) => {
+  speckle(g, 0, 0, s, s, '#a39d91', ['#958f84', '#b0aa9e', '#8b857a'], 0.45);
+  g.fillStyle = '#4a4540';
+  for (const [x, y, w, h] of [[14, 2, 2, 6], [12, 8, 2, 5], [14, 13, 2, 4], [16, 16, 2, 6], [10, 17, 4, 2], [18, 22, 2, 7], [6, 19, 4, 2], [20, 10, 6, 2]]) g.fillRect(x, y, w, h);
+});
+const snowTop = () => tex((g, s) => { speckle(g, 0, 0, s, s, '#f4f8ff', ['#e6eefc', '#ffffff', '#dbe6f7'], 0.35); });
 const goldTop = () => tex((g, s) => {
   speckle(g, 0, 0, s, s, '#ffcf3f', ['#ffd95e', '#f5c22c', '#ffe27a'], 0.35);
   g.strokeStyle = '#fff3b0'; g.lineWidth = 2; g.strokeRect(3, 3, s - 6, s - 6);
@@ -89,8 +95,13 @@ export function mats() {
   const gTop = std({ map: grassTop() }), gSide = std({ map: grassSide() }), d = std({ map: dirt() });
   const sTop = std({ map: stoneTop() }), sSide = std({ map: stoneSide() });
   const gold = std({ map: goldTop(), emissive: '#ffb703', emissiveIntensity: 0.35, roughness: 0.5 });
+  const ck = std({ map: crackTex() }), snow = std({ map: snowTop() });
   M = {
     grass: [gSide, gSide, gTop, d, gSide, gSide],
+    crack: [ck, ck, sTop, d, ck, ck],
+    mtn: [sSide, sSide, sTop, sSide, sSide, sSide],
+    snow: [sSide, sSide, snow, sSide, sSide, sSide],
+    river: keep(new THREE.MeshStandardMaterial({ color: '#2f8fd8', transparent: true, opacity: 0.88, roughness: 0.1, metalness: 0.15 })),
     dirt: d,
     stone: [sSide, sSide, sTop, d, sSide, sSide],
     gold: [gold, gold, gold, d, gold, gold],
@@ -115,10 +126,11 @@ const ROCK = keepGeo(new THREE.DodecahedronGeometry(0.35, 0));
 // ---------- instanced batches ----------
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
 
-function instanced(geo, mat, items, parent, { cast = false, receive = true } = {}) {
+function instanced(geo, mat, items, parent, { cast = false, receive = true, reg = null } = {}) {
   if (!items.length) return null;
   const im = new THREE.InstancedMesh(geo, mat, items.length);
   items.forEach((it, i) => {
+    if (it.id && reg) { if (!reg.has(it.id)) reg.set(it.id, []); reg.get(it.id).push([im, i]); }
     q.setFromEuler(new THREE.Euler(it.rx || 0, it.ry || 0, it.rz || 0));
     m4.compose(v.set(it.x, it.y, it.z), q, sc.set(it.sx ?? it.s ?? 1, it.sy ?? it.s ?? 1, it.sz ?? it.s ?? 1));
     im.setMatrixAt(i, m4);
@@ -142,18 +154,27 @@ function chunked(geo, mat, items, parent, opts) {
   }
   for (const list of parts.values()) instanced(geo, mat, list, parent, opts);
 }
+// Things on the map that can go away (chopped trees, broken rocks, opened secret hedges): their
+// instances are found by id and shrunk to nothing.
+export class Breakables {
+  constructor() { this.reg = new Map(); }
+  hide(id) {
+    for (const [im, i] of this.reg.get(id) || []) { im.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0)); im.instanceMatrix.needsUpdate = true; }
+    this.reg.delete(id);
+  }
+}
 
 // Collects blocks, trees, rocks and clouds, then builds a few InstancedMeshes.
 export class Scenery {
   // size: edge length of one block (1 for the menu island, CELL for level maps)
-  constructor(size = 1) { this.size = size; this.blocks = {}; this.trees = []; this.rocks = []; this.clouds = []; }
-  block(type, x, y, z, t = 1) { (this.blocks[type] ||= []).push({ x, y, z, t, s: this.size }); }
+  constructor(size = 1) { this.size = size; this.blocks = {}; this.trees = []; this.rocks = []; this.clouds = []; this.boulders = []; }
+  block(type, x, y, z, t = 1, id) { (this.blocks[type] ||= []).push({ x, y, z, t, s: this.size, id }); }
   // a column: top block at y (centre), then `depth` dirt blocks under it
   column(type, x, y, z, depth, k = 0) {
     this.block(type, x, y, z, 0.92 + hash(x * 7, z * 3, k) * 0.14);
     for (let d = 1; d <= depth; d++) this.block('dirt', x, y - d * this.size, z, 0.82 + hash(x, z, d + k) * 0.2);
   }
-  tree(x, y, z, s = 1) { this.trees.push({ x, y, z, s }); }
+  tree(x, y, z, s = 1, id) { this.trees.push({ x, y, z, s, id }); }
   rock(x, y, z, s = 1) { this.rocks.push({ x, y: y + 0.15 * s, z, s, ry: Math.random() * 6 }); }
   cloud(x, y, z, s = 1) { this.clouds.push({ x, y, z, s }); }
 
@@ -169,19 +190,19 @@ export class Scenery {
     if (r > 1 && Math.random() < 0.7) this.rock(cx + k, cy + k / 2, cz - k, 0.8 * k);
   }
 
-  build(parent) {
+  build(parent, reg = null) {
     const m = mats();
-    for (const [type, items] of Object.entries(this.blocks)) chunked(UNIT, m[type], items, parent);
-    chunked(TRUNK, m.trunk, this.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s * 0.9, sz: t.s })), parent, { cast: true });
+    for (const [type, items] of Object.entries(this.blocks)) chunked(UNIT, m[type], items, parent, { reg });
+    chunked(TRUNK, m.trunk, this.trees.map((t) => ({ x: t.x, y: t.y, z: t.z, sx: t.s, sy: t.s * 0.9, sz: t.s, id: t.id })), parent, { cast: true, reg });
     const leaves = [];
     for (const t of this.trees) {
       const c = ['#3fae3a', '#4cbb41', '#36a033', '#5cc94a'][Math.floor(hash(t.x * 5, t.z * 5) * 4)];
-      leaves.push({ x: t.x, y: t.y + 1.25 * t.s, z: t.z, s: t.s * 1.05, c, ry: t.x });
-      leaves.push({ x: t.x + 0.3 * t.s, y: t.y + 1.0 * t.s, z: t.z + 0.2 * t.s, s: t.s * 0.75, c, ry: t.z });
-      leaves.push({ x: t.x - 0.28 * t.s, y: t.y + 1.05 * t.s, z: t.z - 0.22 * t.s, s: t.s * 0.7, c });
+      leaves.push({ x: t.x, y: t.y + 1.25 * t.s, z: t.z, s: t.s * 1.05, c, ry: t.x, id: t.id });
+      leaves.push({ x: t.x + 0.3 * t.s, y: t.y + 1.0 * t.s, z: t.z + 0.2 * t.s, s: t.s * 0.75, c, ry: t.z, id: t.id });
+      leaves.push({ x: t.x - 0.28 * t.s, y: t.y + 1.05 * t.s, z: t.z - 0.22 * t.s, s: t.s * 0.7, c, id: t.id });
     }
-    chunked(BLOB, m.leaf, leaves, parent, { cast: true });
-    chunked(ROCK, m.rock, this.rocks, parent, { cast: true });
+    chunked(BLOB, m.leaf, leaves, parent, { cast: true, reg });
+    chunked(ROCK, m.rock, [...this.rocks, ...this.boulders], parent, { cast: true, reg });
     const puffs = [];
     for (const c of this.clouds) {
       for (let i = 0; i < 5; i++) {
@@ -197,7 +218,7 @@ export class Scenery {
 // dirt underneath that gets deeper away from the edges, trees on some hedges,
 // plus distant islands and clouds.
 export function buildMapScenery(st, parent) {
-  const sc = new Scenery(CELL);
+  const sc = new Scenery(CELL), roof = new Scenery(CELL), brk = new Breakables();
   const { W, H, at } = st;
   // distance (in cells) from the island edge, so the underside tapers like a floating rock
   const dist = Array.from({ length: H }, () => Array(W).fill(99));
@@ -228,10 +249,38 @@ export function buildMapScenery(st, parent) {
     } else if (ch === '~') {
       (sc.blocks.water ||= []).push({ x, y: -0.45, z, sx: CELL, sy: 0.5, sz: CELL });
       sc.column('dirt', x, -CELL / 2 - CELL * 0.5, z, depth - 1, r * 31 + c);
+    } else if (ch === 'w') {
+      // river: deeper, faster water
+      (sc.blocks.river ||= []).push({ x, y: -0.6, z, sx: CELL, sy: 0.4, sz: CELL });
+      sc.column('dirt', x, -CELL / 2 - CELL * 0.9, z, depth - 1, r * 31 + c);
+    } else if (ch === 'm') {
+      // mountain: a stack of stone, taller in the middle of a range, snow on the highest peaks
+      let inner = 0;
+      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (at(r + dr, c + dc) === 'm') inner++;
+      const n = 1 + (inner >= 5 ? 1 : 0);
+      sc.column('mtn', x, CELL / 2, z, depth + 1, r * 31 + c);
+      for (let i = 1; i <= n; i++) sc.block(i === 2 && inner === 8 && hash(r, c, 9) < 0.6 ? 'snow' : 'mtn', x, CELL / 2 + i * CELL, z, 0.9 + hash(r, c, i) * 0.15);
+    } else if (ch === 't') {
+      // tunnel: stone floor, mountain overhead (the roof fades while you are inside)
+      sc.column('stone', x, -CELL / 2, z, depth, r * 31 + c);
+      roof.block('mtn', x, CELL * 1.5 + 0.4, z, 0.95);
+      roof.block('mtn', x, CELL * 2.5 + 0.4, z, 0.9);
+    } else if (ch === 'x') {
+      sc.column('grass', x, -CELL / 2, z, depth, r * 31 + c);
+      sc.block('crack', x, CELL / 2, z, 0.95 + hash(r, c, 2) * 0.1, 'b' + r + ',' + c);
+    } else if (ch === 'q') {
+      // secret passage: a hedge block over normal ground
+      sc.column('grass', x, -CELL / 2, z, depth, r * 31 + c);
+      sc.block('grass', x, CELL / 2, z, 0.92 + hash(x * 7, z * 3, r * 31 + c) * 0.14, 'b' + r + ',' + c);
+    } else if (HEIGHT[ch] || st.height?.(r, c)) {
+      // raised ground: a step of stone, or a grassy cliff
+      const h = st.height(r, c);
+      sc.column(h < 1 ? 'stone' : 'grass', x, h - CELL / 2, z, depth + 1, r * 31 + c);
     } else {
       const top = ch === ',' || ch === 'S' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
       sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
-      if (ch === 'T') sc.tree(x, 0, z, 1.5 + hash(r, c, 5) * 0.4);
+      if (ch === 'T') sc.tree(x, 0, z, 1.5 + hash(r, c, 5) * 0.4, 'b' + r + ',' + c);
+      if (ch === 'r') sc.boulders.push({ x, y: 0.75, z, s: 2.9 + hash(r, c, 4) * 0.5, ry: hash(r, c, 8) * 6, rx: hash(r, c, 7), id: 'b' + r + ',' + c });
     }
   }
   // distant islands and clouds around the map
@@ -244,7 +293,13 @@ export function buildMapScenery(st, parent) {
     const a = (i / 16) * Math.PI * 2, d = rad + hash(i, 7) * 30;
     sc.cloud(cx + Math.cos(a) * d, -16 + hash(i, 8) * 14, cz + Math.sin(a) * d, 1.5 + hash(i, 9) * 1.5);
   }
-  sc.build(parent);
+  sc.build(parent, brk.reg);
+  // tunnel roofs live in their own group with their own materials, so they can fade out
+  const roofGroup = new THREE.Group(), m = mats(), fade = [...new Set(m.mtn)].map((x) => { const c = x.clone(); c.userData = {}; c.transparent = true; return c; });
+  if (roof.blocks.mtn) chunked(UNIT, [fade[0], fade[0], fade[1] || fade[0], fade[0], fade[0], fade[0]], roof.blocks.mtn, roofGroup);
+  parent.add(roofGroup);
+  brk.roof = { group: roofGroup, mats: fade, a: 1 };
+  return brk;
 }
 
 // Menu backdrop: a little island with the player's shape on top.

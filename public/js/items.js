@@ -35,6 +35,9 @@ export const ITEMS = {
   // items
   bomb:      { kind: 'use', name: 'Bomb', price: 80, icon: 'bomb', color: '#2b2f3a', desc: 'Throw it at your aim ({bomb}): 70 damage blast' },
   tome:      { kind: 'use', name: 'Skill tome', price: 700, icon: 'tome', color: '#7b2ff7', desc: '+1 skill point to level up a shape skill' },
+  // materials: picked up in the wild, used for bridges and errands
+  log:       { kind: 'mat', name: 'Log', price: 0, icon: 'log', color: '#8b5a2b', desc: 'From a chopped tree. Build a bridge with it (E at a river)', noShop: true },
+  stone:     { kind: 'mat', name: 'Stone', price: 0, icon: 'stone', color: '#8f897e', desc: 'From a broken boulder. Build a bridge with it (E at a river)', noShop: true },
   ammo:      { kind: 'now', name: 'Ammo pack', price: 150, icon: 'ammo', color: '#c9a227', desc: 'Fill every gun you own' },
 };
 export const SHOP_TABS = {
@@ -140,5 +143,7 @@ export const ITEM_ICONS = {
   bomb: svg('<circle cx="14" cy="19" r="10"/><path d="M20 10l4-4M24 6l3-1M24 6l1-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   tome: svg('<path d="M6 4h17a3 3 0 0 1 3 3v21H9a3 3 0 0 1-3-3z"/><path d="M16 9l1.5 3 3.3.5-2.4 2.3.6 3.2-3-1.5-3 1.5.6-3.2-2.4-2.3 3.3-.5z" fill="#fff"/>'),
   bag: svg('<path d="M11 9a5 5 0 0 1 10 0v2h-2V9a3 3 0 0 0-6 0v2h-2z"/><path d="M6 11h20l-2 17H8z"/>'),
+  log: svg('<rect x="4" y="11" width="22" height="10" rx="5"/><ellipse cx="26" cy="16" rx="3.5" ry="5" fill="#d9a66b"/><path d="M26 14.5a1.5 1.5 0 1 1 0 3" stroke="#8b5a2b" stroke-width="1.2" fill="none"/>'),
+  stone: svg('<path d="M5 22l3-9 7-4 8 2 4 8-3 6-10 1z"/><path d="M11 13l4 3 6-2" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none"/>'),
   ammo: svg('<rect x="5" y="12" width="5" height="16" rx="1"/><rect x="13" y="8" width="5" height="20" rx="1"/><rect x="21" y="12" width="5" height="16" rx="1"/><path d="M5 12a2.5 4 0 0 1 5 0M13 8a2.5 4 0 0 1 5 0M21 12a2.5 4 0 0 1 5 0"/>'),
 };

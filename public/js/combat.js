@@ -229,7 +229,7 @@ export class Combat {
   // ---------- enemies ----------
   enemyCanEnter(r, c) {
     const st = this.g.stage, ch = st.at(r, c);
-    if (SOLID.has(ch) || GATE_CH.has(ch) || this.g.isVoid(r, c) || this.g.crateAt(r, c)) return false;
+    if (this.g.solidAt(r, c) || GATE_CH.has(ch) || ch === 'w' || this.g.heightAt(r, c) > 0 || this.g.isVoid(r, c) || this.g.crateAt(r, c)) return false;
     const reg = st.regionAt(r, c);
     return !!reg && reg !== 'Shape Village';
   }
@@ -334,7 +334,7 @@ export class Combat {
   bulletStops(r, c) {
     const st = this.g.stage, ch = st.at(r, c);
     if (ch === '~') return false;
-    if (SOLID.has(ch)) return true;
+    if (this.g.solidAt(r, c)) return true;
     if ('copshg'.includes(ch) || ch === 'Y') return true;
     if ((ch === 'D' || ch === 'H') && !this.g.doorOpen(r, c)) return true;
     return !!this.g.crateAt(r, c);
@@ -362,7 +362,7 @@ export class Combat {
       const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.25, 0.06), gold); lock.position.set(0, 0.6, 0.42);
       grp.add(base, lidPivot, lock);
       grp.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      const p = this.g.center(cell); grp.position.set(p.x, 0, p.z);
+      const p = this.g.center(cell); grp.position.set(p.x, this.g.heightAt(cell.r, cell.c), p.z);
       this.group.add(grp);
       return { cell, grp, lidPivot, open: 0 };
     });
@@ -633,12 +633,12 @@ export class Combat {
       let clear = true, gap = false;
       for (let s = 0.5; s < d; s += 0.5) {
         const r = idx(p.z + fz * s), c = idx(p.x + fx * s), ch = g.stage.at(r, c);
-        if (SOLID.has(ch) || GATE_CH.has(ch) || g.crateAt(r, c)) { clear = false; break; }
+        if (g.solidAt(r, c) || GATE_CH.has(ch) || g.crateAt(r, c)) { clear = false; break; }
         if (g.isVoid(r, c)) gap = true;
       }
       if (!clear) continue;
       g.sparks(g.feet(0.8), ['#8ac926', '#ffffff', '#c7f464'], 20, { speed: 3, up: 3, life: 0.5 });
-      p.x = tx; p.z = tz; p.vy = 0; p.y = 0; p.grounded = true;
+      p.x = tx; p.z = tz; p.vy = 0; p.y = g.floorAt(tx, tz); p.grounded = true;
       g.sparks(g.feet(0.8), ['#8ac926', '#ffffff', '#c7f464'], 24, { speed: 3, up: 3, life: 0.5 });
       this.invuln = Math.max(this.invuln, 0.3);
       g.pop = 1;
@@ -713,7 +713,7 @@ export class Combat {
     for (const ch of this.chestObjs) {
       if (ch.open) continue;
       const c = g.center(ch.cell);
-      if (Math.hypot(c.x - p.x, c.z - p.z) < 1.4) {
+      if (Math.hypot(c.x - p.x, c.z - p.z) < 1.4 && Math.abs(p.y - ch.grp.position.y) < 1.2) {
         this.chests.add(key(ch.cell.r, ch.cell.c));
         this.openChestMesh(ch, false);
         this.money += 500; this.stats.chests++;
@@ -784,7 +784,7 @@ export class Combat {
       const k = Math.min(1, b.t / b.dur);
       b.m.position.set(b.x0 + (b.x1 - b.x0) * k, 0.4 + Math.sin(k * Math.PI) * 3, b.z0 + (b.z1 - b.z0) * k);
       b.m.rotation.x += dt * 8;
-      if (k >= 1) { this.group.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.explode(b.x1, b.z1, 3.2, 70, '#ff8f3f'); return false; }
+      if (k >= 1) { this.group.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.explode(b.x1, b.z1, 3.2, 70, '#ff8f3f'); this.g.smashAround(b.x1, b.z1, 2.6, { cracks: true }); return false; }
       return true;
     });
 

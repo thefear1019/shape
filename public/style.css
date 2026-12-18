@@ -675,3 +675,13 @@ body.world #touch .fire.reloading{background:conic-gradient(rgba(255,210,63,.85)
 @media(max-width:600px){.dress{grid-template-columns:1fr}.dress .dview{height:190px}.dress .slots{grid-template-columns:repeat(3,1fr)}.dress .slot{grid-template-columns:1fr;justify-items:center;text-align:center}}
 .shopdress{position:sticky;top:-18px;z-index:2;background:var(--card);margin:0 -18px 10px;padding:6px 18px 8px;box-shadow:0 8px 12px -10px rgba(0,0,0,.25)}
 @media(max-width:600px){.shopdress .dview{height:150px}}
+
+/* moves learned with explorer levels (skill tree tab) */
+#inv .movesh { margin: 18px 0 8px; }
+#inv .movesh small { font-weight: 500; opacity: .7; }
+#inv .moves { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+#inv .move { border: 2px dashed rgba(127,127,127,.35); border-radius: 12px; padding: 8px 10px; opacity: .65; display: flex; flex-direction: column; gap: 2px; }
+#inv .move.have { border-style: solid; border-color: #2fbf71; opacity: 1; }
+#inv .move.talent { border-color: #ffc93c; }
+#inv .move span { font-size: .85em; opacity: .85; }
+#talkBtn.locked { opacity: .8; filter: grayscale(.4); }

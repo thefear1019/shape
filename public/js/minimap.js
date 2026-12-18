@@ -2,8 +2,9 @@
 // Areas you have not discovered yet stay hidden in the clouds.
 const TILE = {
   ' ': null, '#': '#7d8796', R: '#b5835a', T: '#3f8f3a', '~': '#4cc3ff', n: '#ffd6a5', '^': '#e85d6a',
-  c: '#ffd23f', o: '#ffd23f', p: '#ffd23f', s: '#ffd23f', h: '#ffd23f', g: '#ffd23f', D: '#ffb703', H: '#ffb703',
-  Y: '#ff4fa3', '=': '#c9ced6', X: '#c08a52', F: '#ffd23f', K: '#f2c14e',
+  c: '#c08a52', o: '#3a86ff', p: '#2fbf71', s: '#ffc93c', h: '#9b5de5', g: '#ff5a5f', D: '#ffb703', H: '#ffb703',
+  Y: '#ffc93c', '=': '#c9ced6', X: '#c08a52', F: '#ffd23f', K: '#f2c14e',
+  m: '#8d877c', t: '#b9b3a7', w: '#2f8fd8', r: '#6e6a62', x: '#a39d91', q: '#7d8796', v: '#bfd88f', u: '#9fc46b',
 };
 const FLOOR = '#cfe8a9', SEA = '#2f6f8f', FOG = '#9fb3c2';
 
@@ -43,6 +44,9 @@ export function drawMap(cv, game, { whole = false, range = 26 } = {}) {
   x.fillStyle = SEA; x.fillRect(0, 0, W, H);
   x.imageSmoothingEnabled = false;
   x.drawImage(base(st, visited), ox, oy, st.W * s, st.H * s);
+  // what changed since: broken rocks, chopped trees, found passages, bridges
+  const paint = (set, color) => { for (const kk of set || []) { const [r, c] = kk.split(',').map(Number); x.fillStyle = color; x.fillRect(ox + c * s, oy + r * s, s + 0.5, s + 0.5); } };
+  paint(lv.broken, FLOOR); paint(lv.revealed, FLOOR); paint(lv.bridges, '#a0632b');
   const seen = (r, c) => { const reg = st.regionAt(r, c); return !reg || visited.has(reg); };
   const dot = (r, c, color, rad, ring) => {
     const px = ox + (c + 0.5) * s, py = oy + (r + 0.5) * s;

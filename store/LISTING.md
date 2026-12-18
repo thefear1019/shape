@@ -27,10 +27,10 @@ Everything the Play Console asks for, in the order it asks.
 > Pick the Cube, Ball, Prism, Star, Hex or Gem, and paint it with one, two or three colours. Each character has its own nature, such as sturdy, nimble, sharp or lucky, plus a signature skill: shockwaves, slides, spike bursts, star spins, shields and blinks.
 >
 > GROW YOUR SKILL TREE
-> Level up your skill and unlock perks across two branches for every character. Earn points by levelling up, claiming shrine seals and reading skill tomes.
+> Level up your skill and unlock perks across two branches for every character. Earn points by levelling up, finding shrine keys and reading skill tomes.
 >
 > EXPLORE SHAPE ISLANDS
-> Cross bridges and hop between islands. Get through hedge mazes, crate works, spike gardens, whispering woods and a sky citadel, then climb to the crown at the summit. Earn a seal at each shrine to open the gates of that shape.
+> Cross bridges and hop between islands. Get through hedge mazes, crate works, spike gardens, whispering woods and a sky citadel, then climb to the crown at the summit. Find a key at each shrine to open the locked gates of its colour. Climb cliffs, cross rivers on bridges you build from logs and stones, smash boulders, find secret passages, and team up with friendly shapes who help you along.
 >
 > HELP THE VILLAGERS
 > Chat with the villagers, deliver their parcels, rescue a friend stuck in the woods and walk a stranded traveller home.

@@ -1,6 +1,6 @@
 # Shape
 
-A 3D shape-shifting adventure on floating voxel islands. Design your own shape, then **explore Shape Isles**, a small open world: walk between islands, chat with villagers, run errands for them, earn five shrine seals, and climb to the crown at the summit. In Shape Isles you play one character the whole way, with its own nature and skill tree. In the arenas you morph into the right shape to slip through shape gates, push crates, press buttons, hold pressure plates, jump gaps, time the spikes and dodge rolling boulders. Play solo for stars, or with friends in teams or head-to-head, with live chat.
+A 3D shape-shifting adventure on floating voxel islands. Design your own shape, then **explore Shape Isles**, a small open world: walk between islands, chat with villagers, run errands for them, team up with friends, find five shrine keys, and climb to the crown at the summit. In Shape Isles you play one character the whole way, with its own nature and skill tree. In the arenas you morph into the right shape to slip through shape gates, push crates, press buttons, hold pressure plates, jump gaps, time the spikes and dodge rolling boulders. Play solo for stars, or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -24,8 +24,12 @@ A bright voxel world: each level is a floating island of grass-topped dirt block
 ## Explore: Shape Isles
 One connected world of seven regions joined by bridges: the Village in the middle, the Hedge Maze, the Hopping Isles, the Crate Works, the Spike Gardens, the Sky Citadel, and the Summit at the top.
 
-- **You play one character.** The shape you pick on the menu is who you are in Shape Isles: no morphing there. The arenas still let you morph. To play someone else, tap your character slot (the one with ⇄ on the left) or press 1–6, and pick from the list. Your gems, seals, money and gear stay; each character keeps its own skill tree.
-- Each **shrine** (glowing pedestal) gives a **seal**: Ball, Prism, Star, Hex and Gem. A seal lets any character through the gates of that shape. The Star seal opens star doors, and the Ball seal lets your slide or crush pass under low bars. Cube gates are open to everyone, and anyone can push crates in Shape Isles.
+- **You play one character.** The shape you pick on the menu is who you are in Shape Isles: no morphing there. The arenas still let you morph. To play someone else, tap your character slot (the one with ⇄ on the left) or press 1–6, and pick from the list. Your gems, keys, money and gear stay; each character keeps its own skill tree.
+- Each **shrine** (glowing pedestal) holds a **key**: Blue, Green, Gold, Purple and Red. Locked gates show a padlock in their key's colour and sink into the ground once you hold that key. The Gold key also opens star doors. Wooden gates are open to everyone, and anyone can push crates in Shape Isles.
+- **Moves come with explorer levels.** Everyone starts with jump and run (run + jump is a long jump). Then: double jump (level 2), slide crush and ground pound (3), high jump (4), rush (5: crouch while running, it smashes cracked walls), breaking rocks (6) and cutting trees (7). The skill tree tab lists them.
+- **Terrain**: low ledges and high ground (double or high jump), mountains with a tunnel (its roof fades while you're inside), rivers that sweep you back to the bank, boulders, cracked walls and **secret passages** that look like hedges.
+- **Logs and stones**: chop a tree or smash a boulder (E, or slide into it) and pick up what falls. Stand at a river and press E to build a bridge with them. Mayor Bloop also needs some.
+- **Team up**: Twinkle the Star (Shape Village) makes secret passages sparkle and opens star doors; Rocky the Cube and Chip the Prism (Misty Mountains, east of Hop Islands) smash rocks and chop trees for you. Talk to them and ask. Your own shape has a talent too: the Cube smashes rocks, the Prism chops trees, the Ball floats across rivers, the Star sees secrets.
 - **Villagers talk in a pop-up conversation**: their lines appear as chat bubbles and you answer with choices. Walk up to one and press **E** (or tap **Talk**). Press **Enter**, **Space** or **E** for the next line, **1–9** to pick an answer and **Esc** to close.
 - **Errands**: villagers marked **!** have a job for you, and **?** means one is ready to hand in.
   - *Parcels*: carry Mayor Bloop's jump seeds to Hopper, Tinker's toolbox to Old Flint, and Ash's letter to Fern.
@@ -48,7 +52,7 @@ Every character has its own **nature**, a built-in strength, shown under the cha
 | Hex | Steady | Tough and heals over time |
 | Gem | Bright mind | Skills recharge much faster |
 
-Each character also has a **skill tree**. Open it with the tree button on the HUD (it glows and shows a number when you have points to spend), press **K**, or open the Bag (I) and pick *Skill tree*. Your character sits at the top, then its active skill (levels 1–3), then two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level, every seal and every skill tome.
+Each character also has a **skill tree**. Open it with the tree button on the HUD (it glows and shows a number when you have points to spend), press **K**, or open the Bag (I) and pick *Skill tree*. Your character sits at the top, then its active skill (levels 1–3), then two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level, every key and every skill tome.
 
 ## Shape skills
 Every shape has its own skill. Press **F**, **right click**, or tap **Skill**. In the arenas each shape has its own cooldown, so you can morph and chain skills together. The Skill button shows the skill's icon, its level and a cooldown bar that fills back up; it flashes when the skill is ready again.
@@ -111,12 +115,12 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 A round **minimap** in the top right shows the land around you, gems, shrines, chests, enemies, villagers and friends. Click it, or press **Tab**, for the whole of Shape Isles with area names. Areas you haven't found yet stay hidden. Shape Isles now has three more areas in the south: the **Whisper Woods**, the **Ember Fields** and **Titan's Ring**.
 
 ## Quests
-21 quests and 5 errands sit on the left, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Master of seals*, *Into the wild*, *Titan slayer* and *The crown*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+27 quests and 7 errands sit on the left, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Keymaster*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Into the wild*, *Titan slayer* and *The crown*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shape Isles. Gems give 10 XP, villagers 5, new areas 20, shrines 50 and the crown 100. Levelling up sets off a banner, a fanfare and confetti.
 - **Gem combos**: grab gems within 4 seconds of each other to chain a combo. Each one rings a note higher and flies into your gem counter.
-- **Badges**: 14 to unlock, such as *Shiny!*, *Combo!*, *Giant slayer*, *Skill master*, *Master of seals*, *Wanderer*, *Crowned*, *Flawless* (3 stars on an arena level) and *Champion*. They're saved in your browser, and the Explore card shows how many you have.
+- **Badges**: 16 to unlock, such as *Shiny!*, *Combo!*, *Giant slayer*, *Skill master*, *Keymaster*, *Snoop*, *Better together*, *Wanderer*, *Crowned*, *Flawless* (3 stars on an arena level) and *Champion*. They're saved in your browser, and the Explore card shows how many you have.
 - **Juice everywhere**: new areas get a "New area discovered" banner, and shrines and the crown set off confetti and a fanfare. Landing kicks up dust, morphing sparkles, and arena stars pop in one by one.
 
 ## How to play
@@ -140,7 +144,7 @@ A round **minimap** in the top right shows the land around you, gems, shrines, c
 ### What's in a level
 | Thing | What it does |
 |---|---|
-| Shape gate | A coloured block wall with a shaped hole. Only that shape fits; the HUD shows the gate's shape when you're near one. |
+| Shape gate | Arenas: a coloured block wall with a shaped hole. Only that shape fits; the HUD shows the gate's shape when you're near one. In Shape Isles gates are locked doors that need a key instead. |
 | Gap | Open sky. Jump across a one-block gap; fall in and you go back to your last flag. |
 | Checkpoint flag | Touch it to respawn there. |
 | Button (orange) | Step on it once to open every orange door. |

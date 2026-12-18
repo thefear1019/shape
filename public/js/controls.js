@@ -15,7 +15,7 @@ export const ACTIONS = [
   { id: 'prevWeapon', label: 'Previous weapon', keys: ['KeyZ', ''] },
   { id: 'nextWeapon', label: 'Next weapon', keys: ['KeyX', ''] },
   { id: 'prevShape', label: 'Previous shape', keys: ['KeyQ', ''] },
-  { id: 'nextShape', label: 'Next shape · talk', keys: ['KeyE', ''] },
+  { id: 'nextShape', label: 'Next shape · talk · chop, smash, build', keys: ['KeyE', ''] },
   { id: 'shop', label: 'Shop (in Shape Village)', keys: ['KeyB', ''] },
   { id: 'potion', label: 'Drink a health potion', keys: ['KeyH', ''] },
   { id: 'bomb', label: 'Throw a bomb at your aim', keys: ['KeyG', ''] },

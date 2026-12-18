@@ -8,6 +8,10 @@
 //   P  pressure plate (held by a crate or a player) -> opens H doors while held
 //   X  crate: push it by walking into it; push it into a hole to make a bridge
 //   ^  spikes (go up and down)   M  boulder rolling left-right   N  boulder rolling up-down
+// Shape Isles terrain:
+//   v  low ledge (jump up)   u  high ground (double or high jump)   m  mountain   t  tunnel under a mountain
+//   w  river (it sweeps you back; build a bridge)   r  boulder (break it)   x  cracked wall (rush or smash it)
+//   q  secret passage: looks like a hedge, but you can walk through
 // (Doors open from their nearest button/plate, so one map can hold several puzzles.)
 // Each level map is checked by a solver to be finishable with every gem reachable.
 
@@ -15,7 +19,30 @@ export const SHAPES = ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'];
 export const CELL = 2;
 export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
-export const SOLID = new Set(['#', 'T', 'R', '~', 'n']); // you can't walk into these
+export const SOLID = new Set(['#', 'T', 'R', '~', 'n', 'm', 'r', 'x']); // you can't walk into these (r, x and T can be broken)
+// Shape Isles terrain: raised ground you jump up onto (height in world units; a cell is 2 wide)
+export const HEIGHT = { v: 0.8, u: 1.6 };
+// Shape Isles keys: each shrine holds one, and a key opens the locked gates of its colour.
+// (Wooden 'c' gates are always open there; the arena levels still use shape gates.)
+export const KEYS = {
+  1: { gate: 'o', name: 'Blue key', color: '#3a86ff' },
+  2: { gate: 'p', name: 'Green key', color: '#2fbf71' },
+  3: { gate: 's', name: 'Gold key', color: '#ffc93c' },
+  4: { gate: 'h', name: 'Purple key', color: '#9b5de5' },
+  5: { gate: 'g', name: 'Red key', color: '#ff5a5f' },
+};
+export const KEY_FOR = Object.fromEntries(Object.entries(KEYS).map(([id, k]) => [k.gate, id])); // gate char -> shrine id
+// Moves every character learns as its explorer level goes up
+export const MOVES = [
+  { id: 'jump', lv: 1, name: 'Jump', desc: 'Hop over gaps and onto low ledges' },
+  { id: 'run', lv: 1, name: 'Run', desc: 'Hold Shift (or push the stick all the way) to run; run + jump is a long jump' },
+  { id: 'double', lv: 2, name: 'Double jump', desc: 'Jump again in the air to reach high ground' },
+  { id: 'slide', lv: 3, name: 'Slide & pound', desc: 'Crouch to slide crush, or crouch in the air to ground pound' },
+  { id: 'high', lv: 4, name: 'High jump', desc: 'Every jump goes 35% higher' },
+  { id: 'rush', lv: 5, name: 'Rush', desc: 'Crouch while running to rush: it smashes through cracked walls' },
+  { id: 'smash', lv: 6, name: 'Break rocks', desc: 'Smash boulders (E, or slide into them) and pick up the stones' },
+  { id: 'chop', lv: 7, name: 'Cut trees', desc: 'Chop trees (E) and pick up the logs' },
+];
 export const WALL = '#';
 
 // Small seeded PRNG (used for music and decoration).
@@ -158,7 +185,7 @@ export function parseMap(d, index) {
   const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
   const st = { index, def: d, W, H, at, start: null, finish: [], gates: [], doors: [], holds: [], buttons: [],
     plates: [], crates: [], gems: [], checks: [], spikes: [], movers: [], shrines: [], npcs: [], houses: [], doorAt: new Map(),
-    starDoors: [], bars: [], chests: [] };
+    starDoors: [], bars: [], chests: [], secrets: [] };
   const roll = (ch) => !SOLID.has(ch) && ch !== ' ' && !GATE_SHAPE[ch] && ch !== 'D' && ch !== 'H' && ch !== 'Y' && ch !== '=';
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = at(r, c), cell = { r, c };
@@ -179,12 +206,14 @@ export function parseMap(d, index) {
     else if (ch === '^') st.spikes.push(cell);
     else if (ch === 'n') {
       const info = d.npcs?.[r + ',' + c], lines = Array.isArray(info) ? info : info?.lines;
-      st.npcs.push({ ...cell, id: info?.id || r + ',' + c, name: info?.name || 'Villager', lines: lines || ['Hello!'] });
+      st.npcs.push({ ...cell, id: info?.id || r + ',' + c, name: info?.name || 'Villager', lines: lines || ['Hello!'],
+        shape: info?.shape, color: info?.color, buddy: !!info?.buddy });
     }
     else if (ch === 'R') st.houses.push(cell);
     else if (ch === 'Y') st.starDoors.push(cell);
     else if (ch === '=') st.bars.push(cell);
     else if (ch === '$') st.chests.push(cell);
+    else if (ch === 'q') st.secrets.push(cell);
     else if (ch === 'K') st.boss = cell;
     else if (SHRINES[ch]) st.shrines.push({ ...cell, id: ch, shape: SHRINES[ch] });
     else if (ch === 'M' || ch === 'N') {
@@ -199,6 +228,18 @@ export function parseMap(d, index) {
     (!best || Math.abs(x.r - cell.r) + Math.abs(x.c - cell.c) < Math.abs(best.r - cell.r) + Math.abs(best.c - cell.c) ? x : best), null);
   for (const dr of st.doors) { const b = nearest(st.buttons, dr); dr.link = b ? b.r + ',' + b.c : null; dr.kind = 'D'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
   for (const dr of st.holds) { const p = nearest(st.plates, dr); dr.link = p ? p.r + ',' + p.c : null; dr.kind = 'H'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
+  // ground height: raised terrain, and things standing on it (a gem between two high cells is up there too)
+  const raw = (r, c) => HEIGHT[at(r, c)] || 0;
+  const hs = new Map();
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    let h = raw(r, c);
+    if (!h && !TERRAIN.has(at(r, c))) {
+      const a = raw(r, c - 1), b = raw(r, c + 1), u = raw(r - 1, c), v = raw(r + 1, c);
+      h = a && a === b ? a : u && u === v ? u : 0;
+    }
+    if (h) hs.set(r * 4096 + c, h);
+  }
+  st.height = (r, c) => hs.get(r * 4096 + c) || 0;
   st.regionAt = (r, c) => d.regions?.find((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1)?.name || null;
   return st;
 }
@@ -236,47 +277,47 @@ const WORLD_BASE = {
       " #...........#    ####g#####    #.*...#.....#                      ",
       " #####s#######        ,         #######h#####                      ",
       "      ,               ,                ,                           ",
-      "      ,               ,                ,                           ",
-      " #####.######         ,          ######.######                     ",
-      " #....,....*#   ######.#######   #.*...2....*#                     ",
-      " #..3.,.....#   #..T.....T...#   #...........#                     ",
-      " #####H######   #.R..,,,,..R.#   #### ########                     ",
-      " #....,.....#   #....,..,....#   #....C......#                     ",
-      " #.X..P..*..#   #.n..,~~,..*.#   #...........#                     ",
-      " #....,.....#   #....,~~,.....,,,o...........#                     ",
-      " ####...#####   #.C..,,,,..n.#   #...........#                     ",
-      " ####   #####   #....S.......#   ######## ####                     ",
-      " ####   #####   #.R........R.#   #.n.....,...#                     ",
-      " #.....X....#   #..T.....T...#   #..  ...,.*.#                     ",
-      " #*.........p,,,.............#   #..  .n.,...#                     ",
-      " #..n.,.....#   #######.######   #...........#                     ",
-      " ############          ,         #############                     ",
-      "                       ,                                           ",
-      "                       ,                                           ",
-      "                 ######.##########                                 ",
-      "                 #....c.....Y*..*#                                 ",
-      "            ######.##.#####.#.$..#                                 ",
-      "            #$*..=.#*.#...#.######                                 ",
-      "            ######.#.##.#.#.#                                      ",
-      "                 #.#....#.c.#                                      ",
-      "                 #.####.#.#.#                                      ",
-      "                 #....#.#.#*#                                      ",
+      "      ,               ,                ,        ###################",
+      " #####.######         ,          ######.######  #mmmmmmmmmmmmmmmmm#",
+      " #....,....*#   ######.#######   #.*...2....*#  #muu*uumm...*.mmmm#",
+      " #..3.,.....#   #..T.....T...#   #...........#  #mu$uuv....C...m*.#",
+      " #####H##########.R..,,,,..R.#   #### ########  #mvvv....*.....x.$#",
+      " #....,.....#.*.q....,..,....#   #....C......#  #mmmmmmmmttmmmmmmm#",
+      " #.X..P..*..#..$#.n..,~~,..*.#   #...........#  #mmmmmmmmttmmmmmmm#",
+      " #....,.....#####....,~~,.....,,,o...........#  #mmmmmmmmrrmmmmmmm#",
+      " ####...#####   #.C..,,,,..n.#   #...........#  #.......,..,......#",
+      " ####   #####   #....S.......#   ######## ####  #wwwwwwwwwwwwwwwww#",
+      " ####   #####   #.R......n.R.#   #.n.....,...#  #wwwwwwwwwwwwwwwww#",
+      " #.....X....#   #..T.....T...#   #..  ...,.*.#  #wwwwwwwwwwwwwwwww#",
+      " #*.........p,,,.............#   #..  .n.,...#  #.T..T...,.n..T..T#",
+      " #..n.,.....#   #######.######   #...........,,,,,,,.....,.....r..#",
+      " ############          ,         #############  #..r..uuu,..T.....#",
+      "                       ,                     ####.T...u*u,....r...#",
+      "                       ,                     #$*#.....uuu,.C...T..#",
+      "                 ######.##########           #..q..r..T..,..n..*..#",
+      "                 #....c.....Y*..*#           #*.#.....T..,.....T..#",
+      "            ######.##.#####.#.$..#           ####..*.....,..r.....#",
+      "            #$*..=.#*.#...#.######              #.T...T..,...T..*.#",
+      "            ######.#.##.#.#.#                   #....r...,........#",
+      "                 #.#....#.c.#                   #*..T....,...T...*#",
+      "                 #.####.#.#.#                   #........,........#",
+      "                 #....#.#.#*#                   ###################",
       "                 #.n..#.1.#.#                                      ",
       "                 #,########,#                                      ",
       "                  ,        ,                                       ",
       "                  ,        ,                    ###################",
       "                  ,        ,                    #T...............T#",
       "  ################.##   ###.#################   #.................#",
-      "  #T..T....T.....,.T#   #..,.....~~~.....*..#   #...#.........#...#",
-      "  #..*...T....T..,..#   #..,..M.......~~....#   #.................#",
+      "  #T..T....T.....,.T#   #..,.....~~~....u*u.#   #...#.........#...#",
+      "  #..*...Tr...T..,..#   #..,..M.......~~uuu.#   #.................#",
       "  #T...T....n....,.T#   #..,,,,,,.....~~..n.#   #.................#",
       "  #....T..T...T..,..#   #.......,..^^^......#   #.................#",
       "  #.T.....C......,,.#   #..*....,..^*^...C..#   #.................#",
-      "  #...T.T....T.......,,,........,..^^^......#   #.................#",
+      "  #..rT.T....T.......,,,........,..^^^......#   #.................#",
       "  #.*..........T....#   #..~~...,,,,,,,,,,,,g,,,.C.......K.......*#",
       "  #T...^^^..T.....T.#   #..~~.......M.......#   #.................#",
       "  #..T.^$^......*...#   #.......*.......~~~.#   #.................#",
-      "  #....^^^...T....T.#   #..^^^.......T...~..#   #.................#",
+      "  #....^^^...Tr...T.#   #..^^^.......T...~..#   #.................#",
       "  #T......T......T..#   #..^$^...T.......*..#   #.................#",
       "  #..Tn.*....T...T..#   #..^^^.........T....#   #.................#",
       "  #T....T.....T....T#   #.....T....*........#   #...#.........#...#",
@@ -284,7 +325,7 @@ const WORLD_BASE = {
       "                                                #T...............T#",
       "                                                ###################",
   ],
-  regions: [{"name": "Shape Village", "r0": 16, "c0": 16, "r1": 27, "c1": 29}, {"name": "Cube Maze", "r0": 31, "c0": 17, "r1": 40, "c1": 28}, {"name": "Hop Islands", "r0": 15, "c0": 33, "r1": 28, "c1": 45}, {"name": "Crate Garden", "r0": 15, "c0": 1, "r1": 28, "c1": 12}, {"name": "Spike Ruins", "r0": 1, "c0": 1, "r1": 12, "c1": 13}, {"name": "Sky Citadel", "r0": 1, "c0": 32, "r1": 12, "c1": 44}, {"name": "The Summit", "r0": 3, "c0": 18, "r1": 11, "c1": 27}, {"name": "Whisper Woods", "r0": 44, "c0": 2, "r1": 58, "c1": 20}, {"name": "Ember Fields", "r0": 44, "c0": 24, "r1": 58, "c1": 44}, {"name": "Titan's Ring", "r0": 42, "c0": 48, "r1": 60, "c1": 66}],
+  regions: [{"name": "Shape Village", "r0": 16, "c0": 16, "r1": 27, "c1": 29}, {"name": "Cube Maze", "r0": 31, "c0": 17, "r1": 40, "c1": 28}, {"name": "Hop Islands", "r0": 15, "c0": 33, "r1": 28, "c1": 45}, {"name": "Crate Garden", "r0": 15, "c0": 1, "r1": 28, "c1": 12}, {"name": "Spike Ruins", "r0": 1, "c0": 1, "r1": 12, "c1": 13}, {"name": "Sky Citadel", "r0": 1, "c0": 32, "r1": 12, "c1": 44}, {"name": "The Summit", "r0": 3, "c0": 18, "r1": 11, "c1": 27}, {"name": "Whisper Woods", "r0": 44, "c0": 2, "r1": 58, "c1": 20}, {"name": "Ember Fields", "r0": 44, "c0": 24, "r1": 58, "c1": 44}, {"name": "Titan's Ring", "r0": 42, "c0": 48, "r1": 60, "c1": 66}, {"name": "Misty Mountains", "r0": 14, "c0": 45, "r1": 38, "c1": 66}],
   // villagers: id, name and what they say. Errands (errands.js) add more to their conversations.
   npcs: {
     "47,12": { id: 'fern', name: 'Fern', lines: [
@@ -293,21 +334,23 @@ const WORLD_BASE = {
       "Long jumps and double jumps help a lot out here."] },
     "47,42": { id: 'ash', name: 'Ash', lines: [
       "Welcome to the Ember Fields. Watch out for the rolling boulders.",
-      "East of here sleeps the Titan, the biggest Cube there ever was. Only a Gem, or someone with the Gem seal, can open its gate.",
+      "East of here sleeps the Titan, the biggest Cube there ever was. Only the Red key opens its gate.",
       "Bring your best weapon, potions and armour before you go in. And keep moving!"] },
     "20,18": { id: 'bloop', name: 'Mayor Bloop', lines: [
       "Welcome to Shape Isles, traveller!",
-      "Every island has a shrine. Each shrine gives you a seal, and a seal opens the gates of its shape.",
-      "Start with the Cube Maze, over the bridge to the south. Cube gates open for everyone."] },
+      "Every island has a shrine, and every shrine holds a key. A key opens the locked gates of its colour.",
+      "Start with the Cube Maze, over the bridge to the south. Its wooden gates are open for everyone.",
+      "Out in the wild you'll find boulders, rivers and old cracked walls. Friends can help: team up with them!"] },
     "22,27": { id: 'dot', name: 'Dot', lines: [
-      "The Ball gate to the east leads to Hop Islands. You'll need the Ball seal from the Cube Maze.",
+      "The blue gate to the east leads to Hop Islands. You'll need the Blue key from the Cube Maze.",
       "If you fall off, you'll pop back at the last flag you touched."] },
     "39,19": { id: 'quill', name: 'Quill', lines: [
       "The shrine is in the heart of the maze.",
-      "Cube gates are easy: they open for everyone!"] },
+      "Wooden gates are easy: they open for everyone!"] },
     "24,35": { id: 'hopper', name: 'Hopper', lines: [
       "Hop Islands! Press Space to jump a one-block gap.",
-      "The Prism shrine is on the northern island."] },
+      "The shrine with the Green key is on the northern island.",
+      "There's a path east to the Misty Mountains. Rocky and Chip live out there."] },
     "27,4": { id: 'tinker', name: 'Tinker', lines: [
       "Walk into a crate to push it. A crate in a hole makes a bridge.",
       "A crate on the blue plate holds the blue door open."] },
@@ -317,12 +360,24 @@ const WORLD_BASE = {
       "The Hex shrine waits at the top."] },
     "10,41": { id: 'sky', name: 'Sky', lines: [
       "Step on the orange button to open the orange door.",
-      "Something sparkles behind the Star gate..."] },
+      "Something sparkles behind the gold gate..."] },
     "10,25": { id: 'peak', name: 'Peak', lines: [
       "You climbed all the way to the Summit!",
       "The crown is just ahead. Go on, it's yours."] },
     "56,6": { id: 'moss', name: 'Moss', lines: [
       "Thank you again for saving me out there!"] },
+    "24,25": { id: 'twinkle', name: 'Twinkle', shape: 'star', color: '#ffd23f', buddy: true, lines: [
+      "Twinkle twinkle! I can see things other shapes can't.",
+      "Some hedges are not what they seem. Team up with me and I'll make secret passages sparkle.",
+      "I'm sure there's one right here in the village... somewhere near the Mayor."] },
+    "26,59": { id: 'rocky', name: 'Rocky', shape: 'cube', color: '#9aa6b2', buddy: true, lines: [
+      "Rocky's the name, smashing rocks is my game!",
+      "Team up with me and I'll break boulders and cracked walls for you. The stones make good stepping stones.",
+      "Can't cross the river? Build a bridge with logs or stones: stand at the water and press E."] },
+    "31,60": { id: 'chip', name: 'Chip', shape: 'prism', color: '#2fbf71', buddy: true, lines: [
+      "I'm Chip. I chop trees faster than you can say timber!",
+      "Team up with me and I'll cut trees for you. Pick up the logs: they make bridges.",
+      "Psst. The mountain wall west of here has a hollow sound to it..."] },
     "26,39": { id: 'pip', name: 'Pip', lines: [
       "Thanks for walking me home! I'll practise my jumps."] },
   },
@@ -334,7 +389,7 @@ const WORLD_BASE = {
 // crosses a short gap you must jump or fill with crates (so gaps keep their size and puzzles still work).
 // Things (gems, villagers, crates...) are never copied: the copy gets plain ground instead.
 const KEEP_SINGLE = new Set(['D', 'H', 'Y', '=', ...Object.keys(GATE_SHAPE)]);
-const TERRAIN = new Set([' ', '#', '.', ',', 'T', '~', '^']);
+const TERRAIN = new Set([' ', '#', '.', ',', 'T', '~', '^', 'v', 'u', 'm', 't', 'w', 'r', 'x', 'q']);
 function stretch(d) {
   const rows = d.map, H = rows.length, W = rows[0].length;
   const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
@@ -362,6 +417,7 @@ function stretch(d) {
   const copyOf = (r, c, dr, dc) => {
     const ch = at(r, c);
     if (TERRAIN.has(ch)) return ch;
+    for (const n of [at(r - dr, c - dc), at(r + dr, c + dc)]) if (HEIGHT[n]) return n; // keep raised ground whole
     return at(r - dr, c - dc) === ',' || at(r + dr, c + dc) === ',' ? ',' : '.';
   };
   const rowMap = [], colMap = [], map = [];
