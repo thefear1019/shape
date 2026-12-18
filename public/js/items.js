@@ -1,0 +1,92 @@
+// Items, equipment and skill levels for Shape Isles (pure data).
+
+// Equipment: one item per slot. Stats add up:
+//   hp: extra max health   def: damage taken is reduced by this share   speed / jump / dmg: extra share
+//   cd: skill cooldowns shorter by this share   regen: extra health per second   money: extra money from enemies
+export const SLOTS = { head: 'Head', body: 'Body', feet: 'Feet', charm: 'Charm' };
+export const ITEMS = {
+  // head
+  leafcap:   { kind: 'gear', slot: 'head', name: 'Leaf cap', price: 250, hp: 15, icon: 'cap', color: '#6fbf4a', desc: '+15 max HP' },
+  ironhelm:  { kind: 'gear', slot: 'head', name: 'Iron helm', price: 650, hp: 30, def: 0.1, icon: 'helm', color: '#9aa6b2', desc: '+30 max HP, 10% less damage' },
+  sagehood:  { kind: 'gear', slot: 'head', name: 'Sage hood', price: 800, cd: 0.25, icon: 'hood', color: '#7b2ff7', desc: 'Skills recharge 25% faster' },
+  // body
+  vest:      { kind: 'gear', slot: 'body', name: 'Padded vest', price: 300, def: 0.15, icon: 'vest', color: '#c08a52', desc: '15% less damage' },
+  plating:   { kind: 'gear', slot: 'body', name: 'Shape plating', price: 650, def: 0.35, speed: -0.05, icon: 'plate', color: '#3a86ff', desc: '35% less damage, 5% slower' },
+  cloak:     { kind: 'gear', slot: 'body', name: 'Shadow cloak', price: 850, def: 0.2, speed: 0.1, icon: 'cloak', color: '#3c2f4a', desc: '20% less damage, 10% faster' },
+  // feet
+  swiftboots:  { kind: 'gear', slot: 'feet', name: 'Swift boots', price: 350, speed: 0.15, icon: 'boot', color: '#1fb5a8', desc: '15% faster' },
+  springboots: { kind: 'gear', slot: 'feet', name: 'Spring boots', price: 500, jump: 0.22, icon: 'spring', color: '#ffb703', desc: 'Jump 22% higher' },
+  greaves:     { kind: 'gear', slot: 'feet', name: 'Iron greaves', price: 550, hp: 20, def: 0.1, icon: 'greave', color: '#9aa6b2', desc: '+20 max HP, 10% less damage' },
+  // charm
+  powerring: { kind: 'gear', slot: 'charm', name: 'Power ring', price: 750, dmg: 0.2, icon: 'ring', color: '#ff5a5f', desc: '+20% damage' },
+  luckycharm:{ kind: 'gear', slot: 'charm', name: 'Lucky clover', price: 500, money: 0.35, icon: 'clover', color: '#4ade80', desc: '+35% money from enemies' },
+  heartstone:{ kind: 'gear', slot: 'charm', name: 'Heart stone', price: 650, regen: 4, hp: 10, icon: 'heart', color: '#ff4f6d', desc: '+4 HP per second, +10 max HP' },
+  titancrown:{ kind: 'gear', slot: 'charm', name: 'Titan crown', price: 0, dmg: 0.3, hp: 30, def: 0.1, cd: 0.15, icon: 'crown', color: '#ffd23f', desc: 'Dropped by the Titan. +30% damage, +30 HP, 10% less damage, faster skills', noShop: true },
+  // potions
+  potion:    { kind: 'use', name: 'Health potion', price: 60, heal: 50, icon: 'potion', color: '#ff4f6d', desc: 'Heal 50 HP (quick key {potion})' },
+  bigpotion: { kind: 'use', name: 'Big potion', price: 150, heal: 999, icon: 'bigpotion', color: '#ff2e63', desc: 'Back to full health' },
+  swiftbrew: { kind: 'use', name: 'Swift brew', price: 100, buff: 'speed', amount: 0.35, time: 30, icon: 'potion', color: '#1fb5a8', desc: '35% faster for 30 seconds' },
+  powerbrew: { kind: 'use', name: 'Power brew', price: 130, buff: 'dmg', amount: 0.5, time: 30, icon: 'potion', color: '#ff8f3f', desc: '+50% damage for 30 seconds' },
+  ironbrew:  { kind: 'use', name: 'Iron brew', price: 130, buff: 'def', amount: 0.4, time: 30, icon: 'potion', color: '#9aa6b2', desc: '40% less damage for 30 seconds' },
+  // items
+  bomb:      { kind: 'use', name: 'Bomb', price: 80, icon: 'bomb', color: '#2b2f3a', desc: 'Throw it at your aim ({bomb}): 70 damage blast' },
+  tome:      { kind: 'use', name: 'Skill tome', price: 700, icon: 'tome', color: '#7b2ff7', desc: '+1 skill point to level up a shape skill' },
+  ammo:      { kind: 'now', name: 'Ammo pack', price: 150, icon: 'ammo', color: '#c9a227', desc: 'Fill every gun you own' },
+};
+export const SHOP_TABS = {
+  weapons: { label: 'Weapons', ids: ['shotgun', 'rifle', 'sniper', 'ammo'] },
+  gear: { label: 'Equipment', ids: ['leafcap', 'ironhelm', 'sagehood', 'vest', 'plating', 'cloak', 'swiftboots', 'springboots', 'greaves', 'powerring', 'luckycharm', 'heartstone'] },
+  potions: { label: 'Potions', ids: ['potion', 'bigpotion', 'swiftbrew', 'powerbrew', 'ironbrew'] },
+  items: { label: 'Items', ids: ['bomb', 'tome'] },
+};
+
+// Each shape skill has three levels. Level 2 costs 1 skill point, level 3 costs 2 more.
+export const SKILL_LEVELS = {
+  cube:   ['Shockwave pushes enemies back (12 damage)', 'Stronger shockwave: 28 damage and stuns for 1.5 s', 'Quake: a 360° shockwave, 45 damage, wider, stuns for 2 s'],
+  sphere: ['Roll at top speed and fit under low bars', 'Slide attack: hit enemies for 35 as you roll', 'Fire slide: leave a burning trail that scorches enemies around it'],
+  prism:  ['6 spikes, 18 damage each', '10 spikes, 28 damage each', '16 exploding spikes, 34 damage plus a blast'],
+  star:   ['Spin: 30 damage around you, swats shots away', 'Longer spin, 45 damage, wider', 'Spin, then throw 6 star blades outward (30 each)'],
+  hex:    ['Shield for 2 seconds', 'Shield for 3 seconds and reflect shots back', 'Shield for 4 seconds, heal 25, then burst for 40 damage'],
+  gem:    ['Blink 2 cells ahead', 'Blink 3 cells and burst for 30 where you land', 'Blink 4 cells and leave an exploding afterimage (45)'],
+};
+export const upgradeCost = (lv) => (lv === 1 ? 1 : lv === 2 ? 2 : Infinity);
+export const spentPoints = (levels) => Object.values(levels).reduce((a, lv) => a + (lv >= 2 ? 1 : 0) + (lv >= 3 ? 2 : 0), 0);
+
+// small inline icons (SVG) for skills, weapons and items
+const svg = (body, color = 'currentColor') => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="${color}" stroke="none">${body}</svg>`;
+export const SKILL_ICONS = {
+  cube: svg('<rect x="9" y="9" width="14" height="14" rx="2"/><path d="M2 16h4M26 16h4M16 2v4M16 26v4M5 5l3 3M24 24l3 3M27 5l-3 3M5 27l3-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  sphere: svg('<circle cx="19" cy="16" r="9"/><path d="M2 12h7M1 17h6M3 22h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  prism: svg('<path d="M16 9l6 11H10z"/><path d="M16 1l2 5h-4zM16 31l-2-5h4zM1 16l5-2v4zM31 16l-5 2v-4zM5 5l5 2-3 3zM27 27l-5-2 3-3zM27 5l-2 5-3-3zM5 27l2-5 3 3z"/>'),
+  star: svg('<path d="M16 6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L16 21l-5.9 3 1.2-6.5-4.8-4.6 6.6-.9z"/><path d="M4 10a13 13 0 0 1 6-6M28 22a13 13 0 0 1-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+  hex: svg('<path d="M16 2l12 7v14l-12 7-12-7V9z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 9l6 3.5v7L16 23l-6-3.5v-7z"/>'),
+  gem: svg('<path d="M16 3l7 13-7 13-7-13z"/><path d="M26 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM6 21l.8 2 2 .8-2 .8L6 27l-.8-2.4-2-.8 2-.8z"/>'),
+};
+export const WEAPON_ICONS = {
+  knife: svg('<path d="M4 26L22 8l4-2-2 4L8 28z"/><rect x="2" y="25" width="7" height="4" rx="1" transform="rotate(-45 5 27)"/>'),
+  pistol: svg('<path d="M4 10h22v6H14l-2 10H7l2-10H4z"/>'),
+  shotgun: svg('<path d="M1 12h26v4H13l-3 3H4l1-3H1z"/><rect x="27" y="12" width="4" height="2"/>'),
+  rifle: svg('<path d="M1 13h24v4h-8l-1 6h-4l1-6H8l-3 4H1z"/><rect x="25" y="14" width="6" height="2"/><rect x="12" y="9" width="7" height="3"/>'),
+  sniper: svg('<path d="M1 15h30v3H12l-2 5H5l2-5H1z"/><rect x="10" y="9" width="10" height="4" rx="2"/><rect x="14" y="12" width="2" height="3"/>'),
+};
+export const ITEM_ICONS = {
+  cap: svg('<path d="M5 20a11 11 0 0 1 22 0z"/><path d="M3 20h26v3H3z"/>'),
+  helm: svg('<path d="M6 18a10 10 0 0 1 20 0v8h-6v-6h-8v6H6z"/>'),
+  hood: svg('<path d="M16 3c7 4 10 11 10 23H6C6 14 9 7 16 3z"/><circle cx="16" cy="18" r="4" fill="#fff" opacity=".5"/>'),
+  vest: svg('<path d="M10 4l6 4 6-4 5 5-3 4v15H8V13L5 9z"/>'),
+  plate: svg('<path d="M16 3l11 4v9c0 7-5 11-11 13C10 27 5 23 5 16V7z"/>'),
+  cloak: svg('<path d="M16 3c-3 0-5 3-5 6L5 29h22L21 9c0-3-2-6-5-6z"/>'),
+  boot: svg('<path d="M9 3h9v15l9 5v6H7z"/>'),
+  spring: svg('<path d="M9 3h9v12l7 4v4H7z"/><path d="M8 25h16M10 28h12" stroke="currentColor" stroke-width="2"/>'),
+  greave: svg('<path d="M10 3h11v14l6 5v7H8V17z"/>'),
+  ring: svg('<circle cx="16" cy="19" r="9" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M16 3l4 5-4 4-4-4z"/>'),
+  clover: svg('<circle cx="11" cy="11" r="6"/><circle cx="21" cy="11" r="6"/><circle cx="11" cy="21" r="6"/><circle cx="21" cy="21" r="6"/>'),
+  heart: svg('<path d="M16 28S3 20 3 11a6.5 6.5 0 0 1 13-2 6.5 6.5 0 0 1 13 2c0 9-13 17-13 17z"/>'),
+  crown: svg('<path d="M3 24L5 8l6 7 5-10 5 10 6-7 2 16z"/>'),
+  potion: svg('<path d="M12 3h8v3h-1v5l7 9a6 6 0 0 1-5 9H11a6 6 0 0 1-5-9l7-9V6h-1z"/>'),
+  bigpotion: svg('<path d="M11 2h10v3h-2v4l8 9a8 8 0 0 1-6 12H11a8 8 0 0 1-6-12l8-9V5h-2z"/>'),
+  bomb: svg('<circle cx="14" cy="19" r="10"/><path d="M20 10l4-4M24 6l3-1M24 6l1-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  tome: svg('<path d="M6 4h17a3 3 0 0 1 3 3v21H9a3 3 0 0 1-3-3z"/><path d="M16 9l1.5 3 3.3.5-2.4 2.3.6 3.2-3-1.5-3 1.5.6-3.2-2.4-2.3 3.3-.5z" fill="#fff"/>'),
+  bag: svg('<path d="M11 9a5 5 0 0 1 10 0v2h-2V9a3 3 0 0 0-6 0v2h-2z"/><path d="M6 11h20l-2 17H8z"/>'),
+  ammo: svg('<rect x="5" y="12" width="5" height="16" rx="1"/><rect x="13" y="8" width="5" height="20" rx="1"/><rect x="21" y="12" width="5" height="16" rx="1"/><path d="M5 12a2.5 4 0 0 1 5 0M13 8a2.5 4 0 0 1 5 0M21 12a2.5 4 0 0 1 5 0"/>'),
+};

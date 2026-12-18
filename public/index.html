@@ -129,13 +129,21 @@
   <button class="btn" id="talkBtn" hidden>Talk (E)</button>
   <button class="btn alt small" id="shopBtn" hidden>Shop (B)</button>
   <div id="quests" hidden></div>
+  <canvas id="minimap" width="300" height="300" hidden title="World map (Tab)"></canvas>
+  <div id="bossbar" hidden><b id="bossName">Titan</b><small id="bossPhase"></small><div class="bar"><i id="bossFill"></i></div><span id="bossHp"></span></div>
+  <div id="buffs"></div>
   <div id="cbar" hidden>
     <div class="hp"><span class="lbl">HP</span><div class="bar"><i id="cHp"></i></div><b id="cHpN">100</b><span id="cArmor" class="tag" hidden>ARMOR</span></div>
     <button class="wpn" id="cWpn"><span id="cWName">P9 Pistol</span><b id="cAmmo">12</b></button>
     <b id="cMoney" class="money">$400</b>
-    <button class="skill" id="skillBtn"><i id="cCd"></i><span id="cSkill">Shove</span><small>F</small></button>
+    <div class="row">
+      <button class="qitem" id="cPot" aria-label="Drink a health potion"><span class="ic"></span><b>0</b><small>H</small></button>
+      <button class="qitem" id="cBomb" aria-label="Throw a bomb"><span class="ic"></span><b>0</b><small>G</small></button>
+      <button class="qitem bag" id="cBag" aria-label="Inventory"><span class="ic"></span><b>Bag</b><small>I</small></button>
+    </div>
+    <button class="skill" id="skillBtn"><span class="sico" id="cSIco"></span><span class="sname"><span id="cSkill">Shove</span><em id="cSLv"></em></span><small>F</small><i class="cdbar"><i id="cCd"></i></i><b id="cCdT"></b></button>
   </div>
-  <div id="weapons" hidden></div>
+  <div id="wheel" hidden><div id="wheelItems"></div><b id="wheelName"></b></div>
   <div id="target" hidden><b id="tName"></b><div class="bar"><i id="tFill"></i></div><span id="tHp"></span></div>
   <div id="shapebar"></div>
   <div id="touch">
@@ -171,8 +179,25 @@
   <div class="card">
     <h2>Shape Village shop</h2>
     <p class="sub">You have <b id="shopMoney">$0</b> · earn more from enemies, chests and quests</p>
+    <div class="seg tabs2" id="shopTabs"></div>
     <div id="shopList"></div>
     <button class="btn" id="shopClose">Close (B)</button>
+  </div>
+</div>
+<div id="inv" class="overlay" hidden>
+  <div class="card">
+    <div class="bar"><h2>Inventory</h2><span class="sub" id="invMoney"></span><button class="btn small" id="invClose">Close (I)</button></div>
+    <div class="seg tabs2" id="invTabs">
+      <button data-t="gear" class="on">Equipment</button><button data-t="items">Items</button><button data-t="skills">Skills</button><button data-t="stats">Stats</button>
+    </div>
+    <div id="invBody"></div>
+  </div>
+</div>
+<div id="bigmap" class="overlay" hidden>
+  <div class="card">
+    <div class="bar"><h2>Shape Isles</h2><button class="btn small" id="mapClose">Close (Tab)</button></div>
+    <canvas id="bigmapCv" width="900" height="820"></canvas>
+    <p class="legend"><i style="--c:#ffffff"></i>You <i style="--c:#7fdcff"></i>Gem <i style="--c:#c77dff"></i>Shrine <i style="--c:#ffb703"></i>Chest <i style="--c:#ff4d5a"></i>Enemy <i style="--c:#ffd23f"></i>Titan <i style="--c:#3a86ff"></i>Friend <i style="--c:#9fb3c2"></i>Not found yet</p>
   </div>
 </div>
 <div id="banner" hidden aria-live="polite"><small id="bnTop"></small><b id="bnMain"></b></div>

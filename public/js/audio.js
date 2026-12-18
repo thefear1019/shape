@@ -170,6 +170,21 @@ function makeSong(name, stage = 0) {
     return { id: 'menu', bpm: 92, key: 0, prog: [0, 9, 5, 7], drums: 0, pad: true, lead: null,
       arpType: 'sine', arpVol: 0.05, bass: [0, 10] };
   }
+  if (name === 'boss') {
+    // driving minor riff for the Titan fight
+    const riff = [9, null, 9, 12, null, 9, 16, null, 14, null, 12, null, 9, null, 7, null];
+    const riff2 = [5, null, 5, 9, null, 5, 12, null, 10, null, 9, null, 5, null, 4, null];
+    const riff3 = [7, null, 7, 11, null, 7, 14, null, 12, null, 11, null, 7, 9, 11, 12];
+    return { id: 'boss', bpm: 152, key: -3, prog: [9, 5, 7, 9], drums: 2, pad: false, lead: [riff, riff2, riff3, riff, riff, riff2, riff3, riff3.map((n) => (n == null ? null : n + 12))],
+      arpType: 'sawtooth', arpVol: 0.04, bass: [0, 2, 4, 6, 8, 10, 12, 14] };
+  }
+  if (name === 'victory') {
+    const a = [12, null, 16, null, 19, null, 24, null, null, null, 19, null, 24, null, null, null];
+    const b = [17, null, 21, null, 24, null, 29, null, null, null, 24, null, 21, null, null, null];
+    const c = [19, null, 23, null, 26, null, 31, null, 26, null, 23, null, 19, null, null, null];
+    const d = [24, null, null, null, 19, null, 16, null, 12, null, null, null, null, null, null, null];
+    return { id: 'victory', bpm: 128, key: 0, prog: [0, 5, 7, 0], drums: 1, pad: true, lead: [a, b, c, d], arpType: 'triangle', arpVol: 0.05, bass: [0, 6, 8] };
+  }
   // Race music: each stage gets its own key, tempo and melody; later stages are busier.
   const world = name === 'world';
   const d = world ? { seed: 101 } : STAGES[stage] ?? STAGES[0];

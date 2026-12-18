@@ -183,6 +183,12 @@ export class Game {
         if (is('reload', e.code)) cb.reload();
         if (is('prevWeapon', e.code)) cb.cycleWeapon(-1);
         if (is('nextWeapon', e.code)) cb.cycleWeapon(1);
+        if (is('potion', e.code) && !e.repeat) cb.quickPotion();
+        if (is('bomb', e.code) && !e.repeat) { const err = cb.useItem('bomb'); if (err) this.msg(err === 'You have none left' ? 'No bombs. Buy some at the shop' : err, 'bad'); }
+      }
+      if (cb && !e.repeat && (this.mode === 'play' || this.paused)) {
+        if (is('inventory', e.code)) { e.preventDefault(); this.ui.onKey?.('inventory'); }
+        if (is('map', e.code)) { e.preventDefault(); this.ui.onKey?.('map'); }
       }
     });
     addEventListener('keyup', (e) => { for (const a of MOVES) if (is(a, e.code)) this.input[a] = false; });
@@ -196,9 +202,12 @@ export class Game {
     };
     cv.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') setMouse(e); });
     cv.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0 || !this.combat) return;
-      setMouse(e); this.combat.mouse.down = true;
+      if (e.pointerType !== 'mouse' || !this.combat) return;
+      setMouse(e);
+      if (e.button === 0) this.combat.mouse.down = true;
+      else if (e.button === 2 && this.mode === 'play' && !this.paused) { e.preventDefault(); this.combat.skill(); }
     });
+    cv.addEventListener('contextmenu', (e) => { if (this.combat) e.preventDefault(); });
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
     cv.addEventListener('wheel', (e) => { if (this.combat && this.mode === 'play') { this.combat.cycleWeapon(e.deltaY > 0 ? 1 : -1); e.preventDefault(); } }, { passive: false });
     addEventListener('blur', () => { for (const k in this.input) this.input[k] = false; this.stick.x = this.stick.y = 0; });
@@ -724,7 +733,7 @@ export class Game {
     if (len > 1) { ix /= len; iz /= len; }
     if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
     const touchRun = Math.hypot(this.stick.x, this.stick.y) > 0.95;
-    const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1);
+    const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1) * (1 + (this.combat?.mod.speed || 0));
     const k = Math.min(1, dt * (p.long ? 1.5 : 14));
     if (p.pound) { p.vx = 0; p.vz = 0; }
     else {
@@ -796,10 +805,10 @@ export class Game {
         p.vy = JUMP * 0.78; p.vx = (p.vx / sp) * 13.5; p.vz = (p.vz / sp) * 13.5; p.long = true;
         sfx.longjump?.(); cb.stats.longjumps = (cb.stats.longjumps || 0) + 1;
         this.sparks(this.feet(0.05), ['#ffffff', '#ffd23f'], 12, { speed: 3, up: 1, life: 0.4, gravity: 2 });
-      } else { p.vy = JUMP; sfx.jump(); this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0'], 6, { speed: 1.6, up: 0.8, life: 0.35, gravity: 2 }); }
+      } else { p.vy = JUMP * (1 + (cb?.mod.jump || 0)); sfx.jump(); this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0'], 6, { speed: 1.6, up: 0.8, life: 0.35, gravity: 2 }); }
       p.grounded = false; p.jumpLock = true;
     } else if (pressed && moves && !p.grounded && !p.dj && !p.pound && p.y > -1.5) {
-      p.vy = JUMP * 0.95; p.dj = true; p.jumpLock = true; this.pop = 0.6;
+      p.vy = JUMP * 0.95 * (1 + (cb?.mod.jump || 0)); p.dj = true; p.jumpLock = true; this.pop = 0.6;
       sfx.djump?.(); cb.stats.djumps = (cb.stats.djumps || 0) + 1;
       this.burst(this.feet(0.1), '#ffffff');
       this.sparks(this.feet(0.1), ['#ffffff', '#7fdcff'], 10, { speed: 2.5, up: -1, life: 0.4, gravity: 2 });
@@ -1082,8 +1091,12 @@ export class Game {
       // camera: high three-quarter view that follows the player
       const c = this.camera;
       const shake = this.shake > 0 ? (this.shake -= dt, this.shake * 0.4) : 0;
-      const [up, back] = this.portrait ? [19, 14] : [15, 11.5];
-      const want = new THREE.Vector3(p.x + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + back);
+      let [up, back] = this.portrait ? [19, 14] : [15, 11.5];
+      // Longshot scope: pull back and look ahead along your aim
+      const zm = this.combat?.zoom || 0, av = this.combat?.aimVec;
+      up *= 1 + zm * 0.7; back *= 1 + zm * 0.7;
+      const ax = av ? av.dx * zm * 9 : 0, az = av ? av.dz * zm * 9 : 0;
+      const want = new THREE.Vector3(p.x + ax + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + az + back);
       c.position.lerp(want, 1 - Math.exp(-dt * 6));
       c.lookAt(c.position.x, 0, c.position.z - back - 1);
       this.sun.position.set(p.x + 10, 24, p.z + 12);

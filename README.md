@@ -27,18 +27,20 @@ One connected world of seven regions joined by bridges: the Village in the middl
 - **Everyone online shares the world**: you see other explorers walking around with name tags and can chat. Puzzles stay your own, so nobody can undo your crate bridges.
 
 ## Shape skills
-Every shape has its own skill. Press **F**, or tap **Skill**. Each shape has its own cooldown, so you can morph and chain skills together.
+Every shape has its own skill. Press **F**, **right click**, or tap **Skill**. Each shape has its own cooldown, so you can morph and chain skills together. The Skill button shows the skill's icon, its level and a cooldown bar that fills back up; it flashes when the skill is ready again.
 
-| Shape | Skill |
-|---|---|
-| Cube | **Shove**: only the Cube can push crates. F sends out a shockwave that knocks enemies back and shoves the crate in front of you. |
-| Ball | **Slide**: a fast roll that hurts enemies. Only a sliding Ball fits under low bars. |
-| Prism | **Spike burst**: spikes fly out in every direction. Passive: your bullets pierce through enemies. |
-| Star | **Star spin**: slashes everything around you and swats away shots. Only the Star can open star doors. |
-| Hex | **Shield**: blocks every hit for 3 seconds. |
-| Gem | **Blink**: teleport up to 3 cells ahead, even across gaps. |
+Each skill has **three levels**. You get one skill point per explorer level and one per **skill tome** (sold in the shop, and dropped by the Titan). Level 2 costs 1 point and level 3 costs 2 more. Spend them in the **Bag** (I) under Skills.
 
-The Cube-only crate rule applies in the arenas too. The F skills work in Shape Isles.
+| Shape | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| Cube: **Shove** (only the Cube pushes crates) | Shockwave that knocks enemies back | 28 damage and a 1.5 s stun | Quake: a 360° shockwave, 45 damage, 2 s stun |
+| Ball: **Slide** (only a sliding Ball fits under low bars) | Fast roll | Slide attack, 35 damage | Fire slide: a burning trail that scorches enemies around it |
+| Prism: **Spike burst** (bullets pierce) | 6 spikes | 10 stronger spikes | 16 spikes that explode at the end |
+| Star: **Star spin** (only the Star opens star doors) | Spin slash, swats shots away | Longer, wider, harder | Spin, then throw 6 star blades |
+| Hex: **Shield** | Block every hit for 2 s | 3 s, and shots that hit it fly back | 4 s, heal 25, then burst for 40 |
+| Gem: **Blink** | Teleport 2 cells, even over gaps | 3 cells, with a blast where you land | 4 cells, plus an exploding afterimage |
+
+The Cube-only crate rule applies in the arenas too. The skills themselves work in Shape Isles.
 
 ## Moves (Shape Isles)
 Everyone has these, in any shape:
@@ -62,19 +64,30 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 **Enemy health**: every enemy has a name tag and a health bar that changes colour as it loses health. The enemy you last hit also gets a bar at the top of the screen.
 
 ## Combat (Shape Isles)
-- **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big, tough and hit hard. They drop coins, sometimes a heart, and come back after a while.
-- **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the **shop** (B, only in Shape Village), along with ammo, medkits and Shape plating (armour). Guns have magazines, reloads and spread that grows as you keep firing.
-- **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), R to reload, Z / X or the mouse wheel to switch weapons. On a phone, Fire auto-aims at the nearest enemy.
-- **Health**: 100 HP that regenerates slowly once you're out of combat. Spikes and boulders hurt instead of sending you back. At 0 HP you're knocked out, go back to your flag and drop a little money.
-- **Treasure**: two chests worth $500 each are hidden behind the star door and the low bar in the Cube Maze.
+- **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big and tough; they wind up and **charge** when you keep your distance. They drop coins, sometimes a heart, and come back after a while.
+- **The Titan** sleeps in **Titan's Ring** in the far south-east, behind a Gem gate past the Ember Fields. It has three phases. It fires rings of orbs, leaps and slams out **shockwaves you have to jump over**, charges, and from phase 2 calls Blobs for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** charm and a skill tome. If you're knocked out or leave the ring, it heals back to full.
+- **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the shop. Guns have magazines, reloads and spread that grows as you keep firing. Your weapons sit on a **half-circle wheel** above the health bar that turns when you scroll or switch. Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
+- **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), right click (or F) for your skill, R to reload, Z / X or the mouse wheel to switch weapons, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
+- **Health**: 100 HP (more with equipment) that regenerates slowly once you're out of combat. Spikes and boulders hurt instead of sending you back. At 0 HP you're knocked out, go back to your flag and drop a little money.
+- **Treasure**: chests worth $500 each are hidden around the isles, behind the star door and the low bar in the Cube Maze, and out in the south.
+
+## Shop, inventory and equipment
+- **Shop** (B, only in Shape Village) has four tabs: Weapons (plus ammo), Equipment, Potions and Items. Ammo can't be bought when every gun is already full, so you're never charged for nothing.
+- **Equipment**: one item each for head, body, feet and charm. Items add max health, cut the damage you take, or make you faster, jump higher, hit harder, recharge skills sooner, heal over time or earn more money.
+- **Potions**: health potions, a big potion, and brews that make you faster, stronger or tougher for 30 seconds (timers show above the HUD).
+- **Items**: bombs (a 70-damage blast) and skill tomes.
+- **Bag** (I): wear or take off equipment, use items, hold a weapon, level up skills, and see all your stats.
+
+## Maps
+A round **minimap** in the top right shows the land around you, gems, shrines, chests, enemies, villagers and friends. Click it, or press **Tab**, for the whole of Shape Isles with area names. Areas you haven't found yet stay hidden. Shape Isles now has three more areas in the south: the **Whisper Woods**, the **Ember Fields** and **Titan's Ring**.
 
 ## Quests
-18 quests appear on the left, three at a time, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Bounce house*, *Leap of faith*, *Crusher*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Shield up*, *Blink of an eye*, *Brute force*, *Treasure hunter*, *Master of shapes* and *The crown*. Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+21 quests sit on the left, each with a progress bar and a money reward. They teach the skills along the way: *Say hello*, *Pest control*, *Shrine seeker*, *Gear up*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Roll with it*, *Heavy lifting*, *Turret trouble*, *Star struck*, *Collector*, *Shield up*, *Blink of an eye*, *Brute force*, *Treasure hunter*, *Master of shapes*, *Into the wild*, *Titan slayer* and *The crown*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shape Isles. Gems give 10 XP, villagers 5, new areas 20, shrines 50 and the crown 100. Levelling up sets off a banner, a fanfare and confetti.
 - **Gem combos**: grab gems within 4 seconds of each other to chain a combo. Each one rings a note higher and flies into your gem counter.
-- **Badges**: 12 to unlock, such as *Shiny!*, *Combo!*, *Master of shapes*, *Wanderer*, *Crowned*, *Flawless* (3 stars on an arena level) and *Champion*. They're saved in your browser, and the Explore card shows how many you have.
+- **Badges**: 14 to unlock, such as *Shiny!*, *Combo!*, *Giant slayer*, *Skill master*, *Master of shapes*, *Wanderer*, *Crowned*, *Flawless* (3 stars on an arena level) and *Champion*. They're saved in your browser, and the Explore card shows how many you have.
 - **Juice everywhere**: new areas get a "New area discovered" banner, and shrines and the crown set off confetti and a fanfare. Landing kicks up dust, morphing sparkles, and arena stars pop in one by one.
 
 ## How to play
@@ -138,6 +151,10 @@ public/js/game.js    Three.js scene, free movement + collisions, level objects a
 public/js/world.js   Voxel floating-island scenery built from a level map: blocks, trees, clouds, butterflies
 public/js/shapes.js  The 6 shapes: one outline drives piece, wall hole and icon
 public/js/stages.js  The level maps + parser (shared with the server)
+public/js/combat.js  Weapons, skills and skill levels, enemies, the Titan, shop purchases
+public/js/items.js   Equipment, potions and items, skill level text, inline icons
+public/js/controls.js Key bindings (two keys per action, saved in the browser)
+public/js/minimap.js Minimap and world map
 public/js/net.js     WebSocket client with auto-reconnect
 public/js/audio.js   Synth music + sound effects (no audio files)
 public/manifest.webmanifest, sw.js, icon.svg   Installable web app (PWA)

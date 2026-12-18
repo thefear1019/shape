@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CELL, SOLID, rng } from './stages.js';
 import { sfx } from './audio.js';
+import { ITEMS, SKILL_LEVELS, upgradeCost } from './items.js';
 
 const idx = (v) => Math.floor(v / CELL + 0.5);
 const key = (r, c) => r + ',' + c;
@@ -16,14 +17,6 @@ export const WEAPONS = {
   sniper:  { name: 'Longshot', price: 1100, dmg: 110, rate: 1.2, mag: 5, reserve: 20, reload: 2.6, spread: 0, kick: 0, range: 34, pierce: true },
 };
 export const WEAPON_ORDER = ['knife', 'pistol', 'shotgun', 'rifle', 'sniper'];
-export const SHOP = [
-  { id: 'shotgun', desc: '7 pellets per blast. Great up close.' },
-  { id: 'rifle', desc: 'Fully automatic. Hold to spray, mind the recoil.' },
-  { id: 'sniper', desc: 'One heavy shot that pierces every enemy in a line.' },
-  { id: 'ammo', name: 'Ammo refill', price: 150, desc: 'Fill every gun you own.' },
-  { id: 'medkit', name: 'Medkit', price: 120, desc: 'Back to full health.' },
-  { id: 'armor', name: 'Shape plating', price: 400, desc: 'Take 40% less damage from everything.' },
-];
 
 export const SKILLS = {
   cube:   { name: 'Shove', cd: 2, desc: 'Only the Cube can shove crates. {skill}: shockwave that knocks enemies back.' },
@@ -37,11 +30,13 @@ export const SKILLS = {
 export const ENEMIES = {
   blob:   { name: 'Blob', hp: 40, speed: 3.3, dmg: 12, reward: 40, r: 0.6, color: '#8ac926', aggro: 9 },
   spiker: { name: 'Spiker', hp: 60, speed: 0, dmg: 14, reward: 80, r: 0.65, color: '#9d4edd', aggro: 11, fire: 1.7 },
-  brute:  { name: 'Brute', hp: 170, speed: 2.4, dmg: 26, reward: 160, r: 0.9, color: '#e63946', aggro: 10 },
+  brute:  { name: 'Brute', hp: 260, speed: 2.5, dmg: 30, reward: 220, r: 0.9, color: '#e63946', aggro: 10, charge: true },
+  titan:  { name: 'Titan', hp: 3000, speed: 2.8, dmg: 34, reward: 2500, r: 2.0, color: '#ffb703', aggro: 40, boss: true },
 };
 const SPAWNS = {
   'Cube Maze': { blob: 4, spiker: 1 }, 'Hop Islands': { blob: 3, spiker: 2 }, 'Crate Garden': { blob: 3, spiker: 1 },
   'Spike Ruins': { blob: 3, spiker: 2, brute: 1 }, 'Sky Citadel': { blob: 2, spiker: 3, brute: 2 }, 'The Summit': { blob: 2, brute: 1 },
+  'Whisper Woods': { blob: 5, spiker: 2, brute: 1 }, 'Ember Fields': { blob: 4, spiker: 3, brute: 2 },
 };
 export const MAX_HP = 100;
 
@@ -90,7 +85,11 @@ const flat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55,
 export class Combat {
   constructor(game) {
     this.g = game;
-    this.money = 400; this.hp = MAX_HP; this.armor = false;
+    this.money = 400; this.hp = MAX_HP; this.maxHp = MAX_HP;
+    this.bag = { potion: 2, bomb: 2 }; this.gear = new Set(); this.equip = { head: null, body: null, feet: null, charm: null };
+    this.buffs = {}; this.skillLv = { cube: 1, sphere: 1, prism: 1, star: 1, hex: 1, gem: 1 }; this.tomes = 0;
+    this.fires = []; this.shots = []; this.rings = []; this.bombs = []; this.later = []; this.zoom = 0;
+    this.recalc();
     this.owned = new Set(['knife', 'pistol']);
     this.ammo = {}; for (const w of WEAPON_ORDER) if (WEAPONS[w].mag) this.ammo[w] = [WEAPONS[w].mag, WEAPONS[w].reserve];
     this.weapon = 'pistol';
@@ -113,6 +112,71 @@ export class Combat {
       new THREE.MeshBasicMaterial({ color: '#7fb8ff', transparent: true, opacity: 0.28, wireframe: false, depthWrite: false }));
     this.shieldMesh.visible = false;
     game.playerGroup.add(this.shieldMesh);
+    this.laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]),
+      new THREE.LineBasicMaterial({ color: '#ff3b3b', transparent: true, opacity: 0.55 }));
+    this.laser.visible = false;
+    this.group.add(this.laser);
+  }
+
+  // ---------- stats from equipment and potions ----------
+  recalc() {
+    const m = { hp: 0, def: 0, speed: 0, jump: 0, dmg: 0, cd: 0, regen: 0, money: 0 };
+    let keep = 1;
+    for (const id of Object.values(this.equip)) {
+      const it = id && ITEMS[id];
+      if (!it) continue;
+      for (const k of ['hp', 'speed', 'jump', 'dmg', 'cd', 'regen', 'money']) m[k] += it[k] || 0;
+      if (it.def) keep *= 1 - it.def;
+    }
+    for (const [k, b] of Object.entries(this.buffs)) if (b.t > 0) { if (k === 'def') keep *= 1 - b.amount; else m[k] += b.amount; }
+    m.def = 1 - keep;
+    m.cd = Math.min(0.6, m.cd);
+    this.mod = m;
+    this.maxHp = MAX_HP + m.hp;
+    this.hp = Math.min(this.hp, this.maxHp);
+  }
+  get armor() { return this.mod.def > 0; }
+  equipItem(id) {
+    const it = ITEMS[id];
+    if (!it || it.kind !== 'gear' || !this.gear.has(id)) return 'You do not have that';
+    this.equip[it.slot] = this.equip[it.slot] === id ? null : id;
+    this.recalc(); sfx.equip?.();
+    this.g.ui.onSave?.();
+    return null;
+  }
+  useItem(id) {
+    const it = ITEMS[id], g = this.g;
+    if (!it || !(this.bag[id] > 0)) return 'You have none left';
+    if (it.heal) {
+      if (this.hp >= this.maxHp) return 'You are already at full health';
+      this.hp = Math.min(this.maxHp, this.hp + it.heal); sfx.heal?.();
+      g.sparks(g.feet(1), ['#ff4f6d', '#ffffff'], 16, { speed: 2, up: 4, life: 0.6 });
+    } else if (it.buff) {
+      this.buffs[it.buff] = { amount: it.amount, t: it.time, max: it.time, name: it.name, color: it.color };
+      this.recalc(); sfx.heal?.();
+      g.sparks(g.feet(1), [it.color, '#ffffff'], 16, { speed: 2, up: 4, life: 0.6 });
+    } else if (id === 'bomb') {
+      if (!this.throwBomb()) return 'Cannot throw now';
+    } else if (id === 'tome') { this.tomes++; sfx.levelup?.(); }
+    this.bag[id]--;
+    if (!this.bag[id]) delete this.bag[id];
+    g.ui.onSave?.();
+    return null;
+  }
+  quickPotion() {
+    const id = ['potion', 'bigpotion'].find((k) => this.bag[k] > 0);
+    if (!id) { this.g.msg('No health potions. Buy some at the shop', 'bad'); sfx.dry?.(); return; }
+    const err = this.useItem(id);
+    if (err) this.g.msg(err, 'bad');
+  }
+  upgradeSkill(shape, avail) {
+    const lv = this.skillLv[shape];
+    if (lv >= 3) return 'Already at max level';
+    if (avail < upgradeCost(lv)) return `Needs ${upgradeCost(lv)} skill point${upgradeCost(lv) > 1 ? 's' : ''}`;
+    this.skillLv[shape] = lv + 1;
+    sfx.levelup?.(); this.g.celebrate(60);
+    this.g.ui.onSave?.();
+    return null;
   }
 
   dispose() {
@@ -122,20 +186,28 @@ export class Combat {
 
   // ---------- save ----------
   getSave() {
-    return { money: this.money, hp: Math.round(this.hp), armor: this.armor, owned: [...this.owned], ammo: this.ammo,
-      weapon: this.weapon, chests: [...this.chests], stats: this.stats };
+    return { money: this.money, hp: Math.round(this.hp), owned: [...this.owned], ammo: this.ammo,
+      weapon: this.weapon, chests: [...this.chests], stats: this.stats, bag: this.bag, gear: [...this.gear], equip: this.equip,
+      skillLv: this.skillLv, tomes: this.tomes };
   }
   restore(sv) {
     if (!sv) return;
     if (Number.isFinite(sv.money)) this.money = sv.money;
-    if (Number.isFinite(sv.hp) && sv.hp > 0) this.hp = Math.min(MAX_HP, sv.hp);
-    this.armor = !!sv.armor;
+    if (sv.bag) this.bag = { ...sv.bag };
+    for (const id of sv.gear || []) if (ITEMS[id]) this.gear.add(id);
+    if (sv.equip) for (const k in this.equip) if (sv.equip[k] && this.gear.has(sv.equip[k])) this.equip[k] = sv.equip[k];
+    if (sv.armor && !this.gear.has('plating')) { this.gear.add('plating'); this.equip.body = 'plating'; } // older saves
+    if (sv.skillLv) for (const k in this.skillLv) this.skillLv[k] = Math.min(3, Math.max(1, sv.skillLv[k] || 1));
+    this.tomes = sv.tomes || 0;
+    this.recalc();
+    if (Number.isFinite(sv.hp) && sv.hp > 0) this.hp = Math.min(this.maxHp, sv.hp);
     for (const w of sv.owned || []) if (WEAPONS[w]) this.owned.add(w);
     for (const w in sv.ammo || {}) if (this.ammo[w] && Array.isArray(sv.ammo[w])) this.ammo[w] = sv.ammo[w].slice(0, 2);
     if (this.owned.has(sv.weapon)) this.weapon = sv.weapon;
     if (sv.stats) this.stats = { ...this.stats, ...sv.stats, kills: { ...(sv.stats.kills || {}) } };
     for (const k of sv.chests || []) this.chests.add(k);
     for (const ch of this.chestObjs) if (this.chests.has(key(ch.cell.r, ch.cell.c))) this.openChestMesh(ch, true);
+    if (this.stats.titan && this.boss) { this.boss.alive = false; this.boss.g.visible = false; this.boss.respawn = Infinity; }
     this.setGun();
   }
   get kills() { return Object.values(this.stats.kills).reduce((a, b) => a + b, 0); }
@@ -175,6 +247,8 @@ export class Combat {
         }
       }
     }
+    this.boss = null;
+    if (st.boss) { this.boss = this.makeEnemy('titan', st.boss); this.enemies.push(this.boss); }
   }
 
   makeEnemy(type, cell) {
@@ -208,6 +282,13 @@ export class Combat {
       const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 8), flat('#3c2f4a'));
       barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.05, 0.6); body.add(barrel);
       eyes(1.2, 0.5, 0.9, true);
+    } else if (type === 'titan') {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, 3.2), mat); m.position.y = 1.5; body.add(m);
+      const gold = flat('#ffd23f');
+      for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 5), gold); c.position.set(-1.2 + i * 0.6, 3.4, 0); body.add(c); }
+      const band = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.35, 0.6), gold); band.position.set(0, 3.1, 0); body.add(band);
+      for (const sx of [-1, 1]) { const fist = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), flat('#e0a400')); fist.position.set(sx * 2.2, 1.2, 0.4); body.add(fist); }
+      eyes(2.0, 1.61, 3, true);
     } else {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 1.4), mat); m.position.y = 0.75; body.add(m);
       for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), flat('#fff3dc')); h.position.set(sx * 0.6, 1.7, 0); h.rotation.z = -sx * 0.4; body.add(h); }
@@ -220,7 +301,8 @@ export class Combat {
     const bg = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.16), new THREE.MeshBasicMaterial({ color: '#1b2030', transparent: true, opacity: 0.7, depthTest: false }));
     const fg = new THREE.Mesh(new THREE.PlaneGeometry(1.16, 0.11), new THREE.MeshBasicMaterial({ color: '#ff5a5f', depthTest: false }));
     fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
-    bar.add(bg, fg); bar.position.y = type === 'brute' ? 2.4 : type === 'spiker' ? 2.0 : 1.4;
+    bar.add(bg, fg); bar.position.y = type === 'titan' ? 4.6 : type === 'brute' ? 2.4 : type === 'spiker' ? 2.0 : 1.4;
+    if (type === 'titan') bar.scale.set(2.5, 1.6, 1);
     g.add(bar);
     const p = this.g.center(cell);
     g.position.set(p.x, 0, p.z);
@@ -230,7 +312,8 @@ export class Combat {
     g.add(label);
     const max = Math.round(def.hp * D().hp);
     return { type, def, hp: max, max, label, alive: true, x: p.x, z: p.z, hx: p.x, hz: p.z, g, body, bar, fg, mats: [mat],
-      kx: 0, kz: 0, flash: 0, fireT: 1 + Math.random(), respawn: 0, los: false, losT: 0, hop: Math.random() * 6, slideHit: -1, spinHit: -1 };
+      kx: 0, kz: 0, flash: 0, fireT: 1 + Math.random(), respawn: 0, los: false, losT: 0, hop: Math.random() * 6, slideHit: -1, spinHit: -1,
+      stun: 0, atkT: 3, state: null, stateT: 0, chargeT: 2 + Math.random() * 3, y: 0 };
   }
 
   // can a bullet travel through this cell?
@@ -379,24 +462,29 @@ export class Combat {
     for (const [t, e] of pierce ? hits : hits.slice(0, 1)) { this.damage(e, dmg, dx * 3, dz * 3); if (!pierce) end = t; }
     this.tracer(ox, oz, ox + dx * end, oz + dz * end, color);
     if (end === wall && wall < range) this.g.sparks(new THREE.Vector3(ox + dx * end, 0.8, oz + dz * end), ['#c9ced6', '#ffffff'], 4, { speed: 2, up: 2, life: 0.3 });
+    return { x: ox + dx * Math.max(0, end - 0.3), z: oz + dz * Math.max(0, end - 0.3) };
   }
 
-  damage(e, dmg, kx = 0, kz = 0) {
+  damage(e, dmg, kx = 0, kz = 0, stun = 0) {
     if (!e.alive) return;
     const crit = Math.random() < 0.12;
-    const d = Math.round(dmg * (crit ? 1.6 : 1));
-    e.hp -= d; e.flash = 0.12; e.kx += kx; e.kz += kz;
+    const d = Math.round(dmg * (1 + this.mod.dmg) * (crit ? 1.6 : 1));
+    e.hp -= d; e.flash = 0.12;
+    if (e.def.boss) { kx *= 0.05; kz *= 0.05; stun = Math.min(stun, 0.3); }
+    e.kx += kx; e.kz += kz; e.stun = Math.max(e.stun, stun);
     this.setBar(e);
     e.aggro = true;
     this.g.ui.onTarget?.({ name: e.def.name, hp: Math.max(0, e.hp), max: e.max, color: e.def.color });
-    const at = this.g.screenPos(new THREE.Vector3(e.x, e.type === 'brute' ? 1.8 : 1.2, e.z));
+    const at = this.g.screenPos(new THREE.Vector3(e.x, e.def.boss ? 3.5 : e.type === 'brute' ? 1.8 : 1.2, e.z));
+    if (e.def.boss) this.g.ui.onBoss?.({ name: e.def.name, hp: Math.max(0, e.hp), max: e.max, phase: this.phase(e) });
     if (e.hp <= 0) {
-      e.alive = false; e.g.visible = false; e.respawn = RESPAWN;
+      e.alive = false; e.g.visible = false; e.respawn = e.minion ? Infinity : RESPAWN;
+      if (e.def.boss) this.bossDefeated(e);
       this.stats.kills[e.type] = (this.stats.kills[e.type] || 0) + 1;
       const pos = new THREE.Vector3(e.x, 0.8, e.z);
       this.g.sparks(pos, [e.def.color, '#ffffff', '#1b2030'], e.type === 'brute' ? 50 : 30, { speed: 5, up: 6, life: 0.9 });
       this.g.burst(pos, e.def.color);
-      const reward = e.def.reward * D().money, n = Math.max(2, Math.round(reward / 20));
+      const reward = e.def.reward * D().money * (1 + this.mod.money) * (e.minion ? 0.3 : 1), n = Math.min(40, Math.max(2, Math.round(reward / 20)));
       for (let i = 0; i < n; i++) this.dropCoin(e.x, e.z, reward / n);
       if (Math.random() < 0.25) this.dropCoin(e.x, e.z, 0, true);
       sfx.kill?.();
@@ -452,15 +540,18 @@ export class Combat {
     const g = this.g, p = g.p, shape = g.shape, S = SKILLS[shape];
     if ((this.cds[shape] || 0) > 0 || g.paused || g.mode !== 'play') { if (this.cds[shape] > 0) sfx.dry?.(); return; }
     const fx = -Math.sin(p.face), fz = -Math.cos(p.face);
+    const lv = this.skillLv[shape];
     let ok = true;
     if (shape === 'cube') {
-      sfx.shove?.(); g.shake = 0.2;
+      sfx.shove?.(); g.shake = 0.2 + lv * 0.08;
+      const R = [3.2, 3.6, 4.6][lv - 1], dmg = [12, 28, 45][lv - 1], stun = [0, 1.5, 2][lv - 1];
       g.burst(new THREE.Vector3(p.x + fx, 0.5, p.z + fz), '#ffffff');
-      g.sparks(new THREE.Vector3(p.x + fx * 1.2, 0.4, p.z + fz * 1.2), ['#ffffff', '#ffd23f'], 20, { speed: 6, up: 2, life: 0.4 });
+      if (lv === 3) this.ringFx(p.x, p.z, R, '#ffd23f');
+      g.sparks(new THREE.Vector3(p.x + fx * 1.2, 0.4, p.z + fz * 1.2), ['#ffffff', '#ffd23f'], 20 + lv * 10, { speed: 6, up: 2, life: 0.4 });
       for (const e of this.enemies) {
         if (!e.alive) continue;
         const ex = e.x - p.x, ez = e.z - p.z, d = Math.hypot(ex, ez) || 1;
-        if (d < 3.2 && ((ex * fx + ez * fz) / d > 0.2 || d < 1.6)) this.damage(e, 20, (ex / d) * 14, (ez / d) * 14);
+        if (d < R + e.def.r * 0.5 && (lv === 3 || (ex * fx + ez * fz) / d > 0.2 || d < 1.6)) this.damage(e, dmg, (ex / d) * 14, (ez / d) * 14, stun);
       }
       // shove a crate right in front of you
       const r = idx(p.z + fz * 1.6), c = idx(p.x + fx * 1.6), cr = g.crateAt(r, c);
@@ -472,30 +563,40 @@ export class Combat {
       let ix = (g.input.right ? 1 : 0) - (g.input.left ? 1 : 0) + g.stick.x, iz = (g.input.down ? 1 : 0) - (g.input.up ? 1 : 0) + g.stick.y;
       const l = Math.hypot(ix, iz);
       if (l < 0.2) { ix = fx; iz = fz; } else { ix /= l; iz /= l; }
-      p.slide = 0.42; p.sdx = ix; p.sdz = iz; p.face = Math.atan2(-ix, -iz);
+      p.slide = 0.42 + (lv - 1) * 0.08; p.sdx = ix; p.sdz = iz; p.face = Math.atan2(-ix, -iz);
       this.slideId = (this.slideId || 0) + 1;
       sfx.slide?.();
     } else if (shape === 'prism') {
       sfx.burstShot?.();
-      for (let i = 0; i < 10; i++) {
-        const a = (i / 10) * Math.PI * 2;
-        this.hitscan(p.x, p.z, Math.cos(a), Math.sin(a), 8, 26, true, '#ffb703');
+      const n = [6, 10, 16][lv - 1], dmg = [18, 28, 34][lv - 1], range = [7, 8, 10][lv - 1];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const end = this.hitscan(p.x, p.z, Math.cos(a), Math.sin(a), range, dmg, true, '#ffb703');
+        if (lv === 3) this.later.push({ t: 0.08, fn: () => this.explode(end.x, end.z, 1.5, 14, '#ffb703', true) });
       }
     } else if (shape === 'star') {
-      this.spin = 0.55; this.spinId = (this.spinId || 0) + 1;
+      this.spin = [0.55, 0.8, 0.8][lv - 1]; this.spinId = (this.spinId || 0) + 1;
       sfx.spin?.();
+      if (lv === 3) this.later.push({ t: 0.7, fn: () => {
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + this.t; this.shoot(p.x, p.z, Math.cos(a), Math.sin(a), 14, 30, '#ff4fa3', 'star'); }
+        sfx.burstShot?.();
+      } });
     } else if (shape === 'hex') {
-      this.shield = 3; sfx.shield?.();
+      this.shield = [2, 3, 4][lv - 1]; sfx.shield?.();
+      if (lv === 3) { this.hp = Math.min(this.maxHp, this.hp + 25); this.shieldBurst = true; g.sparks(g.feet(1), ['#ff4f6d', '#ffffff'], 12, { speed: 2, up: 4, life: 0.5 }); }
     } else if (shape === 'gem') {
-      ok = this.blink(fx, fz);
+      const ox = p.x, oz = p.z;
+      ok = this.blink(fx, fz, [4, 6, 8][lv - 1]);
+      if (ok && lv >= 2) this.explode(p.x, p.z, 2.2, 30, '#8ac926', true);
+      if (ok && lv === 3) this.later.push({ t: 0.6, fn: () => this.explode(ox, oz, 2.6, 45, '#c7f464') });
     }
-    if (ok) { this.cds[shape] = S.cd; g.ui.onSkill?.(shape); }
+    if (ok) { this.cds[shape] = S.cd * (1 - this.mod.cd); g.ui.onSkill?.(shape); }
   }
 
-  blink(fx, fz) {
+  blink(fx, fz, maxD = 6) {
     const g = this.g, p = g.p;
     const free = (x, z) => g.cellsUnder(x, z).every(([r, c]) => !g.blocker(r, c)) && !g.isVoid(idx(z), idx(x));
-    for (let d = 6; d >= 1.5; d -= 0.5) {
+    for (let d = maxD; d >= 1.5; d -= 0.5) {
       const tx = p.x + fx * d, tz = p.z + fz * d;
       if (!free(tx, tz)) continue;
       let clear = true, gap = false;
@@ -524,12 +625,13 @@ export class Combat {
     if (this.invuln > 0 || p.slide > 0) return false;
     if (this.shield > 0) {
       this.stats.blocks++;
+      if (this.skillLv.hex >= 2 && fromX != null) this.reflectFrom = [fromX, fromZ];
       sfx.block?.();
       g.burst(new THREE.Vector3(p.x, 0.9, p.z), '#7fb8ff');
       g.ui.onSave?.();
       return false;
     }
-    const d = Math.max(1, Math.round(dmg * D().dmg * (this.armor ? 0.6 : 1)));
+    const d = Math.max(1, Math.round(dmg * D().dmg * (1 - this.mod.def)));
     this.hp -= d; this.invuln = 0.6; this.lastHurt = this.t;
     const kx = p.x - fromX, kz = p.z - fromZ, kl = Math.hypot(kx, kz) || 1;
     p.vx = (kx / kl) * 9; p.vz = (kz / kl) * 9; p.stun = 0.15;
@@ -537,7 +639,8 @@ export class Combat {
     sfx.hurt?.();
     g.ui.onHurt?.({ dmg: d, what });
     if (this.hp <= 0) {
-      this.hp = MAX_HP;
+      this.hp = this.maxHp;
+      if (this.boss?.alive && this.boss.aggro) this.resetBoss();
       this.money = Math.max(0, this.money - Math.min(100, Math.floor(this.money * 0.1)));
       for (const e of this.enemies) { e.aggro = false; e.x = e.hx; e.z = e.hz; }
       this.orbs.forEach((o) => this.group.remove(o.m)); this.orbs = [];
@@ -555,7 +658,12 @@ export class Combat {
     this.cool -= dt; for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt); this.invuln -= dt;
     this.shield = Math.max(0, this.shield - dt); this.spin = Math.max(0, this.spin - dt);
     this.bloom = Math.max(0, this.bloom - dt * 0.35);
-    if (this.t - this.lastHurt > 5 && this.hp < MAX_HP) this.hp = Math.min(MAX_HP, this.hp + dt * D().regen);
+    if (this.t - this.lastHurt > 5 && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * D().regen);
+    if (this.mod.regen && this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + dt * this.mod.regen);
+    let buffChange = false;
+    for (const k in this.buffs) { const b = this.buffs[k]; b.t -= dt; if (b.t <= 0) { delete this.buffs[k]; buffChange = true; } }
+    if (buffChange) { this.recalc(); g.msg('A potion wore off', 'info'); }
+    const wasShield = this.shield > 0;
     if (this.reloading > 0) {
       this.reloading -= dt;
       if (this.reloading <= 0) {
@@ -585,6 +693,70 @@ export class Combat {
       }
     }
 
+    // delayed skill effects
+    if (this.later.length) {
+      const due = [];
+      this.later = this.later.filter((l) => ((l.t -= dt) <= 0 ? (due.push(l), false) : true));
+      for (const l of due) l.fn();
+    }
+    // level 3 slide: leave a burning trail
+    if (p.slide > 0 && this.skillLv.sphere >= 3 && g.shape === 'sphere' && (this.fireDrop = (this.fireDrop || 0) - dt) <= 0) {
+      this.fireDrop = 0.06;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff8f3f' : '#ffd23f', transparent: true, opacity: 0.85 }));
+      m.position.set(p.x, 0.4, p.z); this.group.add(m);
+      this.fires.push({ m, x: p.x, z: p.z, t: 2.5, tick: 0 });
+    }
+    this.fires = this.fires.filter((f) => {
+      f.t -= dt; f.tick -= dt;
+      f.m.scale.setScalar(0.7 + Math.sin(this.t * 20 + f.x) * 0.15 + Math.min(1, f.t) * 0.3);
+      f.m.material.opacity = Math.min(0.85, f.t);
+      if (f.tick <= 0) {
+        f.tick = 0.4;
+        for (const e of this.enemies) if (e.alive && Math.hypot(e.x - f.x, e.z - f.z) < 1.2 + e.def.r * 0.5) this.damage(e, 8, 0, 0);
+      }
+      if (f.t <= 0) { this.group.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; }
+      return true;
+    });
+    // your thrown blades, reflected orbs
+    this.shots = this.shots.filter((o) => {
+      o.life -= dt;
+      o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt; o.m.rotation.y += dt * 18;
+      const x = o.m.position.x, z = o.m.position.z;
+      let dead = o.life <= 0 || this.bulletStops(idx(z), idx(x));
+      for (const e of this.enemies) {
+        if (dead || !e.alive || o.hit.has(e)) continue;
+        if (Math.hypot(e.x - x, e.z - z) < e.def.r + 0.35) { o.hit.add(e); this.damage(e, o.dmg, o.vx * 0.4, o.vz * 0.4); if (o.kind !== 'star') dead = true; }
+      }
+      if (dead) { this.group.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); g.sparks(o.m.position, [o.color, '#ffffff'], 6, { speed: 2, up: 2, life: 0.3 }); }
+      return !dead;
+    });
+    // hex level 2+: reflect the shot that hit your shield
+    if (this.reflectFrom) {
+      const [fx, fz] = this.reflectFrom; this.reflectFrom = null;
+      const dx = fx - p.x, dz = fz - p.z, d = Math.hypot(dx, dz) || 1;
+      this.shoot(p.x, p.z, dx / d, dz / d, 12, 40, '#7fb8ff', 'orb');
+    }
+    // hex level 3: the shield bursts when it ends
+    if (wasShield && this.shield <= 0 && this.shieldBurst) { this.shieldBurst = false; this.explode(p.x, p.z, 3, 40, '#7fb8ff'); }
+    // Titan shockwaves: jump over them
+    this.rings = this.rings.filter((rg) => {
+      rg.r += dt * rg.speed; rg.t -= dt;
+      rg.m.scale.set(rg.r, rg.r, 1); rg.m.material.opacity = Math.min(0.9, rg.t);
+      const d = Math.hypot(p.x - rg.x, p.z - rg.z);
+      if (!rg.hit && Math.abs(d - rg.r) < 0.7 && p.y < 0.7) { rg.hit = true; this.hurt(rg.dmg, rg.x, rg.z, 'Shockwave'); }
+      if (rg.t <= 0 || rg.r > rg.max) { this.group.remove(rg.m); rg.m.geometry.dispose(); rg.m.material.dispose(); return false; }
+      return true;
+    });
+    // bombs in the air
+    this.bombs = this.bombs.filter((b) => {
+      b.t += dt;
+      const k = Math.min(1, b.t / b.dur);
+      b.m.position.set(b.x0 + (b.x1 - b.x0) * k, 0.4 + Math.sin(k * Math.PI) * 3, b.z0 + (b.z1 - b.z0) * k);
+      b.m.rotation.x += dt * 8;
+      if (k >= 1) { this.group.remove(b.m); b.m.geometry.dispose(); b.m.material.dispose(); this.explode(b.x1, b.z1, 3.2, 70, '#ff8f3f'); return false; }
+      return true;
+    });
+
     // enemies
     for (const e of this.enemies) {
       if (!e.alive) {
@@ -596,23 +768,36 @@ export class Combat {
         continue;
       }
       const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
-      const aggro = e.def.aggro * D().aggro, speed = e.def.speed * D().speed;
-      if ((e.losT -= dt) <= 0) { e.losT = 0.3; e.los = d < aggro + 2 && this.lineOfSight(e.x, e.z, p.x, p.z); }
-      if (d < aggro && e.los) e.aggro = true;
-      if (Math.hypot(e.x - e.hx, e.z - e.hz) > 14 || d > 18) e.aggro = false;
+      const aggro = e.def.aggro * D().aggro;
+      let speed = e.def.speed * D().speed;
       let vx = 0, vz = 0;
-      if (speed) {
-        if (e.aggro && d > 0.3) { vx = (dx / d) * speed; vz = (dz / d) * speed; }
-        else if (!e.aggro) {
-          const hx = e.hx - e.x, hz = e.hz - e.z, hd = Math.hypot(hx, hz);
-          if (hd > 0.3) { vx = (hx / hd) * speed * 0.6; vz = (hz / hd) * speed * 0.6; }
+      e.stun = Math.max(0, e.stun - dt);
+      if (e.def.boss) {
+        [vx, vz] = this.updateBoss(e, dt, d, dx, dz);
+      } else {
+        if ((e.losT -= dt) <= 0) { e.losT = 0.3; e.los = d < aggro + 2 && this.lineOfSight(e.x, e.z, p.x, p.z); }
+        if (d < aggro && e.los) e.aggro = true;
+        if ((Math.hypot(e.x - e.hx, e.z - e.hz) > 14 || d > 18) && !e.minion) e.aggro = false;
+        // brutes charge when you keep your distance
+        if (e.def.charge && e.aggro && !e.stun) {
+          if (e.state === 'wind') { e.stateT -= dt; speed = 0; if (e.stateT <= 0) { e.state = 'charge'; e.stateT = 0.8; e.cdx = dx / (d || 1); e.cdz = dz / (d || 1); sfx.crush?.(); } }
+          else if (e.state === 'charge') { e.stateT -= dt; if (e.stateT <= 0) { e.state = null; e.chargeT = 3 + Math.random() * 2; } }
+          else if ((e.chargeT -= dt) <= 0 && d > 3 && d < 9) { e.state = 'wind'; e.stateT = 0.5; e.flash = 0.5; }
+        }
+        if (speed && !e.stun) {
+          if (e.state === 'charge') { vx = e.cdx * 11 * D().speed; vz = e.cdz * 11 * D().speed; }
+          else if (e.aggro && d > 0.3) { vx = (dx / d) * speed; vz = (dz / d) * speed; }
+          else if (!e.aggro) {
+            const hx = e.hx - e.x, hz = e.hz - e.z, hd = Math.hypot(hx, hz);
+            if (hd > 0.3) { vx = (hx / hd) * speed * 0.6; vz = (hz / hd) * speed * 0.6; }
+          }
         }
       }
       vx += e.kx; vz += e.kz;
       e.kx *= Math.exp(-dt * 6); e.kz *= Math.exp(-dt * 6);
       this.moveEnemy(e, vx * dt, vz * dt);
       // stomp: land on top of an enemy
-      const top = e.type === 'blob' ? 0.9 : 1.6, reach = e.def.r + 0.5;
+      const top = e.type === 'blob' ? 0.9 : e.def.boss ? 3.2 : 1.6, reach = e.def.r + 0.5;
       if (p.vy < -1 && p.y > top * 0.4 && p.y < top + 1.3 && d < e.def.r + 0.6) {
         this.damage(e, p.pound ? 60 : 35, 0, 0);
         p.vy = 9.5; p.dj = false; p.pound = false; p.long = false; this.invuln = Math.max(this.invuln, 0.25);
@@ -627,13 +812,15 @@ export class Combat {
         g.ui.onSave?.();
       }
       // touching you
-      if (d < reach && p.y < 1.2 && !(p.crush > 0)) {
-        if (p.slide > 0 && e.slideHit !== this.slideId) { e.slideHit = this.slideId; this.damage(e, 30, (dx / d) * -10, (dz / d) * -10); }
+      if (d < reach && p.y < 1.2 && !(p.crush > 0) && (e.y || 0) < 1) {
+        if (p.slide > 0 && this.skillLv.sphere >= 2 && e.slideHit !== this.slideId) { e.slideHit = this.slideId; this.damage(e, 35, (dx / d) * -10, (dz / d) * -10); }
+        else if (p.slide > 0) { /* level 1 slide: no hit, no harm */ }
         else if (e.def.speed && this.hurt(e.def.dmg, e.x, e.z, e.def.name)) { e.kx -= (dx / (d || 1)) * 6; e.kz -= (dz / (d || 1)) * 6; }
       }
-      if (this.spin > 0 && d < 2.6 && e.spinHit !== this.spinId) { e.spinHit = this.spinId; this.damage(e, 40, (dx / d) * -12, (dz / d) * -12); }
+      const spinR = this.skillLv.star >= 2 ? 3.2 : 2.6;
+      if (this.spin > 0 && d < spinR + e.def.r * 0.5 && e.spinHit !== this.spinId) { e.spinHit = this.spinId; this.damage(e, this.skillLv.star >= 2 ? 45 : 30, (dx / d) * -12, (dz / d) * -12); }
       // spikers shoot
-      if (e.type === 'spiker' && e.aggro && e.los && d < e.def.aggro) {
+      if (e.type === 'spiker' && e.aggro && e.los && d < e.def.aggro && !e.stun) {
         e.fireT -= dt;
         if (e.fireT <= 0) { e.fireT = e.def.fire * D().fire; this.shootOrb(e, dx / d, dz / d); }
       }
@@ -647,7 +834,7 @@ export class Combat {
       const x = o.m.position.x, z = o.m.position.z;
       let dead = o.life <= 0 || this.bulletStops(idx(z), idx(x));
       if (!dead && this.spin > 0 && Math.hypot(x - p.x, z - p.z) < 2.6) { dead = true; this.stats.blocks++; }
-      if (!dead && Math.hypot(x - p.x, z - p.z) < 0.7 && p.y < 1.5) { dead = true; this.hurt(o.dmg, x - o.vx, z - o.vz, 'Spiker'); }
+      if (!dead && Math.hypot(x - p.x, z - p.z) < (o.big ? 1 : 0.7) && p.y < 1.5) { dead = true; this.hurt(o.dmg, x - o.vx, z - o.vz, o.from || 'Spiker'); }
       if (dead) { this.group.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); g.sparks(o.m.position, ['#c77dff', '#ffffff'], 6, { speed: 2, up: 2, life: 0.3 }); }
       return !dead;
     });
@@ -669,13 +856,169 @@ export class Combat {
       m.rotation.z += dt * 6; m.rotation.y += dt * 4;
       if (c.age > 0.4 && d < 0.8) {
         this.group.remove(m); m.geometry.dispose(); m.material.dispose();
-        if (c.heart) { this.hp = Math.min(MAX_HP, this.hp + 25); sfx.heal?.(); g.ui.onMoney?.({ heal: 25, at: g.screenPos(m.position) }); }
+        if (c.heart) { this.hp = Math.min(this.maxHp, this.hp + 25); sfx.heal?.(); g.ui.onMoney?.({ heal: 25, at: g.screenPos(m.position) }); }
         else { const v = Math.round(c.value); this.money += v; sfx.coin?.(); g.ui.onMoney?.({ amount: v, at: g.screenPos(m.position) }); }
         return false;
       }
       if (c.age > 30) { this.group.remove(m); m.geometry.dispose(); m.material.dispose(); return false; }
       return true;
     });
+  }
+
+  // ---------- the Titan ----------
+  phase(e) { const f = e.hp / e.max; return f > 0.66 ? 1 : f > 0.33 ? 2 : 3; }
+  inRing() { const g = this.g; return g.stage.regionAt(idx(g.p.z), idx(g.p.x)) === "Titan's Ring"; }
+  updateBoss(e, dt, d, dx, dz) {
+    const g = this.g, p = g.p;
+    if (!e.aggro) {
+      if (this.inRing() && d < e.def.aggro) {
+        e.aggro = true; e.atkT = 2; e.state = null; e.y = 0;
+        g.ui.onBoss?.({ name: e.def.name, hp: e.hp, max: e.max, phase: this.phase(e), start: true });
+        g.msg('The Titan wakes up! Jump over its shockwaves', 'info');
+      } else {
+        const hx = e.hx - e.x, hz = e.hz - e.z, hd = Math.hypot(hx, hz);
+        return hd > 0.3 ? [(hx / hd) * 3, (hz / hd) * 3] : [0, 0];
+      }
+    }
+    if (!this.inRing()) { this.resetBoss(); return [0, 0]; }
+    const ph = this.phase(e), sp = D().speed, fast = 1 + (ph - 1) * 0.25;
+    if (ph !== e.lastPhase) {
+      if (e.lastPhase) { g.msg(ph === 2 ? 'The Titan is angry! It calls for help' : 'The Titan is furious!', 'bad'); g.shake = 0.5; sfx.pound?.(); e.atkT = 1; }
+      e.lastPhase = ph;
+    }
+    e.face = Math.atan2(dx, dz);
+    if (e.stun > 0) return [0, 0];
+    // in the middle of an attack
+    if (e.state === 'slam') {
+      e.stateT -= dt;
+      const k = 1 - e.stateT / 0.9; e.y = Math.sin(Math.min(1, k) * Math.PI) * 4;
+      if (e.stateT <= 0) {
+        e.y = 0; e.state = null; e.atkT = (2.4 - ph * 0.35) / fast;
+        g.shake = 0.6; sfx.pound?.(); g.burst(new THREE.Vector3(e.x, 0.3, e.z), '#ffd23f');
+        const n = ph === 3 ? 3 : ph === 2 ? 2 : 1;
+        for (let i = 0; i < n; i++) this.later.push({ t: i * 0.55, fn: () => this.ringWave(e.x, e.z, 7 + ph, 15, e.def.dmg * 0.8) });
+        if (d < 3) this.hurt(e.def.dmg, e.x, e.z, 'Titan');
+      }
+      return [0, 0];
+    }
+    if (e.state === 'wind') { e.stateT -= dt; e.body.rotation.z = Math.sin(this.t * 40) * 0.05; if (e.stateT <= 0) { e.body.rotation.z = 0; e.state = 'charge'; e.stateT = 1.0; e.cdx = dx / (d || 1); e.cdz = dz / (d || 1); sfx.crush?.(); } return [0, 0]; }
+    if (e.state === 'charge') {
+      e.stateT -= dt;
+      if (e.stateT <= 0) { e.state = null; e.atkT = 1.6 / fast; }
+      return [e.cdx * 13 * sp * fast, e.cdz * 13 * sp * fast];
+    }
+    e.atkT -= dt;
+    if (e.atkT <= 0) {
+      const opts = ['volley', 'slam', 'charge'];
+      if (ph >= 2 && this.enemies.filter((m) => m.minion && m.alive).length < 3) opts.push('summon');
+      let pick = opts[Math.floor(Math.random() * opts.length)];
+      if (pick === e.lastAtk) pick = opts[(opts.indexOf(pick) + 1) % opts.length];
+      e.lastAtk = pick;
+      if (pick === 'volley') {
+        const n = 10 + ph * 4, waves = ph;
+        for (let w = 0; w < waves; w++) this.later.push({ t: w * 0.45, fn: () => {
+          if (!e.alive) return;
+          for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + w * 0.2; this.shootOrb(e, Math.cos(a), Math.sin(a), { speed: 7, dmg: e.def.dmg * 0.6, color: '#ffb703', from: 'Titan', big: true }); }
+        } });
+        e.atkT = (2.6 - ph * 0.3) / fast;
+      } else if (pick === 'slam') { e.state = 'slam'; e.stateT = 0.9; }
+      else if (pick === 'charge') { e.state = 'wind'; e.stateT = 0.55; e.flash = 0.55; }
+      else {
+        for (let i = 0; i < 3; i++) {
+          const a = Math.random() * Math.PI * 2, cell = { r: idx(e.z + Math.sin(a) * 3), c: idx(e.x + Math.cos(a) * 3) };
+          if (!this.enemyCanEnter(cell.r, cell.c)) continue;
+          const m = this.makeEnemy('blob', cell); m.minion = true; m.aggro = true; m.respawn = Infinity;
+          this.enemies.push(m);
+          g.sparks(new THREE.Vector3(m.x, 0.6, m.z), ['#8ac926', '#ffffff'], 14, { speed: 3, up: 4, life: 0.5 });
+        }
+        sfx.shield?.();
+        e.atkT = 2 / fast;
+      }
+    }
+    // stomp towards you, but keep a little distance
+    const speed = e.def.speed * sp * fast;
+    return d > 3.5 ? [(dx / d) * speed, (dz / d) * speed] : [0, 0];
+  }
+  resetBoss() {
+    const e = this.boss;
+    if (!e) return;
+    e.aggro = false; e.state = null; e.y = 0; e.lastPhase = 0; e.hp = e.max; e.x = e.hx; e.z = e.hz; this.setBar(e);
+    this.clearMinions();
+    this.g.ui.onBoss?.(null);
+  }
+  clearMinions() {
+    for (const m of this.enemies) if (m.minion) { this.group.remove(m.g); m.alive = false; }
+    this.enemies = this.enemies.filter((m) => !m.minion);
+    this.rings.forEach((rg) => { this.group.remove(rg.m); rg.m.geometry.dispose(); }); this.rings = [];
+  }
+  bossDefeated(e) {
+    const g = this.g;
+    e.respawn = Infinity;
+    this.stats.titan = (this.stats.titan || 0) + 1;
+    this.later.push({ t: 0.1, fn: () => this.clearMinions() });
+    for (const o of this.orbs) this.group.remove(o.m); this.orbs = [];
+    for (let i = 0; i < 4; i++) this.later.push({ t: i * 0.25, fn: () => this.explode(e.x + (Math.random() - 0.5) * 3, e.z + (Math.random() - 0.5) * 3, 0, 0, '#ffd23f', true) });
+    let gift = '';
+    if (!this.gear.has('titancrown')) {
+      this.gear.add('titancrown'); gift = ' You got the Titan crown!';
+      if (!this.equip.charm) { this.equip.charm = 'titancrown'; this.recalc(); }
+    }
+    this.tomes++;
+    g.celebrate(200); g.shake = 0.8;
+    g.ui.onBossDefeated?.({ gift: 'Titan crown + skill tome' });
+    g.msg('You beat the Titan!' + gift + ' +1 skill point', 'good');
+  }
+  ringWave(x, z, max, speed, dmg) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 6, 48), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.25, z); this.group.add(m);
+    this.rings.push({ m, x, z, r: 0.5, max: max * 2.2, speed, dmg, t: 3, hit: false });
+  }
+
+  // ---------- skill effects ----------
+  ringFx(x, z, R, color) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 6, 40), new THREE.MeshBasicMaterial({ color, transparent: true }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.3, z); m.scale.setScalar(0.3);
+    this.group.add(m);
+    this.fx.push({ m, life: 0.35, max: 0.35, grow: R * 2.6 });
+  }
+  explode(x, z, r, dmg, color, small = false) {
+    const g = this.g, pos = new THREE.Vector3(x, 0.6, z);
+    g.burst(pos, color);
+    g.sparks(pos, [color, '#ffffff', '#ffd23f'], small ? 12 : 26, { speed: small ? 3 : 6, up: 4, life: 0.5 });
+    if (!small) { g.shake = Math.max(g.shake, 0.25); sfx.pound?.(); }
+    if (r > 0) this.ringFx(x, z, r, color);
+    if (!dmg) return;
+    for (const e of this.enemies) {
+      if (!e.alive) continue;
+      const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz) || 1;
+      if (d < r + e.def.r * 0.5) this.damage(e, dmg, (dx / d) * 8, (dz / d) * 8);
+    }
+  }
+  shoot(x, z, dx, dz, speed, dmg, color, kind) {
+    const geo = kind === 'star' ? new THREE.OctahedronGeometry(0.3, 0) : new THREE.SphereGeometry(0.24, 10, 8);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }));
+    m.position.set(x + dx * 0.6, 0.9, z + dz * 0.6); if (kind === 'star') m.scale.set(1.4, 0.4, 1.4);
+    this.group.add(m);
+    this.shots.push({ m, vx: dx * speed, vz: dz * speed, life: 1.6, dmg, color, kind, hit: new Set() });
+  }
+  throwBomb() {
+    const g = this.g, p = g.p;
+    if (g.paused || g.mode !== 'play') return false;
+    let tx, tz;
+    const { dx, dz } = this.aim();
+    if (this.mouse.on && this.g.t - this.mouse.at < 4) {
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(this.mouse.x, this.mouse.y), g.camera);
+      const hit = new THREE.Vector3();
+      if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit)) { tx = hit.x; tz = hit.z; }
+    }
+    if (tx == null) { tx = p.x + dx * 7; tz = p.z + dz * 7; }
+    let ddx = tx - p.x, ddz = tz - p.z; const dd = Math.hypot(ddx, ddz);
+    if (dd > 10) { tx = p.x + (ddx / dd) * 10; tz = p.z + (ddz / dd) * 10; }
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), new THREE.MeshStandardMaterial({ color: '#2b2f3a', emissive: '#ff5a1f', emissiveIntensity: 0.3 }));
+    this.group.add(m);
+    this.bombs.push({ m, x0: p.x, z0: p.z, x1: tx, z1: tz, t: 0, dur: 0.7 });
+    sfx.slash?.();
+    return true;
   }
 
   moveEnemy(e, mx, mz) {
@@ -688,11 +1031,13 @@ export class Combat {
     if (ok(e.x, e.z + mz)) e.z += mz; else e.kz = 0;
   }
 
-  shootOrb(e, dx, dz) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), new THREE.MeshBasicMaterial({ color: '#c77dff' }));
-    m.position.set(e.x + dx * 0.8, 1.05, e.z + dz * 0.8);
+  shootOrb(e, dx, dz, o = {}) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(o.big ? 0.36 : 0.22, 12, 8), new THREE.MeshBasicMaterial({ color: o.color || '#c77dff' }));
+    const off = e.def.r * 0.8 + 0.3;
+    m.position.set(e.x + dx * off, o.big ? 1.2 : 1.05, e.z + dz * off);
     this.group.add(m);
-    this.orbs.push({ m, vx: dx * 7.5, vz: dz * 7.5, life: 3, dmg: e.def.dmg });
+    const sp = o.speed || 7.5;
+    this.orbs.push({ m, vx: dx * sp, vz: dz * sp, life: 3.5, dmg: o.dmg || e.def.dmg, from: o.from, big: o.big });
     sfx.enemyShot?.();
   }
 
@@ -732,14 +1077,27 @@ export class Combat {
     if (this.shield > 0) { this.shieldMesh.rotation.y += dt * 2; this.shieldMesh.material.opacity = 0.2 + Math.sin(now * 12) * 0.06 + (this.shield < 0.8 ? Math.sin(now * 40) * 0.1 : 0); }
     if (this.spin > 0) g.pieceGroup.rotation.y += dt * 30;
     if (p.slide > 0) g.pieceGroup.rotation.x -= dt * 25; else g.pieceGroup.rotation.x *= 0.7;
-    if (this.invuln > 0 && this.hp < MAX_HP) g.pieceGroup.visible = Math.floor(now * 20) % 2 === 0; else g.pieceGroup.visible = true;
+    // Longshot: hold aim to look far, with a laser sight
+    const scoped = this.weapon === 'sniper' && g.mode === 'play' && !g.paused && (this.mouse.on && this.g.t - this.mouse.at < 4 || this.aimHold > 0 || this.mouse.down || g.input.fire);
+    this.zoom += ((scoped ? 1 : 0) - this.zoom) * Math.min(1, dt * 5);
+    this.aimVec = scoped ? this.aim() : this.aimVec;
+    this.laser.visible = scoped;
+    if (scoped) {
+      const a = this.aimVec, end = this.wallDist(p.x, p.z, a.dx, a.dz, WEAPONS.sniper.range);
+      const pos = this.laser.geometry.attributes.position;
+      pos.setXYZ(0, p.x + a.dx * 0.6, p.y + 0.85, p.z + a.dz * 0.6); pos.setXYZ(1, p.x + a.dx * end, 0.85, p.z + a.dz * end);
+      pos.needsUpdate = true; this.laser.geometry.computeBoundingSphere();
+      this.laser.material.opacity = 0.35 + Math.sin(now * 10) * 0.15;
+    }
+    if (this.invuln > 0 && this.hp < this.maxHp) g.pieceGroup.visible = Math.floor(now * 20) % 2 === 0; else g.pieceGroup.visible = true;
 
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      e.g.position.set(e.x, 0, e.z);
+      e.g.position.set(e.x, e.y || 0, e.z);
       e.hop += dt * (e.aggro ? 9 : 4);
       if (e.type === 'blob') { const s = Math.abs(Math.sin(e.hop)); e.body.position.y = s * 0.35; e.body.scale.set(1 + (1 - s) * 0.15, 0.85 + s * 0.25, 1 + (1 - s) * 0.15); }
-      else if (e.type === 'brute') { e.body.position.y = Math.abs(Math.sin(e.hop * 0.7)) * 0.12; }
+      else if (e.type === 'brute') { e.body.position.y = Math.abs(Math.sin(e.hop * 0.7)) * 0.12; e.body.scale.setScalar(e.state === 'wind' ? 1.12 : 1); }
+      else if (e.type === 'titan') { e.body.position.y = Math.abs(Math.sin(e.hop * 0.4)) * 0.2; e.body.scale.setScalar(e.state === 'wind' ? 1.08 : 1); }
       else e.body.position.y = Math.sin(now * 2) * 0.05;
       if (e.face != null) {
         let dr = e.face - e.body.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
@@ -747,7 +1105,8 @@ export class Combat {
       }
       e.flash = Math.max(0, e.flash - dt);
       for (const m of e.mats) m.emissive.set(e.flash > 0 ? '#ffffff' : '#000000');
-      const near = Math.hypot(e.x - p.x, e.z - p.z) < 20;
+      if (e.stun > 0) e.body.rotation.z = Math.sin(now * 30) * 0.08; else if (e.type !== 'titan') e.body.rotation.z = 0;
+      const near = Math.hypot(e.x - p.x, e.z - p.z) < (e.def.boss ? 40 : 20);
       e.bar.visible = near; e.label.visible = near;
       e.bar.quaternion.copy(g.camera.quaternion);
     }
@@ -766,25 +1125,30 @@ export class Combat {
 
   hud() {
     const W = WEAPONS[this.weapon], a = this.ammo[this.weapon];
-    return { hp: Math.ceil(this.hp), max: MAX_HP, money: this.money, armor: this.armor, weapon: this.weapon, name: W.name,
-      mag: a ? a[0] : null, reserve: a ? a[1] : null, reloading: this.reloading > 0,
-      skill: SKILLS[this.g.shape].name, cd: this.cds[this.g.shape] || 0, cdMax: SKILLS[this.g.shape].cd, shield: this.shield, owned: [...this.owned] };
+    const sh = this.g.shape;
+    return { hp: Math.ceil(this.hp), max: this.maxHp, money: this.money, armor: this.armor, weapon: this.weapon, name: W.name,
+      mag: a ? a[0] : null, reserve: a ? a[1] : null, reloading: this.reloading > 0, shape: sh, level: this.skillLv[sh],
+      skill: SKILLS[sh].name, cd: this.cds[sh] || 0, cdMax: SKILLS[sh].cd * (1 - this.mod.cd), shield: this.shield, owned: [...this.owned],
+      potions: (this.bag.potion || 0) + (this.bag.bigpotion || 0), bombs: this.bag.bomb || 0,
+      buffs: Object.entries(this.buffs).map(([k, b]) => ({ k, name: b.name, color: b.color, t: b.t, max: b.max })) };
   }
 
   // ---------- shop ----------
+  ammoFull() { return [...this.owned].every((w) => !WEAPONS[w].mag || (this.ammo[w][0] >= WEAPONS[w].mag && this.ammo[w][1] >= WEAPONS[w].reserve)); }
+  priceOf(id) { return WEAPONS[id] ? WEAPONS[id].price : ITEMS[id]?.price; }
   buy(id) {
-    const item = SHOP.find((s) => s.id === id);
-    if (!item) return 'Unknown item';
-    const W = WEAPONS[id], price = W ? W.price : item.price;
+    const W = WEAPONS[id], it = ITEMS[id];
+    if (!W && !it) return 'Unknown item';
+    const price = this.priceOf(id);
     if (W && this.owned.has(id)) { this.select(id); return 'Equipped'; }
-    if (id === 'armor' && this.armor) return 'You already have plating';
-    if (id === 'medkit' && this.hp >= MAX_HP) return 'You are already at full health';
+    if (it?.kind === 'gear' && this.gear.has(id)) { return this.equip[it.slot] === id ? 'Already wearing it' : (this.equipItem(id), 'Equipped'); }
+    if (id === 'ammo' && this.ammoFull()) return 'Ammo is already full';
     if (this.money < price) return 'Not enough money';
     this.money -= price; this.stats.buys++;
     if (W) { this.owned.add(id); this.ammo[id] = [W.mag, W.reserve]; this.select(id); }
     else if (id === 'ammo') { for (const w of this.owned) if (WEAPONS[w].mag) this.ammo[w] = [WEAPONS[w].mag, WEAPONS[w].reserve]; }
-    else if (id === 'medkit') this.hp = MAX_HP;
-    else if (id === 'armor') this.armor = true;
+    else if (it.kind === 'gear') { this.gear.add(id); if (!this.equip[it.slot]) { this.equip[it.slot] = id; this.recalc(); } }
+    else this.bag[id] = (this.bag[id] || 0) + 1;
     sfx.buy?.();
     this.g.ui.onSave?.();
     return null;
