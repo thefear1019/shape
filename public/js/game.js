@@ -1372,8 +1372,15 @@ export class Game {
       if (document.pointerLockElement) document.exitPointerLock();
       const tf = this.portrait ? 62 : 50;
       if (c.fov !== tf) { c.fov = tf; c.updateProjectionMatrix(); }
-      c.position.set(Math.sin(this.orbit) * 8.5, 5, Math.cos(this.orbit) * 8.5);
-      c.lookAt(0, 0.3, 0);
+      // frame the whole shape in the free part of the screen: narrow screens keep the bottom for Play
+      // and the sheets (showroomLift), so the shape moves up
+      const narrow = innerWidth <= 880, lift = narrow ? 0.35 + (this.showroomLift || 0) * 0.45 : 0;
+      this.showLift = (this.showLift ?? lift) + (lift - (this.showLift ?? lift)) * Math.min(1, dt * 6);
+      const dist = narrow ? (this.portrait ? 10.5 : 8.5) : 8.5;
+      c.position.set(Math.sin(this.orbit) * dist, 5, Math.cos(this.orbit) * dist);
+      // aim below the shape so it sits higher on screen (showLift 0.5 puts it about a quarter from the top)
+      const tilt = THREE.MathUtils.degToRad(c.fov / 2) * this.showLift, dd = Math.hypot(dist, 4.7);
+      c.lookAt(0, 0.3 - Math.tan(tilt) * dd, 0);
       this.butterflies.update(dt, now, new THREE.Vector3(0, 0, 0), 4);
     } else if (this.stage) {
       const p = this.p;

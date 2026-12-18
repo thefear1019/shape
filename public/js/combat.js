@@ -1158,7 +1158,7 @@ export class Combat {
     const W = WEAPONS[this.weapon], a = this.ammo[this.weapon];
     const sh = this.g.shape;
     return { hp: Math.ceil(this.hp), max: this.maxHp, money: this.money, armor: this.armor, weapon: this.weapon, name: W.name,
-      mag: a ? a[0] : null, reserve: a ? a[1] : null, reloading: this.reloading > 0, shape: sh, level: this.skillLv[sh],
+      mag: a ? a[0] : null, reserve: a ? a[1] : null, reloading: this.reloading > 0, reloadPct: W.reload ? 1 - this.reloading / W.reload : 1, shape: sh, level: this.skillLv[sh],
       skill: SKILLS[sh].name, cd: this.cds[sh] || 0, cdMax: SKILLS[sh].cd * (1 - this.mod.cd), shield: this.shield, owned: [...this.owned],
       potions: (this.bag.potion || 0) + (this.bag.bigpotion || 0), bombs: this.bag.bomb || 0,
       buffs: Object.entries(this.buffs).map(([k, b]) => ({ k, name: b.name, color: b.color, t: b.t, max: b.max })) };

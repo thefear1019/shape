@@ -73,6 +73,16 @@ function show(name) {
   if (!playing) { $('results').hidden = true; music.play('menu'); }
 }
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(b.dataset.back)));
+// narrow screens: Customise / More modes open as sheets over the bottom; the camera lifts your shape above them
+function menuSheet(which) {
+  $('menu').classList.toggle('sheet-custom', which === 'custom');
+  $('menu').classList.toggle('sheet-modes', which === 'modes');
+  game.showroomLift = which ? 1 : 0;
+  if (which) window.scrollTo(0, 0);
+}
+$('qpCustom').addEventListener('click', () => menuSheet('custom'));
+$('qpModes').addEventListener('click', () => menuSheet('modes'));
+document.querySelectorAll('.sheetdone').forEach((b) => b.addEventListener('click', () => menuSheet(null)));
 
 // ---------- profile editor ----------
 let colorSlot = 0;
@@ -127,6 +137,7 @@ $('pEyes').addEventListener('change', (e) => saveProfile({ eyes: e.target.checke
 // ---------- modes ----------
 document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', async () => {
   const m = b.dataset.mode;
+  menuSheet(null);
   if (m === 'solo') { renderStages(); show('stages'); return; }
   if (m === 'explore') { startExplore(); return; }
   state.wantMode = m;
@@ -736,6 +747,16 @@ function onCombat(h) {
   $('cWName').textContent = h.reloading ? 'Reloading…' : h.name;
   $('cAmmo').innerHTML = h.mag == null ? '∞' : `${h.mag}<small>/${h.reserve}</small>`;
   $('cWpn').classList.toggle('low', h.mag != null && h.mag <= Math.ceil((WEAPONS[h.weapon].mag || 1) * 0.25));
+  // reloading: a bar in the middle of the screen, the ammo counter flashes and the Fire button says so
+  const empty = h.mag === 0 && h.reserve === 0;
+  $('reload').hidden = !h.reloading && !empty;
+  $('reload').classList.toggle('out', empty && !h.reloading);
+  $('reloadTxt').textContent = h.reloading ? 'Reloading…' : 'Out of ammo! Buy more at the shop';
+  $('reloadFill').style.width = (h.reloading ? h.reloadPct * 100 : 0) + '%';
+  $('cWpn').classList.toggle('reloading', h.reloading);
+  $('cAmmo').classList.toggle('reloading', h.reloading);
+  const fb = document.querySelector('#touch .fire');
+  if (fb) { fb.textContent = h.reloading ? 'Reload' : empty ? 'Empty' : 'Fire'; fb.classList.toggle('reloading', h.reloading || empty); fb.style.setProperty('--rp', h.reloading ? h.reloadPct : 0); }
   $('cMoney').textContent = '$' + h.money;
   // skill: icon, level and cooldown bar
   const sk = h.shape + h.level;
@@ -1275,6 +1296,7 @@ function renderExploreCard() {
   $('exploreSub').textContent = sv
     ? `Lv ${levelOf(xpOf(sv))} · Shrines ${sv.shrines?.length || 0}/${totalShr} · Gems ${sv.gems?.length || 0}/${totalGems} · Badges ${badges.size}/${BADGES.length}${sv.crown ? ' · Crown found!' : ''}`
     : 'An open world of islands, shrines and secrets · everyone online shares it';
+  $('qpSub').textContent = sv ? `Continue · Lv ${levelOf(xpOf(sv))}` : 'Explore Shape Isles';
   $('resetWorld').hidden = !sv;
   $('resetWorld').textContent = 'Start a new adventure';
 }

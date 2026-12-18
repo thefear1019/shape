@@ -27,11 +27,17 @@
 <section id="menu" class="screen" hidden>
   <header class="brand">
     <h1>Shape</h1>
-    <p>Become the key. Morph to fit every wall.</p>
+    <p>Explore floating islands as your own shape.</p>
   </header>
 
+  <!-- phones and narrow windows: the character stays in view, with Play pinned at the bottom -->
+  <div class="quickplay" id="quickPlay">
+    <button class="mode explore" data-mode="explore"><b>▶ Play</b><span id="qpSub">Explore Shape Isles</span></button>
+    <div class="qrow"><button class="btn alt" id="qpCustom">Customise</button><button class="btn alt" id="qpModes">More modes</button></div>
+  </div>
+
   <div class="card profile">
-    <h2>Your shape</h2>
+    <div class="sheethead"><h2>Your shape</h2><button class="btn small sheetdone" data-sheet="">Done</button></div>
     <label class="field">Name <input id="pName" maxlength="16" autocomplete="off" spellcheck="false"></label>
     <span class="lbl">Character</span>
     <div class="chips" id="pShapes"></div>
@@ -46,7 +52,7 @@
   </div>
 
   <div class="card modes">
-    <h2>Play</h2>
+    <div class="sheethead"><h2>Play</h2><button class="btn small sheetdone" data-sheet="">Done</button></div>
     <button class="mode explore" data-mode="explore"><b id="exploreTitle">Explore Shape Isles</b><span id="exploreSub">An open world of islands, shrines and secrets · everyone online shares it</span></button>
     <div class="diffrow"><span class="lbl">Difficulty</span><div class="seg" id="diffMenu"></div></div>
     <button class="linkbtn" id="resetWorld" hidden>Start a new adventure</button>
@@ -137,6 +143,7 @@
   <canvas id="minimap" width="300" height="300" hidden title="World map (Tab)"></canvas>
   <div id="bossbar" hidden><b id="bossName">Titan</b><small id="bossPhase"></small><div class="bar"><i id="bossFill"></i></div><span id="bossHp"></span></div>
   <div id="buffs"></div>
+  <div id="reload" hidden><b id="reloadTxt">Reloading…</b><i><i id="reloadFill"></i></i></div>
   <div id="cbar" hidden>
     <div class="hp"><span class="lbl">HP</span><div class="bar"><i id="cHp"></i></div><b id="cHpN">100</b><span id="cArmor" class="tag" hidden>ARMOR</span></div>
     <button class="wpn" id="cWpn"><span id="cWName">P9 Pistol</span><b id="cAmmo">12</b></button>

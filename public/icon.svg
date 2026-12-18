@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1f7fb0"/><rect y="300" width="512" height="212" fill="#ffe3b8"/><rect x="96" y="150" width="320" height="300" rx="24" fill="#ff5a5f"/><path d="M256 205l26 53 58 8-42 41 10 58-52-27-52 27 10-58-42-41 58-8z" fill="#1f7fb0"/><rect x="0" y="440" width="512" height="72" fill="#f6f3ec"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath><g clip-path="url(#r)"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8fd0"/><stop offset=".65" stop-color="#7cc9e0"/><stop offset="1" stop-color="#bfe8f2"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#sky)"/>
+<g fill="#ffffff" opacity=".9"><ellipse cx="92" cy="128" rx="46" ry="20"/><ellipse cx="124" cy="116" rx="34" ry="24"/><ellipse cx="410" cy="96" rx="40" ry="17"/><ellipse cx="436" cy="86" rx="28" ry="20"/></g><g transform="translate(256 270) scale(1.12) translate(-256 -330)">
+<g>
+  <!-- island -->
+  <path d="M86 330 L256 415 L256 470 L86 385Z" fill="#8a5a35"/>
+  <path d="M256 415 L426 330 L426 385 L256 470Z" fill="#6e4527"/>
+  <path d="M86 330 L256 415 L256 432 L86 347Z" fill="#4fb043"/>
+  <path d="M256 415 L426 330 L426 347 L256 432Z" fill="#3f9636"/>
+  <path d="M86 330 L256 245 L426 330 L256 415Z" fill="#7ed957"/>
+  <path d="M256 470 L230 457 L238 492 L256 500Z" fill="#6e4527"/><path d="M256 470 L290 453 L274 488 L256 500Z" fill="#59381f"/>
+  <g fill="#a8ec7f"><circle cx="150" cy="336" r="5"/><circle cx="330" cy="356" r="5"/><circle cx="370" cy="320" r="4"/><circle cx="196" cy="300" r="4"/></g>
+  <!-- shadow -->
+  <ellipse cx="258" cy="360" rx="92" ry="30" fill="#000" opacity=".16"/>
+  <!-- cube hero -->
+  <path d="M171 220 L256 262.5 L256 372.5 L171 330Z" fill="#ff5a5f"/>
+  <path d="M256 262.5 L341 220 L341 330 L256 372.5Z" fill="#d9434a"/>
+  <path d="M171 220 L256 177.5 L341 220 L256 262.5Z" fill="#ff8f92"/>
+  <path d="M196 214 L240 192 L262 203 L218 225Z" fill="#fff" opacity=".45"/>
+  <g transform="translate(171 220) matrix(1 .5 0 1 0 0)">
+    <ellipse cx="26" cy="46" rx="15" ry="18" fill="#fff"/><ellipse cx="60" cy="46" rx="15" ry="18" fill="#fff"/>
+    <circle cx="30" cy="50" r="7.5" fill="#1b2030"/><circle cx="64" cy="50" r="7.5" fill="#1b2030"/>
+    <circle cx="32" cy="47" r="2.5" fill="#fff"/><circle cx="66" cy="47" r="2.5" fill="#fff"/>
+    <path d="M32 74 Q44 84 56 74" stroke="#1b2030" stroke-width="5" fill="none" stroke-linecap="round"/>
+  </g>
+  <!-- floating gem -->
+  <g transform="translate(392 196)"><path d="M0 -30 L22 -6 L0 30 L-22 -6Z" fill="#4cc9f0"/><path d="M0 -30 L22 -6 L0 -2 L-22 -6Z" fill="#9ff0ff"/><path d="M0 -2 L22 -6 L0 30Z" fill="#2ea8d0"/></g>
+</g></g></g></svg>
