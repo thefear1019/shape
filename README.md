@@ -1,6 +1,6 @@
 # Shape
 
-A 3D shape-shifting adventure on floating voxel islands. Design your own shape, then **walk freely around each level** to reach the exit portal: morph into the right shape to slip through shape gates, push crates, press buttons, hold pressure plates, jump gaps, time the spikes and dodge rolling boulders. Play solo for stars, or with friends in teams or head-to-head, with live chat.
+A 3D shape-shifting adventure on floating voxel islands. Design your own shape, then **explore Shape Isles**, a small open world: walk between islands, talk to villagers, find five shrines that each teach you a new shape, and climb to the crown at the summit. Along the way you morph into the right shape to slip through shape gates, push crates, press buttons, hold pressure plates, jump gaps, time the spikes and dodge rolling boulders. Play solo for stars, or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -16,6 +16,16 @@ Solo works by opening the page even with no server (for example from a static ho
 ## Look
 A bright voxel world: each level is a floating island of grass-topped dirt blocks with hedge walls, stone paths, trees, distant islands, clouds and butterflies, seen from a high three-quarter camera that follows you.
 
+## Explore: Shape Isles
+One connected world of seven regions joined by bridges: the Village in the middle, the Hedge Maze, the Hopping Isles, the Crate Works, the Spike Gardens, the Sky Citadel, and the Summit at the top.
+
+- You start knowing only the Cube and your own home shape. Locked shapes show as **?** on the shape bar.
+- Each **shrine** (glowing pedestal) teaches one shape: Ball, Prism, Star, Hex and Gem. The gates out of each region need the shape found there, so the world opens up as you learn.
+- **Villagers** give hints. Walk up to one and press **E** (or tap **Talk**).
+- 17 gems are hidden around the world. The crown at the Summit is the ending.
+- Progress saves on its own in your browser: position, shrines, gems, open doors and crate bridges. *Continue exploring* picks up where you left off, and *Start a new adventure* erases it (tap twice).
+- **Everyone online shares the world**: you see other explorers walking around with name tags and can chat. Puzzles stay your own, so nobody can undo your crate bridges.
+
 ## How to play
 
 | Action | Keyboard | Touch |
@@ -23,6 +33,7 @@ A bright voxel world: each level is a floating island of grass-topped dirt block
 | Walk | WASD or arrow keys | Joystick (bottom left) |
 | Jump | Space | Jump button |
 | Morph | 1–6, or Q / E to cycle | Shape bar |
+| Talk to a villager (Explore) | E | Talk button |
 | Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |
 | Chat | Enter | Chat button |
@@ -46,14 +57,15 @@ A bright voxel world: each level is a floating island of grass-topped dirt block
 Name, home shape (Cube, Ball, Prism, Star, Hex, Gem), any colour, finish (Matte, Glossy, Metal, Neon) and eyes on or off. Saved in your browser and shown to other players.
 
 ### Modes
-- **Solo**: 6 levels, from *Meadow Gates* to *Sky Citadel*. Stars: 1 for finishing, 1 for collecting every gem, 1 for beating the par time. Finishing a level unlocks the next.
+- **Explore**: the open world above, alone or alongside everyone online.
+- **Arena practice** (solo): 6 levels, from *Meadow Gates* to *Sky Citadel*. Stars: 1 for finishing, 1 for collecting every gem, 1 for beating the par time. Finishing a level unlocks the next.
 - **Competition**: up to 8 players, each in their own copy of the level, race to the portal. Points by place: 10, 8, 6, 5, 4, 3, 2, 1.
 - **Team**: Red vs Blue. **Teammates share one world**: a button, crate push or gem from one teammate happens for the whole team, and a teammate can stand on a plate to hold a door open for you. Same points; the team with more total wins. Players can switch team in the room.
 
 Create a room, share its 4-letter code (or pick it from the open-rooms list), the host picks the level and starts. Other players appear as see-through ghosts with name tags. The race ends when everyone finishes, 45 s after the first finisher, or at a time limit.
 
 ### Music
-Generated live in the browser (no audio files): a calm theme in the menus, and a race track during play. Each stage has its own key, tempo and melody, and later stages are faster and busier. Music and sound effects each have an on/off button (saved). Browsers only start audio after your first click or key press.
+Generated live in the browser (no audio files): a calm theme in the menus, a gentle wandering theme in the open world, and a race track in the arenas. Each stage has its own key, tempo and melody, and later stages are faster and busier. Music and sound effects each have an on/off button (saved). Browsers only start audio after your first click or key press.
 
 ### Chat
 - **Lobby** tab: everyone online. **Room** tab: just your room (also shows joins, leaves and finish times).

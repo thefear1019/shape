@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Shape</title>
-<meta name="claude:search" content="Shape is a 3D shape-shifting adventure game on floating voxel islands. Customise your own shape and colour, then walk freely around each level, morphing to fit through shape gates, pushing crates, pressing buttons, jumping gaps and dodging spikes and boulders to reach the exit portal. Play solo for stars, or team and competition races with live chat when run with its server. Similar to block puzzle adventure games.">
+<meta name="claude:search" content="Shape is a small open-world 3D adventure on floating voxel islands. Customise your own shape and colour, then explore a village and six islands, talk to villagers, and find shrines that teach new shapes to open shape gates, while pushing crates, pressing buttons, jumping gaps and dodging spikes and boulders. Everyone online shares the world with chat, plus team and competition races. Similar to cosy block adventure games.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f7fb0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -44,9 +44,11 @@
 
   <div class="card modes">
     <h2>Play</h2>
-    <button class="mode" data-mode="solo"><b>Solo</b><span>6 island levels · gems, puzzles and stars</span></button>
+    <button class="mode explore" data-mode="explore"><b id="exploreTitle">Explore Shape Isles</b><span id="exploreSub">An open world of islands, shrines and secrets · everyone online shares it</span></button>
+    <button class="linkbtn" id="resetWorld" hidden>Start a new adventure</button>
     <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · teammates share doors, crates and gems</span></button>
     <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races to the exit portal</span></button>
+    <button class="mode small" data-mode="solo"><b>Arena practice</b><span>Play the 6 race levels solo for stars</span></button>
     <p class="net" id="netStatus"></p>
     <div class="audio">
       <button class="btn alt small" id="musicBtn" aria-pressed="true">Music on</button>
@@ -54,13 +56,13 @@
     </div>
   </div>
 
-  <p class="keys"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Music</b> M</p>
+  <p class="keys"><b>Move</b> WASD or arrows · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E · <b>Talk</b> E · <b>Music</b> M</p>
 </section>
 
 <!-- STAGE SELECT -->
 <section id="stages" class="screen" hidden>
   <div class="panel card">
-    <div class="bar"><button class="btn alt" data-back="menu">Back</button><h2>Solo levels</h2></div>
+    <div class="bar"><button class="btn alt" data-back="menu">Back</button><h2>Arena practice</h2></div>
     <div class="grid" id="stageGrid"></div>
   </div>
 </section>
@@ -113,13 +115,14 @@
   <div class="top">
     <div class="pill"><span id="hStage"></span><b id="hTime">0.00</b></div>
     <div class="pill need" id="hNeedBox" hidden><span>Gate</span><span id="hNeed" class="ico"></span></div>
-    <div class="pill gems"><span class="ico gem-ico"></span><b id="hGems">0/0</b></div>
+    <div class="pill gems"><span class="ico gem-ico"></span><b id="hGems">0/0</b><span id="hShrBox" hidden>· Shrines <b id="hShr">0/5</b></span></div>
   </div>
   <div class="hudbtns">
     <button class="btn alt small" id="quitBtn">Quit</button>
     <button class="btn alt small" id="restartBtn">Restart</button>
     <button class="btn alt small" id="hudMusic" aria-pressed="true">Music on</button>
   </div>
+  <button class="btn" id="talkBtn" hidden>Talk (E)</button>
   <div id="shapebar"></div>
   <div id="touch">
     <div id="joy" aria-label="Move"><i></i></div>
@@ -127,6 +130,9 @@
   </div>
 </div>
 <div id="count" hidden></div>
+<div id="dialog" hidden role="dialog" aria-live="polite">
+  <div class="card"><b id="dlgWho"></b><p id="dlgText"></p><button class="btn small" id="dlgNext">Next</button></div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- RESULTS -->

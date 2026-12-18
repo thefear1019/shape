@@ -1,6 +1,6 @@
 import { Game } from './game.js';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD } from './stages.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 
@@ -24,13 +24,18 @@ let profile = store.get('shape.profile', null) || {
 const progress = store.get('shape.levels', { best: {}, stars: {}, gems: {} });
 progress.gems ||= {};
 
-const state = { screen: 'menu', solo: null, room: null, myId: null, wantMode: 'race', states: {} };
+const state = { screen: 'menu', solo: null, room: null, myId: null, wantMode: 'race', states: {}, inWorld: false };
 
 // ---------- game ----------
 let game;
 try {
   game = new Game($('view'), {
     onHud, onMessage: toast, onCount, onFinish, onShape, onNeed,
+    onNear: (on) => { $('talkBtn').hidden = !on; },
+    onTalk: (lines) => openDialog('Villager', lines),
+    onShrine, onCrown,
+    onRegion: (name) => toast(name, 'info', 1800),
+    onSave: () => saveSoon(),
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
   });
@@ -86,6 +91,7 @@ $('pEyes').addEventListener('change', (e) => saveProfile({ eyes: e.target.checke
 document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', async () => {
   const m = b.dataset.mode;
   if (m === 'solo') { renderStages(); show('stages'); return; }
+  if (m === 'explore') { startExplore(); return; }
   state.wantMode = m;
   if (!net.online && !(await connect())) {
     toast('Team and Competition need the Shape server. Run "npm start" and open it from there.', 'info', 4000);
@@ -116,12 +122,14 @@ function startSolo(i) {
   state.solo = i;
   $('hStage').textContent = STAGES[i].name;
   $('restartBtn').hidden = false;
+  resetHud();
   game.start(i, { countdown: 3 });
   music.play('race', i);
   show('game');
 }
 
 function quit() {
+  if (state.inWorld) { leaveExplore(); return; }
   if (state.room) {
     net.send('leave');
     game.clearRemotes();
@@ -137,6 +145,7 @@ function quit() {
 $('quitBtn').addEventListener('click', quit);
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (!$('dialog').hidden) { closeDialog(); return; }
   if (!$('chat').hidden) { toggleChat(false); return; }
   if (state.screen === 'game' && $('results').hidden) quit();
 });
@@ -190,19 +199,23 @@ $('shapebar').addEventListener('pointerdown', (e) => {
   if (b) { e.preventDefault(); game.morph(b.dataset.s); }
 });
 function onShape(shape) {
-  for (const b of $('shapebar').children) b.classList.toggle('on', b.dataset.s === shape);
+  for (const b of $('shapebar').children) {
+    b.classList.toggle('on', b.dataset.s === shape);
+    b.classList.toggle('locked', !!game.known && !game.known.has(b.dataset.s));
+  }
 }
 let lastNeed = null;
 function onHud(h) {
   $('hTime').textContent = fmt(h.t);
   $('hGems').textContent = `${h.gems}/${h.total}`;
+  $('hShr').textContent = `${h.shrines}/${h.shrineTotal}`;
   // a shape gate is nearby: show which shape it needs and pulse that button
   if (h.need !== lastNeed) {
     lastNeed = h.need;
     $('hNeedBox').hidden = !h.need;
     $('hNeed').innerHTML = h.need ? iconSVG(h.need, '#ffffff') : '';
   }
-  for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === h.need && b.dataset.s !== game.shape);
+  for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === h.need && b.dataset.s !== game.shape && (!game.known || game.known.has(h.need)));
 }
 function onNeed(shape) {
   for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === shape);
@@ -242,7 +255,7 @@ function toast(text, kind = 'info', ms = 1100) {
 }
 $('restartBtn').addEventListener('click', () => { if (!state.room && state.solo != null) startSolo(state.solo); });
 addEventListener('keydown', (e) => {
-  if (e.code === 'KeyR' && state.screen === 'game' && !state.room && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) startSolo(state.solo);
+  if (e.code === 'KeyR' && state.screen === 'game' && !state.room && state.solo != null && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) startSolo(state.solo);
 });
 document.querySelectorAll('#touch button').forEach((b) => {
   const set = (v) => (e) => { e.preventDefault(); game.setInput(b.dataset.in, v); b.classList.toggle('down', v); };
@@ -336,7 +349,21 @@ net.on('offline', () => {
   updateChatTabs();
   toast('Lost connection to the server. Reconnecting…', 'bad', 3000);
 });
-net.on('reconnected', () => { updateNetStatus(); toast('Back online', 'good'); });
+net.on('reconnected', () => {
+  updateNetStatus();
+  toast('Back online', 'good');
+  if (state.inWorld) { game.online = true; net.send('world', { join: true }); }
+});
+net.on('wroster', (m) => {
+  if (!state.inWorld) return;
+  const ids = new Set();
+  for (const p of m.players) {
+    if (p.id === state.myId) continue;
+    ids.add(p.id);
+    if (!game.remotes.has(p.id)) game.addRemote(p.id, p);
+  }
+  for (const id of [...game.remotes.keys()]) if (!ids.has(id)) game.removeRemote(id);
+});
 
 net.on('room', (m) => {
   const first = !state.room || state.room.code !== m.room.code;
@@ -350,11 +377,13 @@ net.on('room', (m) => {
 });
 
 net.on('start', (m) => {
+  state.inWorld = false;
   game.clearRemotes();
   state.states = {};
   for (const p of state.room.players) if (p.id !== state.myId) game.addRemote(p.id, p);
   $('hStage').textContent = STAGES[m.stage].name;
   $('restartBtn').hidden = true;
+  resetHud();
   game.start(m.stage, { online: true, shared: m.mode === 'team', countdown: 3 });
   music.play('race', m.stage);
   show('game');
@@ -449,6 +478,118 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && $('chat').hidden) { e.preventDefault(); toggleChat(true); }
 });
 
+// ---------- explore: the open world ----------
+const WORLD_KEY = 'shape.world.v1';
+const loadWorld = () => store.get(WORLD_KEY, null);
+let saveTimer = null;
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = null;
+  const sv = game.getSave();
+  if (sv) store.set(WORLD_KEY, sv);
+}
+function saveSoon() { if (!saveTimer) saveTimer = setTimeout(saveNow, 800); }
+setInterval(() => { if (state.inWorld) saveNow(); }, 5000);
+addEventListener('visibilitychange', () => { if (document.hidden && state.inWorld) saveNow(); });
+
+function renderExploreCard() {
+  const sv = loadWorld();
+  const totalGems = WORLD.map.join('').split('*').length - 1, totalShr = Object.keys(SHRINES).length;
+  $('exploreTitle').textContent = sv ? 'Continue exploring' : 'Explore Shape Isles';
+  $('exploreSub').textContent = sv
+    ? `Shrines ${sv.shrines?.length || 0}/${totalShr} · Gems ${sv.gems?.length || 0}/${totalGems}${sv.crown ? ' · Crown found!' : ''} · everyone online shares the world`
+    : 'An open world of islands, shrines and secrets · everyone online shares it';
+  $('resetWorld').hidden = !sv;
+  $('resetWorld').textContent = 'Start a new adventure';
+}
+let resetArmed = false;
+$('resetWorld').addEventListener('click', () => {
+  if (!resetArmed) { resetArmed = true; $('resetWorld').textContent = 'Tap again to erase your adventure'; setTimeout(() => { resetArmed = false; renderExploreCard(); }, 3000); return; }
+  resetArmed = false;
+  try { localStorage.removeItem(WORLD_KEY); } catch { /* ignore */ }
+  renderExploreCard();
+  toast('Fresh adventure ready', 'info');
+});
+
+function startExplore() {
+  state.inWorld = true;
+  state.solo = null;
+  game.clearRemotes();
+  game.startWorld(loadWorld(), { online: net.online });
+  if (net.online) net.send('world', { join: true });
+  else connect().then((ok) => { if (ok && state.inWorld) { game.online = true; net.send('world', { join: true }); } });
+  $('hStage').textContent = WORLD.name;
+  $('restartBtn').hidden = true;
+  $('quitBtn').textContent = 'Menu';
+  $('hShrBox').hidden = false;
+  $('hTime').hidden = true;
+  music.play('world');
+  show('game');
+  if (!loadWorld()) {
+    openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
+      'Walk with WASD or the arrow keys (or the joystick). Talk to villagers with E.',
+      'Find the five shrines to learn new shapes, and see what waits at the Summit.']);
+  }
+  saveNow();
+}
+function leaveExplore() {
+  saveNow();
+  state.inWorld = false;
+  net.send('world', { join: false });
+  game.clearRemotes();
+  closeDialog();
+  $('talkBtn').hidden = true;
+  game.showroom();
+  renderExploreCard();
+  show('menu');
+}
+const resetHud = () => { $('quitBtn').textContent = 'Quit'; $('hShrBox').hidden = true; $('hTime').hidden = false; $('talkBtn').hidden = true; };
+
+function onShrine(shape, learned) {
+  const label = SHAPE_INFO[shape].label, n = SHAPES.indexOf(shape) + 1;
+  openDialog(`Shrine of the ${label}`, learned
+    ? [`You learned the ${label}!`, `Press ${n} (or tap it on the shape bar) to morph. ${label} gates will let you through now.`]
+    : [`You already know the ${label}, but the shrine glows for you anyway.`]);
+}
+function onCrown({ gems, total, time }) {
+  const mins = Math.max(1, Math.round(time / 60));
+  openDialog('The Crown of Shape Isles', ['You reached the crown at the top of the world!',
+    `You found ${gems} of ${total} gems in about ${mins} minute${mins === 1 ? '' : 's'}.`,
+    'Shape Isles is yours to roam. Keep exploring, or race friends in Team and Competition.']);
+}
+
+// dialog box (villagers, shrines)
+let dlg = null;
+function openDialog(who, lines) {
+  dlg = { lines: lines.slice(), i: 0 };
+  game.paused = true;
+  $('dlgWho').textContent = who;
+  showLine();
+  $('dialog').hidden = false;
+  $('dlgNext').focus();
+}
+function showLine() {
+  $('dlgText').textContent = dlg.lines[dlg.i];
+  $('dlgNext').textContent = dlg.i < dlg.lines.length - 1 ? 'Next' : 'Close';
+}
+function nextLine() {
+  if (!dlg) return;
+  if (++dlg.i >= dlg.lines.length) closeDialog(); else showLine();
+}
+function closeDialog() {
+  dlg = null;
+  $('dialog').hidden = true;
+  game.paused = false;
+  for (const k in game.input) game.input[k] = false;
+}
+$('dlgNext').addEventListener('click', nextLine);
+$('talkBtn').addEventListener('click', () => game.interact());
+addEventListener('keydown', (e) => {
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (dlg && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeDialog(); return; }
+  if (dlg && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); nextLine(); return; }
+  if (e.code === 'KeyE' && state.inWorld && state.screen === 'game' && game.lv?.near) { e.stopImmediatePropagation(); game.interact(); }
+}, true);
+
 // ---------- music + sound toggles ----------
 function renderAudio() {
   for (const [id, on, word] of [['musicBtn', music.on, 'Music'], ['hudMusic', music.on, 'Music'], ['sfxBtn', sfx.on, 'Sounds']]) {
@@ -466,6 +607,7 @@ addEventListener('keydown', (e) => {
 
 // ---------- boot ----------
 renderAudio();
+renderExploreCard();
 renderProfile();
 renderShapebar();
 updateChatTabs();

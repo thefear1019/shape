@@ -3,7 +3,7 @@
 // stages stay fast. Shared textures/materials are flagged `keep` so clearing a stage
 // doesn't dispose them.
 import * as THREE from 'three';
-import { CELL, SOLID } from './stages.js';
+import { CELL, WALL, SHRINES } from './stages.js';
 
 // Deterministic 0..1 hash for per-block variation.
 export function hash(a, b, c = 0) {
@@ -98,6 +98,7 @@ export function mats() {
     leaf: std({ color: '#ffffff', flatShading: true, roughness: 0.8 }),
     rock: std({ color: '#9b958a', flatShading: true }),
     cloud: std({ color: '#ffffff', flatShading: true, roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.25 }),
+    water: keep(new THREE.MeshStandardMaterial({ color: '#3aa7e0', transparent: true, opacity: 0.85, roughness: 0.15, metalness: 0.1 })),
     crate: std({ map: crateTex(), roughness: 0.7 }),
     blockTex: blockTex(),
   };
@@ -204,15 +205,20 @@ export function buildMapScenery(st, parent) {
     if (ch === ' ') continue;
     const x = c * CELL, z = r * CELL;
     const depth = 1 + Math.min(4, dist[r][c] + (hash(r, c, 3) < 0.4 ? 1 : 0));
-    if (SOLID.has(ch)) {
+    if (ch === WALL) {
       sc.column('grass', x, CELL / 2, z, depth + 1, r * 31 + c);
-      // trees only on the outer hedges (never the near/south edge) so they don't hide the player
-      const h = hash(r, c, 11), outer = r === 0 || c === 0 || c === W - 1;
-      if (outer && r < H - 1 && h < 0.45) sc.tree(x, CELL, z, 1.3 + hash(r, c, 5) * 0.5);
-      else if (h < 0.1) sc.rock(x, CELL, z, 0.9 + hash(r, c, 6) * 0.5);
+      // trees on hedges at the island's far/side edges (never facing the camera, so they don't hide you)
+      const h = hash(r, c, 11);
+      const edge = at(r - 1, c) === ' ' || at(r, c - 1) === ' ' || at(r, c + 1) === ' ';
+      if (edge && at(r + 1, c) !== ' ' && h < 0.4) sc.tree(x, CELL, z, 1.3 + hash(r, c, 5) * 0.5);
+      else if (h < 0.08) sc.rock(x, CELL, z, 0.9 + hash(r, c, 6) * 0.5);
+    } else if (ch === '~') {
+      (sc.blocks.water ||= []).push({ x, y: -0.45, z, sx: CELL, sy: 0.5, sz: CELL });
+      sc.column('dirt', x, -CELL / 2 - CELL * 0.5, z, depth - 1, r * 31 + c);
     } else {
-      const top = ch === ',' || ch === 'S' ? 'stone' : ch === 'F' ? 'gold' : 'grass';
+      const top = ch === ',' || ch === 'S' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
       sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
+      if (ch === 'T') sc.tree(x, 0, z, 1.5 + hash(r, c, 5) * 0.4);
     }
   }
   // distant islands and clouds around the map

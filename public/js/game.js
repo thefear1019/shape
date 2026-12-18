@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
-import { buildStage, CELL, SOLID } from './stages.js';
+import { buildStage, buildWorld, CELL, SOLID } from './stages.js';
 import { sfx } from './audio.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 
@@ -182,7 +182,11 @@ export class Game {
   }
 
   morph(shape) {
-    if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom') return;
+    if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom' || this.paused) return;
+    if (this.known && !this.known.has(shape)) {
+      this.msg(`You haven't learned the ${SHAPE_INFO[shape].label} yet. Find its shrine!`, 'bad');
+      return;
+    }
     this.shape = shape;
     fillPiece(this.pieceGroup, this.profile, shape);
     this.pop = 1;
@@ -226,17 +230,73 @@ export class Game {
     this.sun.target.position.set(0, 0, 0);
   }
 
-  // opts: { online, shared (teammates share doors, crates and gems), countdown }
+  // Arena level. opts: { online, shared (teammates share doors, crates and gems), countdown }
   start(index, opts = {}) {
+    this.isWorld = false;
+    this.known = null;
+    this.load(buildStage(index), opts);
+    this.countdown = opts.countdown ?? 3;
+    this.mode = 'countdown';
+  }
+
+  // The open world. save: what startWorld/getSave stored last time (or null for a new game).
+  startWorld(save, opts = {}) {
+    this.isWorld = true;
+    const sv = save || {};
+    this.known = new Set(['cube', this.profile.shape]);
+    this.load(buildWorld(), opts);
+    const lv = this.lv;
+    // restore progress
+    if (Array.isArray(sv.crates)) sv.crates.forEach(([r, c, sunk], i) => {
+      const cr = lv.crates[i];
+      if (!cr) return;
+      cr.r = r; cr.c = c; cr.sunk = !!sunk;
+      const p = this.center(cr);
+      cr.mesh.position.set(p.x, sunk ? -1 : 0.9, p.z);
+    });
+    for (const k of sv.filled || []) lv.filled.add(k);
+    for (const k of sv.pressed || []) lv.pressed.add(k);
+    for (const k of sv.gems || []) {
+      const i = this.stage.gems.findIndex((g) => key(g.r, g.c) === k);
+      if (i >= 0) { lv.gems.add(k); this.gemObjs[i].visible = false; }
+    }
+    for (const id of sv.shrines || []) lv.shrines.add(String(id));
+    for (const sh of this.stage.shrines) if (lv.shrines.has(sh.id)) this.known.add(sh.shape);
+    for (const k of sv.talked || []) lv.talked.add(k);
+    lv.crown = !!sv.crown;
+    lv.playTime = sv.playTime || 0;
+    if (Array.isArray(sv.check)) lv.check = { r: sv.check[0], c: sv.check[1] };
+    if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
+    this.markFlag();
+    this.camera.position.set(this.p.x, 20, this.p.z + 18);
+    this.mode = 'play';
+    this.ui.onShape?.(this.shape);
+  }
+
+  // Everything needed to continue the adventure later.
+  getSave() {
+    if (!this.isWorld || !this.lv) return null;
+    const lv = this.lv;
+    return {
+      v: 1, x: +this.p.x.toFixed(2), z: +this.p.z.toFixed(2), check: [lv.check.r, lv.check.c],
+      gems: [...lv.gems], shrines: [...lv.shrines], talked: [...lv.talked], pressed: [...lv.pressed],
+      filled: [...lv.filled], crates: lv.crates.map((k) => [k.r, k.c, k.sunk ? 1 : 0]),
+      crown: lv.crown, playTime: Math.round(lv.playTime),
+    };
+  }
+
+  load(st, opts) {
     this.clearWorld();
-    const st = this.stage = buildStage(index);
+    this.stage = st;
     this.online = !!opts.online;
     this.shared = !!opts.shared;
+    this.paused = false;
     buildMapScenery(st, this.world);
     this.lv = {
       crates: st.crates.map((c) => ({ r: c.r, c: c.c, sunk: false, mesh: null, anim: null })),
-      filled: new Set(), pressed: false, held: false, gems: new Set(), check: st.start,
-      hintAt: 0, pushT: 0, door: 1, hold: 1,
+      filled: new Set(), pressed: new Set(), held: new Set(), gems: new Set(), check: st.start,
+      shrines: new Set(), talked: new Set(), crown: false, playTime: 0, region: null, near: null,
+      hintAt: 0, pushT: 0, open: new Map(),
     };
     this.buildObjects(st);
     this.shape = this.profile.shape;
@@ -245,9 +305,7 @@ export class Game {
     this.p = { x: s.x, z: s.z, y: 0, vx: 0, vz: 0, vy: 0, grounded: true, jumpLock: false, stun: 0, face: Math.PI, walk: 0 };
     this.pieceGroup.rotation.set(0, Math.PI, 0);
     this.t = 0;
-    this.countdown = opts.countdown ?? 3;
     this.lastCount = null;
-    this.mode = 'countdown';
     this.hudTimer = 0; this.netTimer = 0;
     this.camera.position.set(s.x, 20, s.z + 18);
     this.ui.onShape?.(this.shape);
@@ -289,8 +347,7 @@ export class Game {
       W.add(m);
       return m;
     };
-    this.doorObjs = st.doors.map((d) => mkDoor(d, '#e86a3a'));
-    this.holdObjs = st.holds.map((d) => mkDoor(d, '#3a86ff'));
+    this.doorObjs = [...st.doors.map((d) => ({ d, m: mkDoor(d, '#e86a3a') })), ...st.holds.map((d) => ({ d, m: mkDoor(d, '#3a86ff') }))];
     this.buttonObjs = st.buttons.map((b) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.3, 24), new THREE.MeshStandardMaterial({ color: '#e86a3a', roughness: 0.4 }));
       m.position.copy(at(b, 0.15));
@@ -368,7 +425,60 @@ export class Game {
       return m;
     });
 
-    // exit portal
+    // shrines: a stone pedestal with the shape it teaches floating in a beam of light
+    this.shrineObjs = st.shrines.map((sh) => {
+      const grp = new THREE.Group();
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 0.5, 8), new THREE.MeshStandardMaterial({ color: '#d8d2c4', roughness: 0.7 }));
+      ped.position.y = 0.25;
+      ped.castShadow = ped.receiveShadow = true;
+      const icon = new THREE.Group();
+      fillPiece(icon, { color: SHAPE_INFO[sh.shape].color, finish: 'neon', eyes: false }, sh.shape);
+      icon.position.y = 1.5;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 4, 20, 1, true),
+        new THREE.MeshBasicMaterial({ color: SHAPE_INFO[sh.shape].color, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+      beam.position.y = 2;
+      grp.add(ped, icon, beam);
+      grp.position.copy(at(sh));
+      grp.userData = { icon, beam, sh };
+      W.add(grp);
+      return grp;
+    });
+
+    // villagers: friendly shapes you can talk to
+    const villagerColors = ['#ffb703', '#8ac926', '#ff4fa3', '#3a86ff', '#1fb5a8', '#fb8500', '#c77dff', '#ff5a5f'];
+    this.npcObjs = st.npcs.map((n, i) => {
+      const grp = new THREE.Group(), body = new THREE.Group();
+      fillPiece(body, { color: villagerColors[i % villagerColors.length], finish: 'matte', eyes: true }, SHAPES[(i * 5 + 1) % SHAPES.length]);
+      body.position.y = R;
+      const bubble = labelSprite('…', '#ffd23f');
+      bubble.position.y = 2;
+      bubble.scale.set(1.2, 0.3, 1);
+      grp.add(body, bubble);
+      grp.position.copy(at(n));
+      grp.userData = { body, bubble, n };
+      W.add(grp);
+      return grp;
+    });
+
+    // cottages
+    const wallM = new THREE.MeshStandardMaterial({ map: M.blockTex, color: '#fff3dc', roughness: 0.8 });
+    const roofM = new THREE.MeshStandardMaterial({ color: '#d9534f', roughness: 0.6, flatShading: true });
+    const doorM = new THREE.MeshStandardMaterial({ color: '#7a4a28' });
+    for (const h of st.houses) {
+      const grp = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.8), wallM);
+      body.position.y = 0.7;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.55, 1.1, 4), roofM);
+      roof.position.y = 1.95; roof.rotation.y = Math.PI / 4;
+      const door = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.8), doorM);
+      door.position.set(0, 0.4, 0.91);
+      grp.add(body, roof, door);
+      grp.traverse((o) => { o.castShadow = o.receiveShadow = true; });
+      grp.position.copy(at(h));
+      W.add(grp);
+    }
+
+    // exit portal / crown
     this.portalObjs = st.finish.map((f) => {
       const grp = new THREE.Group();
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.12, 12, 40), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#ffb703', emissiveIntensity: 0.8 }));
@@ -406,9 +516,14 @@ export class Game {
     if (SOLID.has(ch)) return 'wall';
     if (this.crateAt(r, c)) return 'crate';
     if (GATES[ch]) return GATES[ch] !== this.shape ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
-    if (ch === 'D' && !lv.pressed) return 'wall';
-    if (ch === 'H' && !lv.held) return 'wall';
+    if ((ch === 'D' || ch === 'H') && !this.doorOpen(r, c)) return 'wall';
     return false;
+  }
+
+  doorOpen(r, c) {
+    const d = this.stage.doorAt.get(key(r, c));
+    if (!d) return true;
+    return d.kind === 'D' ? this.lv.pressed.has(d.link) : this.lv.held.has(d.link);
   }
 
   cellsUnder(x, z) {
@@ -436,11 +551,11 @@ export class Game {
     if (cr.anim) return false;
     const tr = cr.r + dr, tc = cr.c + dc, ch = this.stage.at(tr, tc), lv = this.lv;
     const fills = this.isVoid(tr, tc);
-    if (!fills && (SOLID.has(ch) || GATES[ch] || this.crateAt(tr, tc) || (ch === 'D' && !lv.pressed) || (ch === 'H' && !lv.held))) return false;
+    if (!fills && (SOLID.has(ch) || GATES[ch] || this.crateAt(tr, tc) || ((ch === 'D' || ch === 'H') && !this.doorOpen(tr, tc)))) return false;
     const from = [cr.r, cr.c];
     cr.anim = { from: cr.mesh.position.clone(), t: 0, sink: fills };
     cr.r = tr; cr.c = tc;
-    if (fills) { cr.sunk = true; lv.filled.add(key(tr, tc)); }
+    if (fills) { cr.sunk = true; lv.filled.add(key(tr, tc)); this.ui.onSave?.(); }
     if (!remote) {
       sfx.push?.();
       if (fills) this.msg('Crate bridge!', 'good');
@@ -449,13 +564,15 @@ export class Game {
     return true;
   }
 
-  press(remote = false) {
-    if (this.lv.pressed) return;
-    this.lv.pressed = true;
+  press(r, c, remote = false) {
+    const k = key(r, c);
+    if (this.lv.pressed.has(k)) return;
+    this.lv.pressed.add(k);
     if (!remote) {
       sfx.pass();
       this.msg('Click! A door opened', 'good');
-      if (this.shared) this.ui.onAct?.({ a: 'button' });
+      if (this.shared) this.ui.onAct?.({ a: 'button', b: [r, c] });
+      this.ui.onSave?.();
     }
   }
 
@@ -469,18 +586,45 @@ export class Game {
     if (!remote) {
       sfx.gem?.();
       if (this.shared) this.ui.onAct?.({ a: 'gem', i });
+      this.ui.onSave?.();
     }
   }
 
   // actions from teammates in a shared (team) world
   applyAct(a) {
     if (!this.lv) return;
-    if (a.a === 'button') this.press(true);
+    if (a.a === 'button' && Array.isArray(a.b)) this.press(a.b[0], a.b[1], true);
     else if (a.a === 'gem' && this.stage.gems[a.i]) this.collectGem(a.i, true);
     else if (a.a === 'push' && Array.isArray(a.f) && Array.isArray(a.to)) {
       const cr = this.crateAt(a.f[0], a.f[1]);
       if (cr) { cr.anim = null; this.tryPush(cr, a.to[0] - a.f[0], a.to[1] - a.f[1], true); }
     }
+  }
+
+  markFlag() {
+    const ck = this.lv.check;
+    for (const f of this.flagObjs) f.userData.cloth.material.color.set(f.userData.cell.r === ck.r && f.userData.cell.c === ck.c ? '#ff5a5f' : '#ffffff');
+  }
+
+  // talk to a nearby villager (E key / Talk button)
+  interact() {
+    const n = this.lv?.near;
+    if (!n || this.paused) return;
+    this.lv.talked.add(key(n.r, n.c));
+    this.ui.onTalk?.(n.lines);
+    this.ui.onSave?.();
+  }
+
+  claimShrine(sh) {
+    const lv = this.lv;
+    lv.shrines.add(sh.id);
+    const learned = !this.known.has(sh.shape);
+    this.known.add(sh.shape);
+    sfx.finish();
+    this.pop = 1;
+    this.ui.onShrine?.(sh.shape, learned);
+    this.ui.onShape?.(this.shape);
+    this.ui.onSave?.();
   }
 
   respawn(why) {
@@ -498,6 +642,7 @@ export class Game {
     // input -> velocity (camera looks north, so "up" is -z)
     let ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0) + this.stick.x;
     let iz = (inp.down ? 1 : 0) - (inp.up ? 1 : 0) + this.stick.y;
+    if (this.paused) ix = iz = 0;
     const len = Math.hypot(ix, iz);
     if (len > 1) { ix /= len; iz /= len; }
     if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
@@ -535,14 +680,14 @@ export class Game {
     // gently centre the player in a gate's opening while passing through
     const r0 = idx(p.z), c0 = idx(p.x), here = st.at(r0, c0);
     if (GATES[here] || here === 'D' || here === 'H') {
-      const g = st.gates.find((q) => q.r === r0 && q.c === c0) || st.doors.concat(st.holds).find((q) => q.r === r0 && q.c === c0);
+      const g = st.gates.find((q) => q.r === r0 && q.c === c0) || st.doorAt.get(key(r0, c0));
       const cc = this.center({ r: r0, c: c0 });
       if (g?.axis === 'z') p.x += (cc.x - p.x) * Math.min(1, dt * 8);
       else p.z += (cc.z - p.z) * Math.min(1, dt * 8);
     }
 
     // jumping and falling
-    if (inp.jump && p.grounded && !p.jumpLock) { p.vy = JUMP; p.grounded = false; p.jumpLock = true; sfx.jump(); }
+    if (inp.jump && p.grounded && !p.jumpLock && !this.paused) { p.vy = JUMP; p.grounded = false; p.jumpLock = true; sfx.jump(); }
     if (!inp.jump) p.jumpLock = false;
     p.vy -= GRAVITY * dt;
     p.y += p.vy * dt;
@@ -555,12 +700,23 @@ export class Game {
 
     // things you touch
     const low = p.y < 0.5;
-    if (low && here === 'B') this.press();
+    if (low && here === 'B') this.press(r0, c0);
     if (here === 'C' && (lv.check.r !== r0 || lv.check.c !== c0)) {
       lv.check = { r: r0, c: c0 };
-      for (const f of this.flagObjs) f.userData.cloth.material.color.set(f.userData.cell.r === r0 && f.userData.cell.c === c0 ? '#ff5a5f' : '#ffffff');
+      this.markFlag();
       sfx.pass();
       this.msg('Checkpoint!', 'good');
+      this.ui.onSave?.();
+    }
+    if (this.isWorld) {
+      const sh = st.shrines.find((q) => q.r === r0 && q.c === c0);
+      if (sh && !lv.shrines.has(sh.id)) this.claimShrine(sh);
+      // villagers within reach
+      let near = null;
+      for (const n of st.npcs) { const cc = this.center(n); if (Math.hypot(cc.x - p.x, cc.z - p.z) < 2.6) near = n; }
+      if (near !== lv.near) { lv.near = near; this.ui.onNear?.(!!near); }
+      const reg = st.regionAt(r0, c0);
+      if (reg && reg !== lv.region) { lv.region = reg; this.ui.onRegion?.(reg); }
     }
     st.gems.forEach((g, i) => {
       const c = this.center(g);
@@ -572,9 +728,13 @@ export class Game {
       if (Math.hypot(p.x - m.x, p.z - m.z) < BOULDER_R + 0.45 && p.y < 1.2) return this.respawn('Bonk! Dodge the boulders');
     }
     if (here === 'F') {
-      this.mode = 'done';
-      sfx.finish();
-      this.ui.onFinish?.({ time: this.t, index: st.index, gems: lv.gems.size, total: st.gems.length });
+      if (this.isWorld) {
+        if (!lv.crown) { lv.crown = true; sfx.finish(); this.ui.onCrown?.({ gems: lv.gems.size, total: st.gems.length, time: lv.playTime }); this.ui.onSave?.(); }
+      } else {
+        this.mode = 'done';
+        sfx.finish();
+        this.ui.onFinish?.({ time: this.t, index: st.index, gems: lv.gems.size, total: st.gems.length });
+      }
     }
   }
 
@@ -582,10 +742,10 @@ export class Game {
   updateHeld() {
     const st = this.stage, lv = this.lv;
     const on = (x, z, pl) => idx(z) === pl.r && idx(x) === pl.c;
-    lv.held = st.plates.some((pl) =>
+    lv.held = new Set(st.plates.filter((pl) =>
       lv.crates.some((k) => !k.sunk && k.r === pl.r && k.c === pl.c) ||
       (this.p && on(this.p.x, this.p.z, pl)) ||
-      (this.shared && [...this.remotes.values()].some((rm) => rm.has && on(rm.target.x, rm.target.z, pl))));
+      (this.shared && [...this.remotes.values()].some((rm) => rm.has && on(rm.target.x, rm.target.z, pl)))).map((pl) => key(pl.r, pl.c)));
   }
 
   burst(pos, color = '#ffffff') {
@@ -637,12 +797,28 @@ export class Game {
   animateLevel(dt) {
     const lv = this.lv, st = this.stage, t = this.t, now = this.clock.elapsedTime;
     this.updateHeld();
-    lv.door += ((lv.pressed ? 0 : 1) - lv.door) * Math.min(1, dt * 4);
-    lv.hold += ((lv.held ? 0 : 1) - lv.hold) * Math.min(1, dt * 6);
-    this.doorObjs.forEach((m) => { m.position.y = CELL / 2 - (1 - lv.door) * (CELL + 0.05); });
-    this.holdObjs.forEach((m) => { m.position.y = CELL / 2 - (1 - lv.hold) * (CELL + 0.05); });
-    this.buttonObjs.forEach((m) => { m.scale.y = lv.pressed ? 0.3 : 1; m.position.y = lv.pressed ? 0.05 : 0.15; });
-    this.plateObjs.forEach((m) => { m.position.y = lv.held ? 0.02 : 0.08; });
+    for (const { d, m } of this.doorObjs) {
+      const k = key(d.r, d.c), shut = this.doorOpen(d.r, d.c) ? 0 : 1;
+      const v = (lv.open.get(k) ?? shut) + (shut - (lv.open.get(k) ?? shut)) * Math.min(1, dt * 5);
+      lv.open.set(k, v);
+      m.position.y = CELL / 2 - (1 - v) * (CELL + 0.05);
+    }
+    st.buttons.forEach((b, i) => { const on = lv.pressed.has(key(b.r, b.c)), m = this.buttonObjs[i]; m.scale.y = on ? 0.3 : 1; m.position.y = on ? 0.05 : 0.15; });
+    st.plates.forEach((pl, i) => { this.plateObjs[i].position.y = lv.held.has(key(pl.r, pl.c)) ? 0.02 : 0.08; });
+    for (const g of this.shrineObjs) {
+      const done = lv.shrines.has(g.userData.sh.id);
+      g.userData.icon.rotation.y = now * 1.2;
+      g.userData.icon.position.y = 1.5 + Math.sin(now * 2) * 0.15;
+      g.userData.beam.visible = !done;
+      g.userData.icon.scale.setScalar(done ? 0.6 : 1);
+    }
+    for (const g of this.npcObjs) {
+      const { body, bubble, n } = g.userData;
+      body.position.y = R + Math.abs(Math.sin(now * 2 + n.c)) * 0.12;
+      const dx = this.p.x - g.position.x, dz = this.p.z - g.position.z;
+      if (Math.hypot(dx, dz) < 6) body.rotation.y += (Math.atan2(-dx, -dz) - body.rotation.y) * Math.min(1, dt * 4);
+      bubble.visible = !lv.talked.has(key(n.r, n.c));
+    }
     for (const cr of lv.crates) {
       const to = this.center(cr);
       if (cr.anim) {
@@ -701,6 +877,7 @@ export class Game {
         }
       } else if (this.mode === 'play') {
         this.t += dt;
+        if (this.isWorld && !this.paused) this.lv.playTime += dt;
         this.step(dt);
       }
       this.animateLevel(dt);
@@ -732,7 +909,8 @@ export class Game {
           const cc = this.center(g), d = Math.hypot(cc.x - p.x, cc.z - p.z);
           if (d < best) { best = d; need = g.shape; }
         }
-        this.ui.onHud?.({ t: this.t, gems: this.lv.gems.size, total: this.stage.gems.length, need });
+        this.ui.onHud?.({ t: this.t, gems: this.lv.gems.size, total: this.stage.gems.length, need,
+          shrines: this.lv.shrines.size, shrineTotal: this.stage.shrines.length, world: this.isWorld });
       }
       if (this.online && this.mode !== 'countdown' && (this.netTimer -= dt) <= 0) {
         this.netTimer = 1 / 15;

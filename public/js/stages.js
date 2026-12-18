@@ -8,12 +8,15 @@
 //   P  pressure plate (held by a crate or a player) -> opens H doors while held
 //   X  crate: push it by walking into it; push it into a hole to make a bridge
 //   ^  spikes (go up and down)   M  boulder rolling left-right   N  boulder rolling up-down
+// (Doors open from their nearest button/plate, so one map can hold several puzzles.)
 // Each level map is checked by a solver to be finishable with every gem reachable.
 
 export const SHAPES = ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'];
 export const CELL = 2;
+export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
-export const SOLID = new Set(['#', 'T']);
+export const SOLID = new Set(['#', 'T', 'R', '~', 'n']); // you can't walk into these
+export const WALL = '#';
 
 // Small seeded PRNG (used for music and decoration).
 export function rng(seed) {
@@ -145,12 +148,16 @@ export const STAGES = [
   },
 ];
 
-export function buildStage(i) {
-  const d = STAGES[i];
+export function buildStage(i) { return parseMap(STAGES[i], i); }
+export function buildWorld() { return parseMap(WORLD, -1); }
+
+// Turns a text map into lists of things. Doors link to their nearest button (D)
+// or pressure plate (H), so a big map can hold several separate puzzles.
+export function parseMap(d, index) {
   const rows = d.map, H = rows.length, W = rows[0].length;
   const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
-  const st = { index: i, def: d, W, H, at, start: null, finish: [], gates: [], doors: [], holds: [], buttons: [],
-    plates: [], crates: [], gems: [], checks: [], spikes: [], movers: [] };
+  const st = { index, def: d, W, H, at, start: null, finish: [], gates: [], doors: [], holds: [], buttons: [],
+    plates: [], crates: [], gems: [], checks: [], spikes: [], movers: [], shrines: [], npcs: [], houses: [], doorAt: new Map() };
   const roll = (ch) => !SOLID.has(ch) && ch !== ' ' && !GATE_SHAPE[ch] && ch !== 'D' && ch !== 'H';
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = at(r, c), cell = { r, c };
@@ -169,6 +176,9 @@ export function buildStage(i) {
     else if (ch === '*') st.gems.push(cell);
     else if (ch === 'C') st.checks.push(cell);
     else if (ch === '^') st.spikes.push(cell);
+    else if (ch === 'n') st.npcs.push({ ...cell, lines: d.npcs?.[r + ',' + c] || ['Hello!'] });
+    else if (ch === 'R') st.houses.push(cell);
+    else if (SHRINES[ch]) st.shrines.push({ ...cell, id: ch, shape: SHRINES[ch] });
     else if (ch === 'M' || ch === 'N') {
       const [dr, dc] = ch === 'M' ? [0, 1] : [1, 0];
       let a = 0, b = 0;
@@ -177,6 +187,11 @@ export function buildStage(i) {
       st.movers.push({ ...cell, axis: ch === 'M' ? 'x' : 'z', from: -a, to: b });
     }
   }
+  const nearest = (list, cell) => list.reduce((best, x) =>
+    (!best || Math.abs(x.r - cell.r) + Math.abs(x.c - cell.c) < Math.abs(best.r - cell.r) + Math.abs(best.c - cell.c) ? x : best), null);
+  for (const dr of st.doors) { const b = nearest(st.buttons, dr); dr.link = b ? b.r + ',' + b.c : null; dr.kind = 'D'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
+  for (const dr of st.holds) { const p = nearest(st.plates, dr); dr.link = p ? p.r + ',' + p.c : null; dr.kind = 'H'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
+  st.regionAt = (r, c) => d.regions?.find((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1)?.name || null;
   return st;
 }
 
@@ -187,3 +202,95 @@ export function starsFor(i, time, gems, total) {
 
 // Fastest believable time (the server rejects anything quicker).
 export function minTime(i) { return STAGES[i].par * 0.12; }
+
+// ---------- Shape Isles: the open world ----------
+// Same legend as the arena maps, plus:
+//   T tree   R house   ~ pond   n villager (talk to them)
+//   1-5 shrines: each teaches a new shape (1 ball, 2 prism, 3 star, 4 hex, 5 gem)
+//   F the crown at the Summit (the end of the adventure)
+// Checked by a solver: all shrines, the crown and every gem can be reached in order.
+export const WORLD = {
+  name: 'Shape Isles', seed: 101,
+  map: [
+      "                                               ",
+      " #############                  #############  ",
+      " #*...4.....*#                  #*....5....*#  ",
+      " #...........#    ##########    #...........#  ",
+      " #M..........#    #...F....#    ######D######  ",
+      " #^^^^^^^^^^^#    #.*....*.#    #...........#  ",
+      " #...........#    #..,,,,..#    #M..........#  ",
+      " #..........M#    #..,..,..#    #....^^^....#  ",
+      " #.....C.....#    #..,,,,..#    #.B.......*.#  ",
+      " #..^^...^^..#    #........#    ##s####.....#  ",
+      " #....n......#    #......n.#    #.....#..n..#  ",
+      " #...........#    ####g#####    #.*...#.....#  ",
+      " #####s#######        ,         #######h#####  ",
+      "      ,               ,                ,       ",
+      "      ,               ,                ,       ",
+      " #####.######         ,          ######.###### ",
+      " #....,....*#   ######.#######   #.*...2....*# ",
+      " #..3.,.....#   #..T.....T...#   #...........# ",
+      " #####H######   #.R..,,,,..R.#   #### ######## ",
+      " #....,.....#   #....,..,....#   #....C......# ",
+      " #.X..P..*..#   #.n..,~~,..*.#   #...........# ",
+      " #....,.....#   #....,~~,.....,,,o...........# ",
+      " ####...#####   #.C..,,,,..n.#   #...........# ",
+      " ####   #####   #....S.......#   ######## #### ",
+      " ####   #####   #.R........R.#   #.n.....,...# ",
+      " #.....X....#   #..T.....T...#   #..  ...,.*.# ",
+      " #*.........p,,,.............#   #..  ...,...# ",
+      " #..n.,.....#   #######.######   #...........# ",
+      " ############          ,         ############# ",
+      "                       ,                       ",
+      "                       ,                       ",
+      "                 ######.#####                  ",
+      "                 #....c.....#                  ",
+      "                 #.##.#####.#                  ",
+      "                 #.#*.#...#.#                  ",
+      "                 #.#.##.#.#.#                  ",
+      "                 #.#....#.c.#                  ",
+      "                 #.####.#.#.#                  ",
+      "                 #....#.#.#*#                  ",
+      "                 #.n..#.1.#.#                  ",
+      "                 ############                  ",
+      "                                               ",
+  ],
+  regions: [{"name": "Shape Village", "r0": 16, "c0": 16, "r1": 27, "c1": 29}, {"name": "Cube Maze", "r0": 31, "c0": 17, "r1": 40, "c1": 28}, {"name": "Hop Islands", "r0": 15, "c0": 33, "r1": 28, "c1": 45}, {"name": "Crate Garden", "r0": 15, "c0": 1, "r1": 28, "c1": 12}, {"name": "Spike Ruins", "r0": 1, "c0": 1, "r1": 12, "c1": 13}, {"name": "Sky Citadel", "r0": 1, "c0": 32, "r1": 12, "c1": 44}, {"name": "The Summit", "r0": 3, "c0": 18, "r1": 11, "c1": 27}],
+  npcs: {
+  "20,18": [
+    "Welcome to Shape Isles, traveller!",
+    "Every island has a shrine, and each shrine teaches you a new shape.",
+    "Shape gates only open for the right shape. Press 1 to 6 to morph into shapes you know.",
+    "Start with the Cube Maze, over the bridge to the south."
+  ],
+  "22,27": [
+    "The Ball gate to the east leads to Hop Islands.",
+    "If you fall off, you'll pop back at the last flag you touched."
+  ],
+  "39,19": [
+    "The shrine is in the heart of the maze.",
+    "Cube gates are easy: you already know the Cube!"
+  ],
+  "24,35": [
+    "Hop Islands! Press Space to jump a one-block gap.",
+    "The Prism shrine is on the northern island."
+  ],
+  "27,4": [
+    "Walk into a crate to push it. A crate in a hole makes a bridge.",
+    "A crate on the blue plate holds the blue door open."
+  ],
+  "10,6": [
+    "Spikes rise in waves, and they peek out just before they do.",
+    "Boulders roll back and forth. Stay out of their lane.",
+    "The Hex shrine waits at the top."
+  ],
+  "10,41": [
+    "Step on the orange button to open the orange door.",
+    "Something sparkles behind the Star gate..."
+  ],
+  "10,25": [
+    "You climbed all the way to the Summit!",
+    "The crown is just ahead. Go on, it's yours."
+  ]
+},
+};

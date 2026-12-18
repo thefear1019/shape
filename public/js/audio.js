@@ -110,9 +110,10 @@ function makeSong(name, stage = 0) {
       arpType: 'sine', arpVol: 0.05, bass: [0, 10] };
   }
   // Race music: each stage gets its own key, tempo and melody; later stages are busier.
-  const d = STAGES[stage] ?? STAGES[0];
+  const world = name === 'world';
+  const d = world ? { seed: 101 } : STAGES[stage] ?? STAGES[0];
   const r = rng(d.seed * 31 + 5);
-  const level = stage / Math.max(1, STAGES.length - 1); // 0..1
+  const level = world ? 0.15 : stage / Math.max(1, STAGES.length - 1); // 0..1
   const prog = [[0, 7, 9, 5], [9, 5, 0, 7], [0, 5, 9, 7], [0, 9, 2, 7]][stage % 4];
   const lead = [];
   for (let bar = 0; bar < 8; bar++) {
@@ -123,7 +124,7 @@ function makeSong(name, stage = 0) {
     }
     lead.push(row);
   }
-  return { id: 'race' + stage, bpm: 112 + Math.round(level * 28), key: [0, 2, -3, 5, -2, 3, 7, -5][stage % 8],
+  return { id: world ? 'world' : 'race' + stage, bpm: world ? 100 : 112 + Math.round(level * 28), key: [0, 2, -3, 5, -2, 3, 7, -5][stage % 8],
     prog, drums: 1 + (level > 0.5 ? 1 : 0), pad: false, lead,
     arpType: 'square', arpVol: 0.045, bass: [0, 6, 8, 14] };
 }
@@ -182,7 +183,7 @@ function switchTo(sg) {
 
 export const music = {
   get on() { return settings.music; },
-  // name: 'menu' or 'race'; stage picks the race song
+  // name: 'menu', 'world' or 'race'; stage picks the race song
   play(name, stage) {
     wanted = makeSong(name, stage);
     if (ctx) switchTo(wanted);

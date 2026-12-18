@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
 
 // ---------- helpers ----------
 const clients = new Map(); // id -> client
+const explorers = new Set(); // ids of players in the shared open world
 const rooms = new Map();   // code -> room
 let nextId = 1;
 
@@ -82,11 +83,23 @@ function smallerTeam(room) {
   return ms.filter((c) => c.team === 'red').length <= ms.filter((c) => c.team === 'blue').length ? 'red' : 'blue';
 }
 
+// ---------- the shared open world ----------
+function worldRoster() {
+  return [...explorers].map((id) => clients.get(id)).filter(Boolean).map((c) => ({ id: c.id, name: c.profile.name, profile: c.profile }));
+}
+const pushWorld = () => sendAll([...explorers].map((id) => clients.get(id)).filter(Boolean), { t: 'wroster', players: worldRoster() });
+function leaveWorld(c) {
+  if (!explorers.delete(c.id)) return;
+  c.state = null;
+  pushWorld();
+}
+
 // ---------- rooms ----------
 function joinRoom(c, room) {
   if (room.players.size >= MAX_ROOM) return send(c, { t: 'error', text: 'That room is full.' });
   if (room.status !== 'lobby') return send(c, { t: 'error', text: 'That race already started. Try again in a moment.' });
   leaveRoom(c);
+  leaveWorld(c);
   room.players.add(c.id);
   c.room = room.code;
   c.team = room.mode === 'team' ? smallerTeam(room) : null;
@@ -177,6 +190,11 @@ wss.on('connection', (ws) => {
       case 'profile':
         c.profile = cleanProfile(m.profile);
         if (room && room.status === 'lobby') pushRoom(room);
+        if (explorers.has(c.id)) pushWorld();
+        break;
+      case 'world':
+        if (m.join) { leaveRoom(c); explorers.add(c.id); c.state = null; pushWorld(); }
+        else leaveWorld(c);
         break;
       case 'create': {
         const code = makeCode();
@@ -216,14 +234,14 @@ wss.on('connection', (ws) => {
         if (isHost && room.status === 'lobby') startRace(room);
         break;
       case 'state':
-        if (room && room.status !== 'lobby' && Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) c.state = m.p;
+        if (((room && room.status !== 'lobby') || explorers.has(c.id)) && Array.isArray(m.p) && m.p.length === 4 && m.p.every(Number.isFinite)) c.state = m.p;
         break;
       case 'act': {
         // Team mode: teammates share one world, so pass doors, crate pushes and gems on to them.
         if (!room || room.mode !== 'team' || room.status === 'lobby') break;
         const cell = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n) < 100);
         let act = null;
-        if (m.a === 'button') act = { a: 'button' };
+        if (m.a === 'button' && cell(m.b)) act = { a: 'button', b: m.b };
         else if (m.a === 'gem' && Number.isInteger(m.i) && m.i >= 0 && m.i < 100) act = { a: 'gem', i: m.i };
         else if (m.a === 'push' && cell(m.f) && cell(m.to)) act = { a: 'push', f: m.f, to: m.to };
         if (act) sendAll(members(room).filter((o) => o !== c && o.team === c.team), { t: 'act', ...act });
@@ -257,6 +275,7 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     leaveRoom(c);
+    leaveWorld(c);
     clients.delete(c.id);
   });
 });
@@ -269,6 +288,12 @@ setInterval(() => {
     for (const c of members(room)) if (c.state) p[c.id] = c.state;
     sendAll(members(room), { t: 'states', p });
     checkRaceEnd(room);
+  }
+  if (explorers.size > 1) {
+    const ms = [...explorers].map((id) => clients.get(id)).filter(Boolean);
+    const p = {};
+    for (const c of ms) if (c.state) p[c.id] = c.state;
+    sendAll(ms, { t: 'states', p });
   }
 }, 66);
 
