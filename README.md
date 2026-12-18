@@ -170,6 +170,17 @@ Generated live in the browser (no audio files): a calm theme in the menus, a gen
 - Tap a name to mute or unmute that player (saved in your browser).
 - Server limits: 200 characters, 5 messages per 5 seconds. All text is shown as plain text.
 
+## Android app (Google Play)
+`android/` is a [Capacitor](https://capacitorjs.com) project that wraps `public/` into an Android app (`io.github.thefear1019.shape`). Every push to `main` that changes the game runs the **Build Android app** workflow. It puts a Play bundle (`.aab`) and a test APK on the `android-latest` pre-release. The app plays solo (no server), and needs internet on first launch to load the 3D engine and fonts.
+
+`store/LISTING.md` has the store text, the Play Console answers and the upload steps. `store/` also holds the icon, the feature graphic and the phone screenshots. The privacy policy is at `public/privacy.html`.
+
+To build locally (needs Node 22, JDK 21 and the Android SDK):
+
+```bash
+npm ci && npx cap sync android && cd android && ./gradlew bundleRelease
+```
+
 ## Project layout
 
 ```
