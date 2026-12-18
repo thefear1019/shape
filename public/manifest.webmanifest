@@ -1,0 +1,11 @@
+{
+  "name": "Shape",
+  "short_name": "Shape",
+  "description": "Morph your shape to fit every wall. Solo, team and competition races with chat.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1f7fb0",
+  "theme_color": "#1f7fb0",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

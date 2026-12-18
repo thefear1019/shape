@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shape</title>
+<meta name="claude:search" content="Shape is a 3D shape-shifting runner game. Pick and customise your own shape, colour and finish, then race down a floating track and morph into the right shape to fit through holes in each wall, jumping gaps and dodging sliding blocks. Play solo for stars across eight stages, or team and competition races with live chat when run with its server. Similar to hole-in-the-wall and endless runner games.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f7fb0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="loading"><b>Shape</b><span>Loading the 3D world…</span></div>
+
+<!-- MENU -->
+<section id="menu" class="screen" hidden>
+  <header class="brand">
+    <h1>Shape</h1>
+    <p>Become the key. Morph to fit every wall.</p>
+  </header>
+
+  <div class="card profile">
+    <h2>Your shape</h2>
+    <label class="field">Name <input id="pName" maxlength="16" autocomplete="off" spellcheck="false"></label>
+    <span class="lbl">Home shape</span>
+    <div class="chips" id="pShapes"></div>
+    <span class="lbl">Colour</span>
+    <div class="chips swatches" id="pColors"></div>
+    <span class="lbl">Finish</span>
+    <div class="seg" id="pFinish"></div>
+    <label class="check"><input type="checkbox" id="pEyes"> Eyes</label>
+  </div>
+
+  <div class="card modes">
+    <h2>Play</h2>
+    <button class="mode" data-mode="solo"><b>Solo</b><span>8 stages · beat the clock for stars</span></button>
+    <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · points by finishing place</span></button>
+    <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races for first</span></button>
+    <p class="net" id="netStatus"></p>
+  </div>
+
+  <p class="keys"><b>Move</b> A/D or ←/→ · <b>Boost</b> W · <b>Brake</b> S · <b>Jump</b> Space · <b>Morph</b> 1–6 or Q/E</p>
+</section>
+
+<!-- STAGE SELECT -->
+<section id="stages" class="screen" hidden>
+  <div class="panel card">
+    <div class="bar"><button class="btn alt" data-back="menu">Back</button><h2>Solo stages</h2></div>
+    <div class="grid" id="stageGrid"></div>
+  </div>
+</section>
+
+<!-- ONLINE LOBBY -->
+<section id="online" class="screen" hidden>
+  <div class="panel card">
+    <div class="bar"><button class="btn alt" data-back="menu">Back</button><h2 id="onlineTitle">Play online</h2></div>
+    <div class="cols">
+      <div>
+        <h3>Start a room</h3>
+        <div class="seg" id="createMode">
+          <button data-v="team">Team</button><button data-v="race">Competition</button>
+        </div>
+        <button class="btn wide" id="createBtn">Create room</button>
+        <h3>Join with a code</h3>
+        <form id="joinForm" class="inline">
+          <input id="joinCode" maxlength="4" placeholder="ABCD" autocomplete="off" spellcheck="false" aria-label="Room code">
+          <button class="btn">Join</button>
+        </form>
+      </div>
+      <div>
+        <h3>Open rooms</h3>
+        <ul class="rooms" id="roomList"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ROOM -->
+<section id="room" class="screen" hidden>
+  <div class="panel card">
+    <div class="bar">
+      <button class="btn alt" id="leaveRoom">Leave</button>
+      <h2>Room <span id="roomCode" class="code"></span></h2>
+      <button class="btn alt small" id="copyCode">Copy code</button>
+    </div>
+    <p class="sub" id="roomMode"></p>
+    <label class="field">Stage <select id="roomStage"></select></label>
+    <div id="roomPlayers" class="teams"></div>
+    <div class="actions">
+      <button class="btn" id="startRace">Start race</button>
+      <span class="sub" id="waitHost">Waiting for the host to start…</span>
+    </div>
+  </div>
+</section>
+
+<!-- HUD -->
+<div id="hud" hidden>
+  <div class="top">
+    <div class="pill"><span id="hStage"></span><b id="hTime">0.00</b><span id="hPlace"></span></div>
+    <div class="prog"><i id="hProg"></i></div>
+    <div class="pill next"><span>Next</span><span id="hNext" class="ico"></span><span id="hDist"></span></div>
+  </div>
+  <button class="btn alt small quit" id="quitBtn">Quit</button>
+  <div id="shapebar"></div>
+  <div id="touch">
+    <button data-in="left" aria-label="Left">◀</button>
+    <button data-in="right" aria-label="Right">▶</button>
+    <button data-in="up" aria-label="Boost" class="boost">Boost</button>
+    <button data-in="jump" aria-label="Jump" class="jump">Jump</button>
+  </div>
+</div>
+<div id="count" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<!-- RESULTS -->
+<div id="results" class="overlay" hidden>
+  <div class="card">
+    <h2 id="rTitle"></h2>
+    <div id="rBody"></div>
+    <div class="actions" id="rActions"></div>
+  </div>
+</div>
+
+<!-- CHAT -->
+<button id="chatBtn" class="btn" aria-label="Chat">Chat <span id="unread" hidden></span></button>
+<aside id="chat" hidden>
+  <div class="tabs">
+    <button data-tab="global" class="on">Lobby</button>
+    <button data-tab="room">Room</button>
+    <button id="chatClose" aria-label="Close chat">✕</button>
+  </div>
+  <div id="msgs"></div>
+  <form id="chatForm">
+    <input id="chatInput" maxlength="200" placeholder="Say hi…" autocomplete="off">
+    <button class="btn small">Send</button>
+  </form>
+  <p class="hint">Tap a name to mute them.</p>
+</aside>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,432 @@
+import { Game } from './game.js';
+import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
+import { STAGES, starsFor, parTimes } from './stages.js';
+import { Net } from './net.js';
+import { sfx } from './audio.js';
+
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const safeColor = (c) => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#888888');
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
+};
+const fmt = (t) => (t >= 60 ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}` : t.toFixed(2));
+const starStr = (n) => '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>`;
+
+const COLORS = ['#ff5a5f', '#ffb703', '#8ac926', '#1fb5a8', '#3a86ff', '#ff4fa3', '#f4f1ea', '#2b2d42'];
+const FINISHES = [['matte', 'Matte'], ['glossy', 'Glossy'], ['metal', 'Metal'], ['neon', 'Neon']];
+
+let profile = store.get('shape.profile', null) || {
+  name: 'Player' + Math.floor(Math.random() * 900 + 100), shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true,
+};
+const progress = store.get('shape.progress', { best: {}, stars: {} });
+
+const state = { screen: 'menu', solo: null, room: null, myId: null, wantMode: 'race', states: {} };
+
+// ---------- game ----------
+let game;
+try {
+  game = new Game($('view'), {
+    onHud, onMessage: toast, onCount, onFinish, onShape,
+    onState: (p) => net.send('state', { p }),
+  });
+} catch (err) {
+  $('loading').innerHTML = '<b>Shape</b><span>Your browser could not start 3D graphics (WebGL).</span>';
+  throw err;
+}
+game.setProfile(profile);
+window.shapeGame = game; // handy for debugging in the console
+$('loading').remove();
+
+const net = new Net();
+
+// ---------- screens ----------
+function show(name) {
+  state.screen = name;
+  for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== name;
+  const playing = name === 'game';
+  $('hud').hidden = !playing;
+  document.body.classList.toggle('playing', playing);
+  if (!playing) $('results').hidden = true;
+}
+document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(b.dataset.back)));
+
+// ---------- profile editor ----------
+function renderProfile() {
+  $('pName').value = profile.name;
+  $('pShapes').innerHTML = SHAPES.map((s) =>
+    `<button data-v="${s}" class="${s === profile.shape ? 'on' : ''}" title="${SHAPE_INFO[s].label}" aria-label="${SHAPE_INFO[s].label}">${iconSVG(s, profile.color)}</button>`).join('');
+  const custom = !COLORS.includes(profile.color);
+  $('pColors').innerHTML = COLORS.map((c) =>
+    `<button data-v="${c}" class="${c === profile.color ? 'on' : ''}" aria-label="Colour ${c}"><i style="background:${c}"></i></button>`).join('') +
+    `<label class="${custom ? 'on' : ''}" title="Any colour"><input type="color" id="pColor" value="${safeColor(profile.color)}" aria-label="Custom colour"></label>`;
+  $('pFinish').innerHTML = FINISHES.map(([v, l]) => `<button data-v="${v}" class="${v === profile.finish ? 'on' : ''}">${l}</button>`).join('');
+  $('pEyes').checked = profile.eyes;
+}
+function saveProfile(patch) {
+  profile = { ...profile, ...patch };
+  store.set('shape.profile', profile);
+  game.setProfile(profile);
+  net.send('profile', { profile });
+  renderProfile();
+  renderShapebar();
+}
+$('pName').addEventListener('change', (e) => saveProfile({ name: e.target.value.trim().slice(0, 16) || profile.name }));
+$('pShapes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ shape: b.dataset.v }); });
+$('pColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ color: b.dataset.v }); });
+$('pColors').addEventListener('change', (e) => { if (e.target.id === 'pColor') saveProfile({ color: e.target.value }); });
+$('pFinish').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ finish: b.dataset.v }); });
+$('pEyes').addEventListener('change', (e) => saveProfile({ eyes: e.target.checked }));
+
+// ---------- modes ----------
+document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', async () => {
+  const m = b.dataset.mode;
+  if (m === 'solo') { renderStages(); show('stages'); return; }
+  state.wantMode = m;
+  if (!net.online && !(await connect())) {
+    toast('Team and Competition need the Shape server. Run "npm start" and open it from there.', 'info', 4000);
+    return;
+  }
+  renderCreateMode();
+  $('onlineTitle').textContent = m === 'team' ? 'Team play' : 'Competition';
+  show('online');
+}));
+
+// ---------- solo ----------
+const unlocked = (i) => i === 0 || (progress.stars[i - 1] || 0) > 0;
+function renderStages() {
+  $('stageGrid').innerHTML = STAGES.map((s, i) => {
+    const best = progress.best[i], stars = progress.stars[i] || 0;
+    return `<button class="stage" data-i="${i}" ${unlocked(i) ? '' : 'disabled'}>
+      <span class="num">${i + 1}</span><b>${esc(s.name)}</b><small>${esc(s.blurb)}</small>
+      <span class="stars">${starStr(stars)}</span>
+      <small>${best ? 'Best ' + fmt(best) : unlocked(i) ? 'Not played yet' : 'Earn a star on stage ' + i + ' to unlock'}</small>
+    </button>`;
+  }).join('');
+}
+$('stageGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('.stage');
+  if (b && !b.disabled) startSolo(+b.dataset.i);
+});
+function startSolo(i) {
+  state.solo = i;
+  $('hStage').textContent = STAGES[i].name;
+  $('hPlace').textContent = '';
+  game.start(i, { countdown: 3 });
+  show('game');
+}
+
+function quit() {
+  if (state.room) {
+    net.send('leave');
+    game.clearRemotes();
+    state.room = null;
+    game.showroom();
+    show('online');
+  } else {
+    game.showroom();
+    renderStages();
+    show('stages');
+  }
+}
+$('quitBtn').addEventListener('click', quit);
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape' || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (!$('chat').hidden) { toggleChat(false); return; }
+  if (state.screen === 'game' && $('results').hidden) quit();
+});
+
+function onFinish({ time, index }) {
+  if (state.room) {
+    net.send('finish', { time });
+    toast(`Finished in ${fmt(time)}! Waiting for the others…`, 'good', 3000);
+    return;
+  }
+  const stars = starsFor(index, time);
+  const prevBest = progress.best[index];
+  const isBest = !prevBest || time < prevBest;
+  if (isBest) progress.best[index] = time;
+  progress.stars[index] = Math.max(progress.stars[index] || 0, stars);
+  store.set('shape.progress', progress);
+  const par = parTimes(index);
+  const next = index + 1 < STAGES.length && unlocked(index + 1);
+  setTimeout(() => showResults(`Stage ${index + 1} clear!`,
+    `<p class="big">${fmt(time)}</p><p class="bigstars">${starStr(stars)}</p>
+     <p class="sub">${isBest ? (prevBest ? 'New best time!' : 'First clear!') : 'Best ' + fmt(prevBest)}
+     · ★★★ under ${fmt(par.three)} · ★★ under ${fmt(par.two)}</p>`,
+    [['Retry', () => startSolo(index), 'alt'], ...(next ? [['Next stage', () => startSolo(index + 1)]] : []), ['Stages', () => { game.showroom(); renderStages(); show('stages'); }, 'alt']]), 900);
+}
+
+function showResults(title, body, actions) {
+  $('rTitle').textContent = title;
+  $('rBody').innerHTML = body;
+  $('rActions').replaceChildren(...actions.map(([label, fn, cls]) => {
+    const b = document.createElement('button');
+    b.className = 'btn ' + (cls || '');
+    b.textContent = label;
+    b.addEventListener('click', () => { $('results').hidden = true; fn(); });
+    return b;
+  }));
+  $('results').hidden = false;
+  $('rActions').querySelector('button:last-child')?.focus();
+}
+
+// ---------- HUD ----------
+function renderShapebar() {
+  $('shapebar').innerHTML = SHAPES.map((s, i) =>
+    `<button data-s="${s}" aria-label="${SHAPE_INFO[s].label}"><small>${i + 1}</small>${iconSVG(s)}</button>`).join('');
+  onShape(game.shape);
+}
+$('shapebar').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('button');
+  if (b) { e.preventDefault(); game.morph(b.dataset.s); }
+});
+function onShape(shape) {
+  for (const b of $('shapebar').children) b.classList.toggle('on', b.dataset.s === shape);
+}
+let lastNext = null;
+function onHud(h) {
+  $('hTime').textContent = fmt(h.t);
+  $('hProg').style.width = (h.prog * 100).toFixed(1) + '%';
+  if (h.next !== lastNext) {
+    lastNext = h.next;
+    $('hNext').innerHTML = h.next ? iconSVG(h.next) : '';
+  }
+  $('hDist').textContent = h.next ? Math.round(h.dist) + 'm' : 'Finish';
+  for (const b of $('shapebar').children) b.classList.toggle('need', b.dataset.s === h.next && b.dataset.s !== game.shape && h.dist < 30);
+  if (state.room) {
+    const all = [h.s, ...Object.entries(state.states).filter(([id]) => +id !== state.myId).map(([, p]) => p[0])];
+    const place = all.filter((s) => s > h.s).length + 1;
+    $('hPlace').textContent = `${place}/${all.length}`;
+  }
+}
+function onCount(text) {
+  const c = $('count');
+  c.textContent = text;
+  c.hidden = false;
+  c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+}
+let toastTimer;
+function toast(text, kind = 'info', ms = 1100) {
+  const t = $('toast');
+  t.textContent = text;
+  t.className = `show ${kind}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.className = kind; }, ms);
+}
+
+// touch controls (pointer events, multi-touch safe)
+document.querySelectorAll('#touch button').forEach((b) => {
+  const set = (v) => (e) => { e.preventDefault(); game.setInput(b.dataset.in, v); b.classList.toggle('down', v); };
+  b.addEventListener('pointerdown', set(true));
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, set(false));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+
+// ---------- online ----------
+async function connect() {
+  $('netStatus').textContent = 'Connecting…';
+  const ok = await net.connect(profile);
+  updateNetStatus();
+  return ok;
+}
+function updateNetStatus() {
+  $('netStatus').innerHTML = net.online
+    ? '<b>Online</b> · chat and multiplayer ready'
+    : 'Offline · Solo works anywhere. Team and Competition need the Shape server.';
+}
+
+function renderCreateMode() {
+  for (const b of $('createMode').children) b.classList.toggle('on', b.dataset.v === state.wantMode);
+}
+$('createMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { state.wantMode = b.dataset.v; renderCreateMode(); } });
+$('createBtn').addEventListener('click', () => net.send('create', { mode: state.wantMode, stage: 0 }));
+$('joinForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (code.length === 4) net.send('join', { code });
+});
+$('roomList').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) net.send('join', { code: b.dataset.code }); });
+
+function renderRooms(list) {
+  $('roomList').innerHTML = list.length ? list.map((r) => `<li><b class="code">${esc(r.code)}</b>
+    <span>${r.mode === 'team' ? 'Team' : 'Competition'} · ${esc(STAGES[r.stage]?.name)} · ${r.count}/8${r.status !== 'lobby' ? ' · racing' : ''}</span>
+    <button class="btn small" data-code="${esc(r.code)}" ${r.status !== 'lobby' ? 'disabled' : ''}>Join</button></li>`).join('')
+    : '<li class="empty">No open rooms yet. Create one and share the code.</li>';
+}
+
+$('roomStage').innerHTML = STAGES.map((s, i) => `<option value="${i}">${i + 1}. ${esc(s.name)}</option>`).join('');
+$('roomStage').addEventListener('change', (e) => net.send('stage', { stage: +e.target.value }));
+$('startRace').addEventListener('click', () => net.send('start'));
+$('leaveRoom').addEventListener('click', () => { net.send('leave'); state.room = null; show('online'); updateChatTabs(); });
+$('copyCode').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(state.room.code); toast('Room code copied', 'info'); }
+  catch { toast('Code: ' + state.room.code, 'info', 2500); }
+});
+$('roomPlayers').addEventListener('click', (e) => { const b = e.target.closest('[data-team]'); if (b) net.send('team', { team: b.dataset.team }); });
+
+function playerLi(p, r) {
+  const tags = [p.id === r.hostId && 'host', p.id === state.myId && 'you'].filter(Boolean).join(', ');
+  return `<li>${iconSVG(p.profile.shape, safeColor(p.profile.color))}${esc(p.name)} ${tags ? `<small>(${tags})</small>` : ''}</li>`;
+}
+function renderRoom() {
+  const r = state.room;
+  const host = r.hostId === state.myId;
+  $('roomCode').textContent = r.code;
+  $('roomMode').textContent = r.mode === 'team'
+    ? 'Team · Red vs Blue. Points by finishing place (10, 8, 6, 5…); the team with more points wins.'
+    : 'Competition · first across the line wins. Points by place.';
+  $('roomStage').value = r.stage;
+  $('roomStage').disabled = !host;
+  if (r.mode === 'team') {
+    $('roomPlayers').innerHTML = ['red', 'blue'].map((t) => {
+      const ps = r.players.filter((p) => p.team === t);
+      const mine = r.players.find((p) => p.id === state.myId)?.team === t;
+      return `<div class="team ${t}"><h3>${t === 'red' ? 'Red' : 'Blue'} team
+        ${mine ? '' : `<button class="btn alt small" data-team="${t}">Join ${t}</button>`}</h3>
+        <ul>${ps.map((p) => playerLi(p, r)).join('') || '<li><small>Nobody yet</small></li>'}</ul></div>`;
+    }).join('');
+  } else {
+    $('roomPlayers').innerHTML = `<div class="team"><h3>Racers <small>${r.players.length}/8</small></h3><ul>${r.players.map((p) => playerLi(p, r)).join('')}</ul></div>`;
+  }
+  $('startRace').hidden = !host;
+  $('waitHost').hidden = host;
+}
+
+net.on('welcome', (m) => { state.myId = m.id; updateNetStatus(); });
+net.on('rooms', (m) => renderRooms(m.rooms));
+net.on('error', (m) => toast(m.text, 'bad', 2500));
+net.on('left', () => { state.room = null; updateChatTabs(); });
+net.on('offline', () => {
+  updateNetStatus();
+  if (state.room) {
+    state.room = null;
+    game.clearRemotes();
+    game.showroom();
+    show('menu');
+  }
+  updateChatTabs();
+  toast('Lost connection to the server. Reconnecting…', 'bad', 3000);
+});
+net.on('reconnected', () => { updateNetStatus(); toast('Back online', 'good'); });
+
+net.on('room', (m) => {
+  const first = !state.room || state.room.code !== m.room.code;
+  state.room = m.room;
+  updateChatTabs();
+  if (first) { chat.msgs.room = []; setTab('room'); }
+  if (m.room.status === 'lobby' && state.screen !== 'game') { renderRoom(); show('room'); }
+  // somebody left mid-race
+  for (const id of game.remotes.keys()) if (!m.room.players.some((p) => p.id === id)) game.removeRemote(id);
+  if (state.screen === 'room' || first) renderRoom();
+});
+
+net.on('start', (m) => {
+  game.clearRemotes();
+  state.states = {};
+  for (const p of state.room.players) if (p.id !== state.myId) game.addRemote(p.id, p);
+  $('hStage').textContent = STAGES[m.stage].name;
+  game.start(m.stage, { online: true, countdown: 3 });
+  show('game');
+});
+
+net.on('states', (m) => {
+  state.states = m.p;
+  for (const [id, p] of Object.entries(m.p)) if (+id !== state.myId) game.updateRemote(+id, p);
+});
+
+net.on('results', (m) => {
+  const rows = m.ranking.map((r, i) => `<tr class="${r.id === state.myId ? 'me' : ''}">
+    <td>${r.time != null ? i + 1 : '–'}</td>
+    <td><span class="dot" style="background:${r.team ? `var(--${r.team})` : safeColor(r.color)}"></span>${esc(r.name)}</td>
+    <td>${r.time != null ? fmt(r.time) : 'DNF'}</td><td>${r.points} pts</td></tr>`).join('');
+  const teams = m.teams ? `<div class="teamscore"><span class="red">Red ${m.teams.red}</span><span class="blue">${m.teams.blue} Blue</span></div>` : '';
+  const title = m.teams
+    ? (m.teams.winner === 'tie' ? "It's a tie!" : `${m.teams.winner === 'red' ? 'Red' : 'Blue'} team wins!`)
+    : (m.ranking[0]?.time != null ? `${m.ranking[0].name} wins!` : 'Nobody finished');
+  const back = () => { game.clearRemotes(); game.showroom(); renderRoom(); show('room'); };
+  showResults(title, `${teams}<table class="rank">${rows}</table>`, [['Back to room', back]]);
+});
+
+// ---------- chat ----------
+const chat = { tab: 'global', msgs: { global: [], room: [] }, unread: 0, muted: new Set(store.get('shape.muted', [])) };
+function toggleChat(open = $('chat').hidden) {
+  $('chat').hidden = !open;
+  $('chatBtn').hidden = open;
+  if (open) {
+    if (!net.online) connect().then(renderChat);
+    chat.unread = 0; renderUnread(); renderChat();
+    $('chatInput').focus();
+  }
+}
+$('chatBtn').addEventListener('click', () => toggleChat(true));
+$('chatClose').addEventListener('click', () => toggleChat(false));
+function setTab(tab) {
+  chat.tab = tab;
+  for (const b of document.querySelectorAll('.tabs [data-tab]')) b.classList.toggle('on', b.dataset.tab === tab);
+  renderChat();
+}
+document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+function updateChatTabs() {
+  document.querySelector('.tabs [data-tab=room]').disabled = !state.room;
+  if (!state.room && chat.tab === 'room') setTab('global');
+}
+function renderUnread() { $('unread').hidden = !chat.unread; $('unread').textContent = chat.unread; }
+function renderChat() {
+  if ($('chat').hidden) return;
+  const box = $('msgs');
+  if (!net.online) {
+    box.innerHTML = '<p class="msg none">Chat needs the Shape server. Run "npm start" and open the game from it to talk with other players.</p>';
+    return;
+  }
+  const list = chat.msgs[chat.tab].filter((m) => !chat.muted.has(m.name) || m.from === state.myId);
+  box.innerHTML = list.length ? list.map((m) => m.from === 0
+    ? `<div class="msg sys">${esc(m.text)}</div>`
+    : `<div class="msg"><span class="dot" style="background:${safeColor(m.color)}"></span><button class="who" data-name="${esc(m.name)}" data-id="${m.from}">${esc(m.name)}</button> ${esc(m.text)}</div>`).join('')
+    : `<p class="msg none">${chat.tab === 'room' ? 'Room chat: only players in this room see it.' : 'Lobby chat: everyone online sees it. Say hi!'}</p>`;
+  box.scrollTop = box.scrollHeight;
+}
+$('msgs').addEventListener('click', (e) => {
+  const b = e.target.closest('.who');
+  if (!b || +b.dataset.id === state.myId) return;
+  const n = b.dataset.name;
+  if (chat.muted.has(n)) { chat.muted.delete(n); toast(`Unmuted ${n}`, 'info'); }
+  else { chat.muted.add(n); toast(`Muted ${n}`, 'info'); }
+  store.set('shape.muted', [...chat.muted]);
+  renderChat();
+});
+net.on('chat', (m) => {
+  const list = chat.msgs[m.scope];
+  if (!list) return;
+  list.push(m);
+  if (list.length > 150) list.shift();
+  if (chat.muted.has(m.name) && m.from !== state.myId) return;
+  if ($('chat').hidden) { chat.unread++; renderUnread(); if (m.from !== 0) sfx.chat(); }
+  else if (m.scope !== chat.tab) { chat.unread++; renderUnread(); }
+  renderChat();
+});
+$('chatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = $('chatInput').value.trim();
+  if (!text || !net.online) return;
+  net.send('chat', { scope: chat.tab, text });
+  $('chatInput').value = '';
+});
+$('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.blur(); toggleChat(false); } });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && $('chat').hidden) { e.preventDefault(); toggleChat(true); }
+});
+
+// ---------- boot ----------
+renderProfile();
+renderShapebar();
+updateChatTabs();
+show('menu');
+connect();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ });
+}
+}
