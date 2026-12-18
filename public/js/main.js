@@ -758,7 +758,11 @@ function onMoney({ amount, heal, at }) {
   if (heal) floater(`+${heal} HP`, at, 'heal');
   else { floater(`+$${amount}`, at, 'money'); bumpMoney(); }
 }
-$('wheel').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) game.combat?.select(b.dataset.w); });
+$('wheel').addEventListener('click', (e) => {
+  const b = e.target.closest('button'), cb = game.combat;
+  if (!b || !cb) return;
+  if (b.dataset.w === cb.weapon) cb.cycleWeapon(1); else cb.select(b.dataset.w); // tap the one in your hands for the next
+});
 $('cPot').addEventListener('click', () => game.combat?.quickPotion());
 $('cBomb').addEventListener('click', () => { const err = game.combat?.useItem('bomb'); if (err) toast(err === 'You have none left' ? 'No bombs. Buy some at the shop' : err, 'bad'); });
 $('cBag').addEventListener('click', () => openInv());
