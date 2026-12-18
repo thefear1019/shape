@@ -1,12 +1,13 @@
-import { Game, GFX } from './game.js';
+import { Game, GFX, mixColors } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld } from './stages.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
-import { ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints } from './items.js';
+import { ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
 import { drawMap } from './minimap.js';
+import { ERRANDS, ERRAND, stepOf } from './errands.js';
 import { ACTIONS, is, keysFor, keyName, keyLabel, setBind, clearBind, resetBinds, RESERVED, slots } from './controls.js';
 
 {
@@ -37,11 +38,11 @@ try {
   game = new Game($('view'), {
     onHud, onMessage: toast, onCount, onFinish, onShape, onNeed,
     onNear: (on) => { $('talkBtn').hidden = !on; },
-    onTalk: (lines) => openDialog('Villager', lines),
+    onTalk: (n) => talkTo(n), onKill: (e) => onKill(e),
     onShrine, onCrown,
-    onRegion: (name) => toast(name, 'info', 1800),
+    onRegion: (name) => { toast(name, 'info', 1800); onRegionChange(name); },
     onSave: () => { saveSoon(); if (state.inWorld) checkRewards(); },
-    onGem, onDiscover: (name) => banner('New area discovered', name),
+    onGem, onDiscover: (name) => { banner('New area discovered', name); onRegionChange(name); },
     onGraphics: (...a) => renderGfx(...a),
     onReticle: () => updateReticle(),
     onZoom: (z, quiet) => { renderZoom(); if (!quiet) toast(`Zoom ${Math.round(100 / z)}%`, 'info', 900); },
@@ -73,16 +74,27 @@ function show(name) {
 document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => show(b.dataset.back)));
 
 // ---------- profile editor ----------
+let colorSlot = 0;
 function renderProfile() {
   $('pName').value = profile.name;
   $('pShapes').innerHTML = SHAPES.map((s) =>
     `<button data-v="${s}" class="${s === profile.shape ? 'on' : ''}" aria-label="${SHAPE_INFO[s].label}">${iconSVG(s, profile.color)}</button>`).join('');
-  const custom = !COLORS.includes(profile.color);
+  // colour mix: 1, 2 or 3 colours; the palette sets whichever colour slot is picked
+  const mix = profile.mix || 1, slotKeys = ['color', 'color2', 'color3'];
+  if (colorSlot >= mix) colorSlot = 0;
+  const cur = profile[slotKeys[colorSlot]] || profile.color;
+  $('pMix').innerHTML = [[1, 'One colour'], [2, 'Two'], [3, 'Three']].map(([v, l]) => `<button data-mix="${v}" class="${v === mix ? 'on' : ''}">${l}</button>`).join('');
+  const cols = mixColors(profile);
+  $('pSlots').innerHTML = mix > 1 ? cols.map((c, i) => `<button data-slot="${i}" class="${i === colorSlot ? 'on' : ''}" title="Pick colour ${i + 1}"><i style="background:${c}"></i>${['Top', mix === 3 ? 'Middle' : 'Bottom', 'Bottom'][i]}</button>`).join('') +
+    `<span class="preview" style="background:linear-gradient(90deg,${cols.join(',')})" aria-hidden="true"></span>` : '';
+  const custom = !COLORS.includes(cur);
   $('pColors').innerHTML = COLORS.map((c) =>
-    `<button data-v="${c}" class="${c === profile.color ? 'on' : ''}" aria-label="Colour ${c}"><i style="background:${c}"></i></button>`).join('') +
-    `<label class="${custom ? 'on' : ''}" title="Any colour"><input type="color" id="pColor" value="${safeColor(profile.color)}" aria-label="Custom colour"></label>`;
+    `<button data-v="${c}" class="${c === cur ? 'on' : ''}" aria-label="Colour ${c}"><i style="background:${c}"></i></button>`).join('') +
+    `<label class="${custom ? 'on' : ''}" title="Any colour"><input type="color" id="pColor" value="${safeColor(cur)}" aria-label="Custom colour"></label>`;
   $('pFinish').innerHTML = FINISHES.map(([v, l]) => `<button data-v="${v}" class="${v === profile.finish ? 'on' : ''}">${l}</button>`).join('');
   $('pEyes').checked = profile.eyes;
+  const nat = NATURES[profile.shape], sk = SKILLS[profile.shape];
+  $('pNature').innerHTML = `<b>${SHAPE_INFO[profile.shape].label} · ${nat.name}</b><br>${nat.desc}.<br>Skill: <b>${sk.name}</b>. In Shape Isles you play this character the whole way; arenas still let you morph.`;
 }
 function saveProfile(patch) {
   profile = { ...profile, ...patch };
@@ -94,8 +106,20 @@ function saveProfile(patch) {
 }
 $('pName').addEventListener('change', (e) => saveProfile({ name: e.target.value.trim().slice(0, 16) || profile.name }));
 $('pShapes').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ shape: b.dataset.v }); });
-$('pColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ color: b.dataset.v }); });
-$('pColors').addEventListener('change', (e) => { if (e.target.id === 'pColor') saveProfile({ color: e.target.value }); });
+const slotKey = () => ['color', 'color2', 'color3'][colorSlot];
+$('pColors').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ [slotKey()]: b.dataset.v }); });
+$('pColors').addEventListener('change', (e) => { if (e.target.id === 'pColor') saveProfile({ [slotKey()]: e.target.value }); });
+$('pMix').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mix]');
+  if (!b) return;
+  const mix = +b.dataset.mix, patch = { mix };
+  // new colour slots start with colours that go well together
+  if (mix >= 2 && !profile.color2) patch.color2 = profile.color === '#3a86ff' ? '#ff4fa3' : '#3a86ff';
+  if (mix >= 3 && !profile.color3) patch.color3 = '#ffd23f';
+  colorSlot = mix > 1 ? mix - 1 : 0;
+  saveProfile(patch);
+});
+$('pSlots').addEventListener('click', (e) => { const b = e.target.closest('[data-slot]'); if (b) { colorSlot = +b.dataset.slot; renderProfile(); } });
 $('pFinish').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) saveProfile({ finish: b.dataset.v }); });
 $('pEyes').addEventListener('change', (e) => saveProfile({ eyes: e.target.checked }));
 
@@ -549,13 +573,13 @@ const BADGES = [
   { id: 'gem10', name: 'Magpie', desc: 'Collect 10 gems in Shape Isles', w: (s) => s.gems.length >= 10 },
   { id: 'gemall', name: 'Gem hoarder', desc: 'Collect every gem in Shape Isles', w: (s) => s.gems.length >= WORLD_GEMS },
   { id: 'combo3', name: 'Combo!', desc: 'Grab 3 gems in a quick chain' },
-  { id: 'shrine1', name: 'Shapeshifter', desc: 'Learn a shape at a shrine', w: (s) => s.shrines.length >= 1 },
-  { id: 'shrineall', name: 'Master of shapes', desc: 'Learn all five shapes', w: (s) => s.shrines.length >= 5 },
+  { id: 'shrine1', name: 'Sealed', desc: 'Earn a seal at a shrine', w: (s) => s.shrines.length >= 1 },
+  { id: 'shrineall', name: 'Master of seals', desc: 'Earn all five seals', w: (s) => s.shrines.length >= 5 },
   { id: 'talk', name: 'Friendly', desc: 'Talk to every villager', w: (s) => s.talked.length >= NPC_TOTAL },
   { id: 'roam', name: 'Wanderer', desc: 'Discover every area of Shape Isles', w: (s) => (s.visited || []).length >= REGION_TOTAL },
   { id: 'crown', name: 'Crowned', desc: 'Reach the crown at the Summit', w: (s) => s.crown },
   { id: 'titan', name: 'Giant slayer', desc: 'Defeat the Titan', w: (s) => (s.stats?.titan || 0) >= 1 },
-  { id: 'maxskill', name: 'Skill master', desc: 'Raise a shape skill to level 3', w: (s) => Object.values(s.skillLv || {}).some((l) => l >= 3) },
+  { id: 'maxskill', name: 'Skill master', desc: 'Raise a character skill to level 3', w: (s) => Object.values(s.skillLv || {}).some((l) => l >= 3) },
   { id: 'arena1', name: 'Arena rookie', desc: 'Clear an arena level' },
   { id: 'arena3', name: 'Flawless', desc: 'Get 3 stars on an arena level' },
   { id: 'arenaall', name: 'Champion', desc: 'Clear all six arena levels' },
@@ -624,26 +648,37 @@ function onGem({ combo, at }) {
 const QUESTS = [
   { id: 'hello', title: 'Say hello', desc: 'Talk to 3 villagers in Shape Village', goal: 3, p: (s) => s.talked.length, reward: 150, hint: "Villagers stand around Shape Village. Walk up to one and press E (or Talk)." },
   { id: 'pest', title: 'Pest control', desc: 'Defeat 5 enemies outside the village', goal: 5, p: (s) => killsOf(s), reward: 250, hint: "Leave the village through any bridge. Blobs and Spikers wait in the Cube Maze just south." },
-  { id: 'shrine', title: 'Shrine seeker', desc: 'Learn a new shape at the shrine in the Cube Maze', goal: 1, p: (s) => s.shrines.length, reward: 150, hint: "The Cube Maze is south of the village. Its shrine glows purple; the minimap shows it." },
+  { id: 'shrine', title: 'Shrine seeker', desc: 'Earn a seal at the shrine in the Cube Maze', goal: 1, p: (s) => s.shrines.length, reward: 150, hint: "The Cube Maze is south of the village. Its shrine glows purple; the minimap shows it. Seals open gates of that shape." },
   { id: 'gear', title: 'Gear up', desc: 'Buy something at the Shape Village shop (B)', goal: 1, p: (s) => s.stats.buys, reward: 100, hint: "Stand in Shape Village and press B, or tap Shop. Potions are cheap!" },
-  { id: 'upgrade', title: 'Level up', desc: 'Raise a shape skill to level 2 in your Bag (I)', goal: 1, p: (s) => Math.min(1, spentPoints(s.skillLv || {})), reward: 150, hint: "Every explorer level gives a skill point. Open the Bag (I), go to Skills and press Level up." },
+  { id: 'upgrade', title: 'Level up', desc: 'Spend a skill point in your skill tree (Bag, I)', goal: 1, p: (s) => Math.min(1, spentPoints(s.skillLv || {}) + (s.perks || []).length), reward: 150, hint: "Explorer levels and seals give skill points. Open the Bag (I), go to Skills, then level your skill or unlock a perk." },
   { id: 'bounce', title: 'Bounce house', desc: 'Stomp 3 enemies by landing on them', goal: 3, p: (s) => s.stats.stomps || 0, reward: 200, hint: "Jump, then fall onto an enemy from above. Double jump to get extra height." },
   { id: 'leap', title: 'Leap of faith', desc: 'Run and jump for a long jump, then double jump in the air', goal: 2, p: (s) => Math.min(1, s.stats.longjumps || 0) + Math.min(1, s.stats.djumps || 0), reward: 150, hint: "Hold Run, then jump while moving. Press jump again in the air for the double jump." },
   { id: 'crusher', title: 'Crusher', desc: 'Hit 5 enemies with a slide crush or a ground pound', goal: 5, p: (s) => (s.stats.crushHits || 0) + (s.stats.poundHits || 0), reward: 250, hint: "Press crouch while running to slide crush, or crouch in the air to ground pound." },
-  { id: 'roll', title: 'Roll with it', desc: 'As the Ball, slide (F) under the low bar on the Cube Maze\'s west side', goal: 1, p: (s) => s.stats.bars, reward: 200, hint: "Morph into the Ball and press your skill key as you roll at the grey bar." },
-  { id: 'shove', title: 'Heavy lifting', desc: 'Shove 3 crates as the Cube', goal: 3, p: (s) => s.stats.shoves, reward: 200, hint: "Crates sit in the Crate Garden (west). As the Cube, walk into one and use Shove." },
+  { id: 'roll', title: 'Roll with it', desc: 'Slide under the low bar on the Cube Maze\'s west side', goal: 1, p: (s) => s.stats.bars, reward: 200, hint: "The Ball slides under with its skill. Other characters need the Ball seal (Hop Islands), then run and crouch to slide crush under." },
+  { id: 'shove', title: 'Heavy lifting', desc: 'Shove 3 crates', goal: 3, p: (s) => s.stats.shoves, reward: 200, hint: "Crates sit in the Crate Garden (west). Walk into one to push it." },
   { id: 'turret', title: 'Turret trouble', desc: 'Destroy 3 Spikers (the purple turrets)', goal: 3, p: (s) => s.stats.kills.spiker || 0, reward: 300, hint: "Spikers are the purple turrets. Shoot from behind cover, or rush in and use a skill." },
-  { id: 'star', title: 'Star struck', desc: 'As the Star, go through the star door on the Cube Maze\'s east side', goal: 1, p: (s) => s.stats.stardoors, reward: 250, hint: "Learn the Star at the Crate Garden shrine, then go back to the Cube Maze's east side." },
+  { id: 'star', title: 'Star struck', desc: 'Go through the star door on the Cube Maze\'s east side', goal: 1, p: (s) => s.stats.stardoors, reward: 250, hint: "The Star walks right in. Everyone else needs the Star seal from the Crate Garden shrine." },
   { id: 'gems', title: 'Collector', desc: 'Collect 10 gems', goal: 10, p: (s) => s.gems.length, reward: 300, hint: "Gems show as light blue dots on the minimap. Press Tab for the whole map." },
-  { id: 'shield', title: 'Shield up', desc: 'Block 5 attacks with the Hex shield or the Star spin', goal: 5, p: (s) => s.stats.blocks, reward: 250, hint: "As the Hex, raise the shield right before a Spiker shot lands. The Star spin works too." },
-  { id: 'blink', title: 'Blink of an eye', desc: 'As the Gem, blink (F) across a gap', goal: 1, p: (s) => s.stats.blinkGaps, reward: 250, hint: "As the Gem, face an empty gap and use Blink. Level it up to go further." },
+  { id: 'skilled', title: 'Signature move', desc: 'Use your character\'s skill 15 times', goal: 15, p: (s) => s.stats.skills || 0, reward: 250, hint: "Press {skill} (or right click in the 2D view). Each character has its own skill." },
+  { id: 'tree', title: 'Branching out', desc: 'Unlock 3 perks in your skill tree', goal: 3, p: (s) => (s.perks || []).length, reward: 300, hint: "Open the Bag (I), go to Skills. Each branch unlocks from the top down." },
   { id: 'brute', title: 'Brute force', desc: 'Defeat 2 Brutes (Spike Ruins, Sky Citadel, Summit)', goal: 2, p: (s) => s.stats.kills.brute || 0, reward: 400, hint: "Brutes are red and tough, and they charge when you keep away. Sidestep the charge, then hit back." },
   { id: 'treasure', title: 'Treasure hunter', desc: 'Open both treasure chests hidden by the Cube Maze', goal: 2, p: (s) => s.stats.chests, reward: 300, hint: "Look on the minimap for orange dots. Some chests hide behind star doors or low bars." },
-  { id: 'master', title: 'Master of shapes', desc: 'Learn all five shapes', goal: 5, p: (s) => s.shrines.length, reward: 500, hint: "There is a shrine on every island: Cube Maze, Crate Garden, Hop Islands, Spike Ruins and Sky Citadel." },
+  { id: 'master', title: 'Master of seals', desc: 'Earn all five seals', goal: 5, p: (s) => s.shrines.length, reward: 500, hint: "There is a shrine on every island: Cube Maze, Crate Garden, Hop Islands, Spike Ruins and Sky Citadel." },
   { id: 'woods', title: 'Into the wild', desc: 'Discover the Whisper Woods and the Ember Fields', goal: 2, p: (s) => ['Whisper Woods', 'Ember Fields'].filter((r) => (s.visited || []).includes(r)).length, reward: 300, hint: "Cross the bridges south of the Cube Maze to reach the Whisper Woods, then the Ember Fields." },
   { id: 'titan', title: 'Titan slayer', desc: "Defeat the Titan in Titan's Ring", goal: 1, p: (s) => Math.min(1, s.stats.titan || 0), reward: 2000, hint: "Titan's Ring is in the far south-east, behind a Gem gate past the Ember Fields. Jump over its shockwaves, dodge its charge and bring potions!" },
-  { id: 'crown', title: 'The crown', desc: 'Reach the crown at the Summit', goal: 1, p: (s) => (s.crown ? 1 : 0), reward: 1000, hint: "The Summit is in the far north. You will need every shape to get there." },
+  { id: 'crown', title: 'The crown', desc: 'Reach the crown at the Summit', goal: 1, p: (s) => (s.crown ? 1 : 0), reward: 1000, hint: "The Summit is in the far north. You will need every seal to get there." },
 ];
+// errands show up in the quest list once a villager gives them to you
+for (const e of ERRANDS) QUESTS.push({
+  id: e.id, errand: true, title: e.title, goal: 1, reward: e.reward, hint: e.hint,
+  p: (s) => (stepOf(s, e.id) >= 3 ? 1 : 0),
+  desc: (s) => {
+    const st = s.errands?.[e.id] || {};
+    if (e.kind === 'parcel') return st.s ? `Bring ${e.item} to ${npcName(e.to)}` : `${npcName(e.from)} needs a parcel delivered`;
+    if (e.kind === 'clear') return st.s === 2 ? `Tell ${npcName(e.npc)} the way is clear` : st.s ? `Defeat enemies in the ${e.region} (${st.kills || 0}/${e.goal}), then talk to ${npcName(e.npc)}` : `Someone is stuck in the ${e.region}`;
+    return st.s ? `Walk ${npcName(e.npc)} home to Shape Village` : 'Someone is stuck on Hop Islands';
+  },
+});
 let questsDone = new Set();
 function checkQuests(sv) {
   if (!sv.stats) return;
@@ -669,14 +704,17 @@ let lastQuestSv = null;
 function renderQuests(sv) {
   if (!sv?.stats) return;
   lastQuestSv = sv;
-  const todo = QUESTS.filter((q) => !questsDone.has(q.id));
+  // errands you are on come first; ones nobody has given you yet wait in the full list
+  const active = (q) => q.errand && stepOf(sv, q.id) > 0;
+  const todo = [...QUESTS.filter((q) => !questsDone.has(q.id) && active(q)), ...QUESTS.filter((q) => !questsDone.has(q.id) && !q.errand),
+    ...(questMode === 'all' ? QUESTS.filter((q) => !questsDone.has(q.id) && q.errand && !active(q)) : [])];
   const list = questMode === 'all' ? [...todo, ...QUESTS.filter((q) => questsDone.has(q.id))] : questMode === 'open' ? todo.slice(0, 3) : [];
   const btn = (m, label, title) => `<button data-qm="${m}" class="${questMode === m ? 'on' : ''}" title="${title}">${label}</button>`;
   $('quests').className = questMode;
   $('quests').innerHTML = `<div class="qhead"><h4>Quests ${questsDone.size}/${QUESTS.length}</h4>${btn('min', '–', 'Hide quests')}${btn('open', '3', 'Show the next 3')}${btn('all', 'All', 'Show every quest')}</div>` +
     (questMode === 'min' ? '' : list.length ? list.map((q) => {
       const done = questsDone.has(q.id), n = done ? q.goal : Math.min(q.goal, q.p(sv));
-      return `<div class="quest ${done ? 'done' : ''} ${openHints.has(q.id) ? 'open' : ''}" data-q="${q.id}" title="Click for a hint"><b>${q.title}</b><span>${q.desc}</span><div class="qbar"><i style="width:${(n / q.goal) * 100}%"></i></div><em>${done ? 'Done' : `${n}/${q.goal}`} · reward $${q.reward}</em><div class="hint">${esc(fillKeys(q.hint || 'Keep exploring!'))}</div></div>`;
+      return `<div class="quest ${done ? 'done' : ''} ${openHints.has(q.id) ? 'open' : ''}" data-q="${q.id}" title="Click for a hint"><b>${q.errand ? '✉ ' : ''}${q.title}</b><span>${typeof q.desc === 'function' ? q.desc(sv) : q.desc}</span><div class="qbar"><i style="width:${(n / q.goal) * 100}%"></i></div><em>${done ? 'Done' : `${n}/${q.goal}`} · reward $${q.reward}</em><div class="hint">${esc(fillKeys(q.hint || 'Keep exploring!'))}</div></div>`;
     }).join('') : '<div class="quest"><b>All quests done!</b><span>You are a true hero of Shape Isles.</span></div>');
 }
 $('quests').addEventListener('click', (e) => {
@@ -1029,8 +1067,9 @@ let invTab = 'gear', invPaused = false;
 function skillPoints() {
   const cb = game.combat;
   if (!cb) return 0;
-  const lvl = levelOf(xpOf(worldSave() || {}));
-  return lvl - 1 + cb.tomes - spentPoints(cb.skillLv);
+  // points: 1 per explorer level, skill tome and seal; each character spends its own
+  const sv = worldSave() || {}, lvl = levelOf(xpOf(sv));
+  return lvl - 1 + cb.tomes + (sv.shrines?.length || 0) - spentOn(game.shape, cb.skillLv, cb.perks);
 }
 function openInv() {
   if (!state.inWorld || !game.combat || dlg) return;
@@ -1076,13 +1115,20 @@ function renderInv() {
     const ws = WEAPON_ORDER.filter((w) => cb.owned.has(w));
     html += `<h3>Weapons</h3>` + ws.map((w) => `<div class="item ${cb.weapon === w ? 'owned' : ''}"><span class="ic" style="--c:#3c4a5c">${WEAPON_ICONS[w]}</span><b>${WEAPONS[w].name}</b><span>${cb.ammo[w] ? `${cb.ammo[w][0]} / ${cb.ammo[w][1]} rounds` : 'No ammo needed'}</span><button class="btn small ${cb.weapon === w ? 'alt' : ''}" data-wp="${w}">${cb.weapon === w ? 'In hand' : 'Hold'}</button></div>`).join('');
   } else if (invTab === 'skills') {
-    html = `<div class="points">${pts} skill point${pts === 1 ? '' : 's'} <small>· you get 1 per explorer level and 1 per skill tome</small></div>` + SHAPES.map((sh) => {
-      const lv = cb.skillLv[sh], known = game.known?.has(sh), cost = upgradeCost(lv);
-      return `<div class="skillrow ${known ? '' : 'locked'}"><span class="ic" style="--c:${SHAPE_INFO[sh].color}">${SKILL_ICONS[sh]}</span>
-        <b>${SKILLS[sh].name} <small>(${SHAPE_INFO[sh].label})</small><span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span></b>
+    // your character's skill tree: its own skill, then two branches of perks
+    const sh = game.shape, lv = cb.skillLv[sh], cost = upgradeCost(lv), nat = NATURES[sh];
+    html = `<div class="points">${pts} skill point${pts === 1 ? '' : 's'} <small>· 1 per explorer level, seal and skill tome</small></div>
+      <div class="nature"><span class="ic" style="--c:${SHAPE_INFO[sh].color}">${iconSVG(sh, '#fff')}</span><b>${SHAPE_INFO[sh].label} · ${nat.name}</b><span>${nat.desc}</span></div>
+      <div class="skillrow"><span class="ic" style="--c:${SHAPE_INFO[sh].color}">${SKILL_ICONS[sh]}</span>
+        <b>${SKILLS[sh].name} <small>(your skill, ${fillKeys('{skill}')})</small><span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span></b>
         <ol>${SKILL_LEVELS[sh].map((t, i) => `<li class="${i + 1 === lv ? 'on' : i + 1 > lv ? 'off' : ''}">${t}</li>`).join('')}</ol>
-        <button class="btn small ${pts >= cost ? '' : 'alt'}" data-up="${sh}" ${lv >= 3 ? 'disabled' : ''}>${lv >= 3 ? 'Max' : `Level up (${cost} pt${cost > 1 ? 's' : ''})`}</button></div>`;
-    }).join('') + '<p class="sub">Skill levels work for every shape, even ones you have not learned yet.</p>';
+        <button class="btn small ${pts >= cost ? '' : 'alt'}" data-up="${sh}" ${lv >= 3 ? 'disabled' : ''}>${lv >= 3 ? 'Max' : `Level up (${cost} pt${cost > 1 ? 's' : ''})`}</button></div>
+      <div class="tree">${TREES[sh].map((br) => `<div class="branch"><h4>${br.name}</h4>${br.nodes.map((n, i) => {
+        const have = cb.perks.has(n.id), ready = !have && (i === 0 || cb.perks.has(br.nodes[i - 1].id));
+        return `<div class="node ${have ? 'have' : ready ? 'ready' : 'locked'}"><b>${n.name}</b><span>${n.desc}</span>${have ? '<em>Unlocked</em>'
+          : `<button class="btn small ${ready && pts >= n.cost ? '' : 'alt'}" data-perk="${n.id}" ${ready ? '' : 'disabled'}>${ready ? `Unlock (${n.cost} pt${n.cost > 1 ? 's' : ''})` : 'Locked'}</button>`}</div>`;
+      }).join('<i class="link" aria-hidden="true"></i>')}</div>`).join('')}</div>
+      <p class="sub">Every character keeps its own skill tree. Change character in the menu's customiser.</p>`;
   } else {
     const m = cb.mod, sv = worldSave() || {};
     const st = [['Max health', cb.maxHp], ['Damage taken', `-${Math.round(m.def * 100)}%`], ['Damage dealt', `+${Math.round(m.dmg * 100)}%`], ['Speed', `+${Math.round(m.speed * 100)}%`],
@@ -1104,7 +1150,11 @@ $('invBody').addEventListener('click', (e) => {
     if (b.dataset.use === 'bomb') { closeInv(); err = cb.useItem('bomb'); }
     else { err = cb.useItem(b.dataset.use); if (!err) toast(`${ITEMS[b.dataset.use].name} used`, 'good'); }
   } else if (b.dataset.wp) cb.select(b.dataset.wp);
-  else if (b.dataset.up) { err = cb.upgradeSkill(b.dataset.up, skillPoints()); if (!err) { toast(`${SKILLS[b.dataset.up].name} is now level ${cb.skillLv[b.dataset.up]}!`, 'good', 1800); checkRewards(); } }
+  else if (b.dataset.perk) {
+    const n = PERKS[b.dataset.perk];
+    err = skillPoints() < n.cost ? `Needs ${n.cost} skill point${n.cost > 1 ? 's' : ''}` : cb.unlockPerk(n.id);
+    if (!err) { toast(`${n.name} unlocked!`, 'good', 1800); checkRewards(); }
+  } else if (b.dataset.up) { err = cb.upgradeSkill(b.dataset.up, skillPoints()); if (!err) { toast(`${SKILLS[b.dataset.up].name} is now level ${cb.skillLv[b.dataset.up]}!`, 'good', 1800); checkRewards(); } }
   if (err) { toast(err, 'bad'); sfx.dry?.(); }
   lastSkillKey = '';
   if (!$('inv').hidden) renderInv();
@@ -1227,19 +1277,22 @@ function startExplore() {
   ownedKey = ''; lastSkillKey = ''; bossOn = false;
   document.body.classList.add('world');
   questsDone = new Set(loadWorld()?.quests || []);
+  updateMarks();
   lastXp = xpOf(worldSave() || {});
   renderQuests(worldSave());
   renderXp(lastXp);
   music.play('world');
   show('game');
   if (!loadWorld()) {
-    openDialog('Shape Isles', [`Welcome, ${profile.name}! ` + (profile.shape === 'cube' ? 'You start out knowing the Cube.' : `You know two shapes: the Cube and your own ${SHAPE_INFO[profile.shape].label}.`),
+    openDialog('Shape Isles', [`Welcome, ${profile.name}! You explore Shape Isles as the ${SHAPE_INFO[profile.shape].label}, a ${NATURES[profile.shape].name.toLowerCase()} character: ${NATURES[profile.shape].desc.split(': ')[1]}.`,
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
         : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, scroll the mouse wheel to zoom). Talk to villagers with E.',
-      `Every shape has its own skill: press ${keyLabel('skill')} (or the Skill button). Point at a shape on the bar to see what it does. Only the Cube can shove crates, only a sliding Ball fits under low bars, only the Star opens star doors.`,
+      `Your skill is ${SKILLS[profile.shape].name}: press ${keyLabel('skill')} (or the Skill button). Grow it, and two branches of perks, in your skill tree (Bag, Skills).`,
+      'Shape gates only open for their shape. Each island has a shrine that gives you a seal, and a seal opens that shape\'s gates for you. Cube gates are open to everyone.',
+      'Villagers have stories and errands: parcels to deliver, friends stuck out in the wild. Talk to them!',
       `Moves: hold ${keyLabel('run')} to run, run + jump for a long jump, jump in the air to double jump, ${keyLabel('crouch')} to slide crush (or ground pound in the air), and land on enemies to stomp them.`,
       `Blobs, Spikers and Brutes roam outside the village. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads, ${keyLabel('prevWeapon')} / ${keyLabel('nextWeapon')} switch weapons. Press ${keyLabel('shop')} in the village for the shop. Change controls and difficulty in Settings.`,
-      'Follow your quests on the left. Find the five shrines to learn new shapes, and see what waits at the Summit.']);
+      'Follow your quests on the left. Find the five shrines to earn their seals, and see what waits at the Summit.']);
   }
   saveNow();
 }
@@ -1261,9 +1314,8 @@ const resetHud = () => { hideCombatHud(); $('quitBtn').textContent = 'Quit'; $('
 
 function onShrine(shape, learned) {
   const label = SHAPE_INFO[shape].label, n = SHAPES.indexOf(shape) + 1;
-  openDialog(`Shrine of the ${label}`, learned
-    ? [`You learned the ${label}!`, `Press ${n} (or tap it on the shape bar) to morph. ${label} gates will let you through now.`]
-    : [`You already know the ${label}, but the shrine glows for you anyway.`]);
+  const extra = shape === 'star' ? ' Star doors open for you too.' : shape === 'sphere' ? ' You can also slide crush under low bars.' : '';
+  openDialog(`Shrine of the ${label}`, [`You earned the ${label} seal!`, `${label} gates now let you through.${extra}`, 'The shrine also gives you a skill point. Spend it in your skill tree (Bag, Skills).']);
 }
 function onCrown({ gems, total, time }) {
   const mins = Math.max(1, Math.round(time / 60));
@@ -1272,38 +1324,201 @@ function onCrown({ gems, total, time }) {
     'Shape Isles is yours to roam. Keep exploring, or race friends in Team and Competition.']);
 }
 
-// dialog box (villagers, shrines)
+// ---------- conversations (villagers, shrines, the intro) ----------
+// A conversation window: the speaker's face and name, speech bubbles that type out, and your replies.
 let dlg = null;
-function openDialog(who, lines) {
-  dlg = { lines: lines.slice(), i: 0 };
+const INFO_FACE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.6 7.6 8.4 1-6.2 5.7 1.7 8.3L16 21.5 8.5 25.6l1.7-8.3L4 11.6l8.4-1z" fill="#ffd23f" stroke="#b88a00" stroke-width="1.5"/></svg>';
+function convOpen(who, face = INFO_FACE) {
+  if (dlg) convStop();
+  dlg = { queue: [], choices: null, typing: null };
   game.paused = true;
+  for (const k in game.input) game.input[k] = false;
   $('dlgWho').textContent = who;
-  showLine();
+  $('dlgFace').innerHTML = face;
+  $('dlgLog').innerHTML = '';
   $('dialog').hidden = false;
-  $('dlgNext').focus();
 }
-function showLine() {
-  $('dlgText').textContent = dlg.lines[dlg.i];
-  $('dlgNext').textContent = dlg.i < dlg.lines.length - 1 ? 'Next' : 'Close';
+// queue lines for the other speaker; { sys: 'text' } shows a small note (item received, errand done)
+function convSay(lines) { if (!dlg) return; dlg.queue.push(...lines); convPump(); }
+function convAsk(choices) { if (!dlg) return; dlg.choices = choices; convPump(); }
+function bubble(text, cls) {
+  const el = document.createElement('div');
+  el.className = 'bub ' + cls;
+  el.textContent = text;
+  $('dlgLog').append(el);
+  $('dlgLog').scrollTop = $('dlgLog').scrollHeight;
+  return el;
 }
-function nextLine() {
+function convPump() {
+  if (!dlg || dlg.typing) return convActs();
+  const line = dlg.queue.shift();
+  if (line == null) return convActs();
+  if (typeof line === 'object') { bubble(line.sys, 'sys'); return convPump(); }
+  // type the line out; a press finishes it at once
+  const el = bubble('', 'them'), t = { el, text: line, i: 0 };
+  dlg.typing = t;
+  t.timer = setInterval(() => {
+    t.i = Math.min(line.length, t.i + 2);
+    el.textContent = line.slice(0, t.i);
+    if (t.i >= line.length) convFinishTyping();
+  }, 28);
+  convActs();
+}
+function convFinishTyping() {
+  const t = dlg?.typing;
+  if (!t) return;
+  clearInterval(t.timer);
+  t.el.textContent = t.text;
+  dlg.typing = null;
+  $('dlgLog').scrollTop = $('dlgLog').scrollHeight;
+  convActs();
+}
+// the buttons under the bubbles: Next, your replies, or Close
+function convActs() {
   if (!dlg) return;
-  if (++dlg.i >= dlg.lines.length) closeDialog(); else showLine();
+  const acts = $('dlgActs');
+  if (dlg.typing || dlg.queue.length) { acts.innerHTML = '<button class="btn small" data-act="next">Next ▸</button>'; }
+  else if (dlg.choices) {
+    acts.innerHTML = dlg.choices.map((c, i) => `<button class="choice" data-choice="${i}"><kbd>${i + 1}</kbd>${esc(c.label)}</button>`).join('');
+  } else acts.innerHTML = '<button class="btn small" data-act="close">Close</button>';
+  acts.querySelector('button')?.focus({ preventScroll: true });
 }
+function convNext() {
+  if (!dlg) return;
+  if (dlg.typing) return convFinishTyping();
+  if (dlg.queue.length) return convPump();
+  if (!dlg.choices) closeDialog();
+}
+function convChoose(i) {
+  const c = dlg?.choices?.[i];
+  if (!c || dlg.typing || dlg.queue.length) return;
+  dlg.choices = null;
+  bubble(c.label, 'me');
+  sfx.click?.();
+  c.go?.();
+  convActs();
+}
+function convStop() { if (dlg?.typing) clearInterval(dlg.typing.timer); }
+function openDialog(who, lines) { convOpen(who); convSay(lines); }
 function closeDialog() {
+  convStop();
   dlg = null;
   $('dialog').hidden = true;
   game.paused = false;
   for (const k in game.input) game.input[k] = false;
+  if (state.inWorld) { updateMarks(); checkRewards(); }
 }
-$('dlgNext').addEventListener('click', nextLine);
+$('dlgActs').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.choice) convChoose(+b.dataset.choice);
+  else if (b.dataset.act === 'close') closeDialog();
+  else convNext();
+});
+$('dlgLog').addEventListener('click', () => convNext());
+$('dlgClose').addEventListener('click', closeDialog);
 $('talkBtn').addEventListener('click', () => game.interact());
 addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (dlg && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeDialog(); return; }
-  if (dlg && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); e.stopImmediatePropagation(); nextLine(); return; }
+  if (dlg && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); convChoose(+e.code.slice(5) - 1); return; }
+  if (dlg && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (dlg.choices && !dlg.typing && !dlg.queue.length) { if (e.code !== 'Space') document.activeElement?.closest?.('[data-choice]')?.click(); }
+    else convNext();
+    return;
+  }
+  if (dlg) { e.stopImmediatePropagation(); return; }
   if (is('nextShape', e.code) && state.inWorld && state.screen === 'game' && game.lv?.near) { e.stopImmediatePropagation(); game.interact(); }
 }, true);
+
+// ---------- errands: parcels and rescues, given in conversation ----------
+const npcName = (id) => W0.npcs.find((n) => n.id === id)?.name || 'a villager';
+const errandState = (id) => (game.lv.errands[id] ||= { s: 0 });
+// the marks over villagers' heads: '!' has an errand for you, '?' you can finish one with them
+function updateMarks() {
+  if (!state.inWorld || !game.lv?.errands) return;
+  const marks = {};
+  for (const e of ERRANDS) {
+    const s = errandState(e.id).s;
+    if (e.kind === 'parcel') { if (s === 0 && !marks[e.from]) marks[e.from] = '!'; if (s === 1) marks[e.to] = '?'; }
+    else if (s === 0) marks[e.npc] = '!';
+    else if (s === 2) marks[e.npc] = '?';
+  }
+  game.npcMarks = marks;
+}
+function finishErrand(e) {
+  errandState(e.id).s = 3;
+  if (e.npc) { game.setFollower(null); game.moveNpc(e.npc, WORLD.remap(...e.home)); }
+  convSay([{ sys: `Errand complete: ${e.title}` }]);
+  sfx.quest?.();
+  saveSoon();
+}
+function acceptErrand(e) {
+  const st = errandState(e.id);
+  st.s = 1;
+  if (e.kind === 'clear') st.kills = 0;
+  if (e.kind === 'escort') game.setFollower(e.npc);
+  convSay([...e.accepted, { sys: e.kind === 'parcel' ? `You got ${e.item}` : `New errand: ${e.title}` }]);
+  saveSoon();
+}
+function talkTo(n) {
+  convOpen(n.name, iconSVG(n.look?.shape || 'cube', n.look?.color || '#ffb703'));
+  // a villager stuck out in the wild: the whole conversation is about their trouble
+  const stuck = ERRANDS.find((e) => e.npc === n.id && errandState(e.id).s < 3);
+  if (stuck) {
+    const st = errandState(stuck.id);
+    if (st.s === 0) {
+      convSay(stuck.offer);
+      convAsk([{ label: "Don't worry, I'll help you!", go: () => acceptErrand(stuck) }, { label: 'Not right now, sorry.', go: () => convSay(['Oh... please come back soon!']) }]);
+    } else if (st.s === 2) { convSay(stuck.done); finishErrand(stuck); }
+    else convSay(stuck.kind === 'clear' ? [...stuck.reminder, `(${st.kills || 0} of ${stuck.goal} defeated)`] : stuck.reminder);
+    return;
+  }
+  const first = !game.lv.talked.has(n.r + ',' + n.c);
+  convSay([first ? n.lines[0] : ['Hello again, traveller!', 'Good to see you!', 'Oh, hi there!'][Math.floor(Math.random() * 3)]]);
+  talkMenu(n, first ? 1 : 0);
+}
+// what you can say to a villager; you can keep talking until you say goodbye
+function talkMenu(n, heard) {
+  const opts = [];
+  for (const e of ERRANDS.filter((x) => x.kind === 'parcel')) {
+    const s = errandState(e.id).s;
+    if (e.to === n.id && s === 1) opts.push({ label: `I have ${e.item} for you from ${npcName(e.from)}.`, go: () => { convSay(e.deliver); finishErrand(e); talkMenu(n, heard); } });
+    if (e.from === n.id && s === 0) opts.push({ label: 'Do you need a hand with anything?', go: () => {
+      convSay(e.offer);
+      convAsk([{ label: "Sure, I'll deliver it.", go: () => { acceptErrand(e); talkMenu(n, heard); } }, { label: 'Maybe later.', go: () => { convSay(['No rush! Come back any time.']); talkMenu(n, heard); } }]);
+    } });
+    if (e.from === n.id && s === 1) opts.push({ label: 'Where do I take the parcel again?', go: () => { convSay(e.reminder); talkMenu(n, heard); } });
+  }
+  // rescued villagers remember you
+  for (const e of ERRANDS.filter((x) => x.npc && x.home)) if (e.npc === n.id) { /* their lines are their thanks */ }
+  if (heard < n.lines.length) opts.push({ label: heard === 0 ? 'What can you tell me?' : 'Tell me more.', go: () => { convSay(n.lines.slice(heard, heard + 2)); talkMenu(n, Math.min(n.lines.length, heard + 2)); } });
+  else if (n.lines.length > 1) opts.push({ label: 'Could you say that again?', go: () => { convSay(n.lines); talkMenu(n, n.lines.length); } });
+  opts.push({ label: 'Goodbye!', go: () => convSay([['See you around!', 'Take care out there!', 'Bye now!'][Math.floor(Math.random() * 3)]]) });
+  convAsk(opts);
+}
+function onKill(e) {
+  for (const er of ERRANDS.filter((x) => x.kind === 'clear')) {
+    const st = errandState(er.id);
+    if (st.s !== 1 || game.stage.regionAt(Math.round(e.z / 2), Math.round(e.x / 2)) !== er.region) continue;
+    st.kills = (st.kills || 0) + 1;
+    if (st.kills >= er.goal) { st.s = 2; toast(`${npcName(er.npc)} is safe! Go back and talk to them`, 'good', 2600); updateMarks(); }
+    else toast(`${er.title}: ${st.kills}/${er.goal}`, 'info', 1200);
+    saveSoon();
+  }
+}
+// escorting: arriving in Shape Village with your companion finishes the errand
+function onRegionChange(name) {
+  if (name !== 'Shape Village' || !game.lv?.errands) return;
+  for (const e of ERRANDS.filter((x) => x.kind === 'escort')) {
+    if (errandState(e.id).s !== 1) continue;
+    const n = game.npc(e.npc);
+    convOpen(n.name, iconSVG(n.look.shape, n.look.color));
+    convSay(e.done);
+    finishErrand(e);
+  }
+}
 
 // ---------- music + sound toggles ----------
 function renderAudio() {

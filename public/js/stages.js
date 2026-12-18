@@ -177,7 +177,10 @@ export function parseMap(d, index) {
     else if (ch === '*') st.gems.push(cell);
     else if (ch === 'C') st.checks.push(cell);
     else if (ch === '^') st.spikes.push(cell);
-    else if (ch === 'n') st.npcs.push({ ...cell, lines: d.npcs?.[r + ',' + c] || ['Hello!'] });
+    else if (ch === 'n') {
+      const info = d.npcs?.[r + ',' + c], lines = Array.isArray(info) ? info : info?.lines;
+      st.npcs.push({ ...cell, id: info?.id || r + ',' + c, name: info?.name || 'Villager', lines: lines || ['Hello!'] });
+    }
     else if (ch === 'R') st.houses.push(cell);
     else if (ch === 'Y') st.starDoors.push(cell);
     else if (ch === '=') st.bars.push(cell);
@@ -245,7 +248,7 @@ const WORLD_BASE = {
       " ####   #####   #....S.......#   ######## ####                     ",
       " ####   #####   #.R........R.#   #.n.....,...#                     ",
       " #.....X....#   #..T.....T...#   #..  ...,.*.#                     ",
-      " #*.........p,,,.............#   #..  ...,...#                     ",
+      " #*.........p,,,.............#   #..  .n.,...#                     ",
       " #..n.,.....#   #######.######   #...........#                     ",
       " ############          ,         #############                     ",
       "                       ,                                           ",
@@ -275,60 +278,54 @@ const WORLD_BASE = {
       "  #..T.^$^......*...#   #.......*.......~~~.#   #.................#",
       "  #....^^^...T....T.#   #..^^^.......T...~..#   #.................#",
       "  #T......T......T..#   #..^$^...T.......*..#   #.................#",
-      "  #..T..*....T...T..#   #..^^^.........T....#   #.................#",
+      "  #..Tn.*....T...T..#   #..^^^.........T....#   #.................#",
       "  #T....T.....T....T#   #.....T....*........#   #...#.........#...#",
       "  ###################   #####################   #.................#",
       "                                                #T...............T#",
       "                                                ###################",
   ],
   regions: [{"name": "Shape Village", "r0": 16, "c0": 16, "r1": 27, "c1": 29}, {"name": "Cube Maze", "r0": 31, "c0": 17, "r1": 40, "c1": 28}, {"name": "Hop Islands", "r0": 15, "c0": 33, "r1": 28, "c1": 45}, {"name": "Crate Garden", "r0": 15, "c0": 1, "r1": 28, "c1": 12}, {"name": "Spike Ruins", "r0": 1, "c0": 1, "r1": 12, "c1": 13}, {"name": "Sky Citadel", "r0": 1, "c0": 32, "r1": 12, "c1": 44}, {"name": "The Summit", "r0": 3, "c0": 18, "r1": 11, "c1": 27}, {"name": "Whisper Woods", "r0": 44, "c0": 2, "r1": 58, "c1": 20}, {"name": "Ember Fields", "r0": 44, "c0": 24, "r1": 58, "c1": 44}, {"name": "Titan's Ring", "r0": 42, "c0": 48, "r1": 60, "c1": 66}],
+  // villagers: id, name and what they say. Errands (errands.js) add more to their conversations.
   npcs: {
-  "47,12": [
-    "Shh... the Whisper Woods are full of Blobs.",
-    "There's a treasure chest ringed by spikes in the south. Time your steps, or pound your way through!",
-    "Long jumps and double jumps help a lot out here."
-  ],
-  "47,42": [
-    "Welcome to the Ember Fields. Watch out for the rolling boulders.",
-    "East of here sleeps the Titan, the biggest Cube there ever was. Only a Gem can open its gate.",
-    "Bring your best weapon, potions and armour before you go in. And keep moving!"
-  ],
-  "20,18": [
-    "Welcome to Shape Isles, traveller!",
-    "Every island has a shrine, and each shrine teaches you a new shape.",
-    "Shape gates only open for the right shape. Press 1 to 6 to morph into shapes you know.",
-    "Start with the Cube Maze, over the bridge to the south."
-  ],
-  "22,27": [
-    "The Ball gate to the east leads to Hop Islands.",
-    "If you fall off, you'll pop back at the last flag you touched."
-  ],
-  "39,19": [
-    "The shrine is in the heart of the maze.",
-    "Cube gates are easy: you already know the Cube!"
-  ],
-  "24,35": [
-    "Hop Islands! Press Space to jump a one-block gap.",
-    "The Prism shrine is on the northern island."
-  ],
-  "27,4": [
-    "Walk into a crate to push it. A crate in a hole makes a bridge.",
-    "A crate on the blue plate holds the blue door open."
-  ],
-  "10,6": [
-    "Spikes rise in waves, and they peek out just before they do.",
-    "Boulders roll back and forth. Stay out of their lane.",
-    "The Hex shrine waits at the top."
-  ],
-  "10,41": [
-    "Step on the orange button to open the orange door.",
-    "Something sparkles behind the Star gate..."
-  ],
-  "10,25": [
-    "You climbed all the way to the Summit!",
-    "The crown is just ahead. Go on, it's yours."
-  ]
-},
+    "47,12": { id: 'fern', name: 'Fern', lines: [
+      "Shh... the Whisper Woods are full of Blobs.",
+      "There's a treasure chest ringed by spikes in the south. Time your steps, or pound your way through!",
+      "Long jumps and double jumps help a lot out here."] },
+    "47,42": { id: 'ash', name: 'Ash', lines: [
+      "Welcome to the Ember Fields. Watch out for the rolling boulders.",
+      "East of here sleeps the Titan, the biggest Cube there ever was. Only a Gem, or someone with the Gem seal, can open its gate.",
+      "Bring your best weapon, potions and armour before you go in. And keep moving!"] },
+    "20,18": { id: 'bloop', name: 'Mayor Bloop', lines: [
+      "Welcome to Shape Isles, traveller!",
+      "Every island has a shrine. Each shrine gives you a seal, and a seal opens the gates of its shape.",
+      "Start with the Cube Maze, over the bridge to the south. Cube gates open for everyone."] },
+    "22,27": { id: 'dot', name: 'Dot', lines: [
+      "The Ball gate to the east leads to Hop Islands. You'll need the Ball seal from the Cube Maze.",
+      "If you fall off, you'll pop back at the last flag you touched."] },
+    "39,19": { id: 'quill', name: 'Quill', lines: [
+      "The shrine is in the heart of the maze.",
+      "Cube gates are easy: they open for everyone!"] },
+    "24,35": { id: 'hopper', name: 'Hopper', lines: [
+      "Hop Islands! Press Space to jump a one-block gap.",
+      "The Prism shrine is on the northern island."] },
+    "27,4": { id: 'tinker', name: 'Tinker', lines: [
+      "Walk into a crate to push it. A crate in a hole makes a bridge.",
+      "A crate on the blue plate holds the blue door open."] },
+    "10,6": { id: 'flint', name: 'Old Flint', lines: [
+      "Spikes rise in waves, and they peek out just before they do.",
+      "Boulders roll back and forth. Stay out of their lane.",
+      "The Hex shrine waits at the top."] },
+    "10,41": { id: 'sky', name: 'Sky', lines: [
+      "Step on the orange button to open the orange door.",
+      "Something sparkles behind the Star gate..."] },
+    "10,25": { id: 'peak', name: 'Peak', lines: [
+      "You climbed all the way to the Summit!",
+      "The crown is just ahead. Go on, it's yours."] },
+    "56,6": { id: 'moss', name: 'Moss', lines: [
+      "Thank you again for saving me out there!"] },
+    "26,39": { id: 'pip', name: 'Pip', lines: [
+      "Thanks for walking me home! I'll practise my jumps."] },
+  },
 };
 
 // ---------- bigger areas ----------

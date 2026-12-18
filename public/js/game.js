@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
-import { buildStage, buildWorld, CELL, SOLID, WORLD } from './stages.js';
+import { buildStage, buildWorld, CELL, SOLID, WORLD, SHRINES } from './stages.js';
 
 // Saves from before the islands were made bigger point at cells of the old, smaller map.
 function migrateSave(sv) {
@@ -15,6 +15,7 @@ function migrateSave(sv) {
   return out;
 }
 import { buildGear } from './gear3d.js';
+import { ERRANDS } from './errands.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
 import { Combat } from './combat.js';
@@ -49,9 +50,43 @@ const skyTex = () => canvasTex(2, 256, (g, w, h) => {
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
 // ---------- player pieces ----------
+const hexOk = (c) => /^#[0-9a-f]{6}$/i.test(c || '');
+// the 1-3 colours a profile mixes, top to bottom
+export function mixColors(p) {
+  const n = Math.max(1, Math.min(3, p?.mix || 1)), main = hexOk(p?.color) ? p.color : '#ff5a5f';
+  return [main, hexOk(p?.color2) ? p.color2 : '#3a86ff', hexOk(p?.color3) ? p.color3 : '#ffd23f'].slice(0, n);
+}
+// a copy of the shape's geometry with the colours blended from top to bottom (a slight diagonal makes it lively)
+function mixedGeometry(geo, cols) {
+  const g = geo.clone();
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox, pos = g.attributes.position, out = new Float32Array(pos.count * 3);
+  const cs = cols.map((c) => new THREE.Color(c)), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    // 0 at the top, 1 at the bottom
+    let t = (max.y - pos.getY(i)) / (max.y - min.y || 1) + ((pos.getX(i) - min.x) / (max.x - min.x || 1) - 0.5) * 0.18;
+    t = Math.min(1, Math.max(0, t)) * (cs.length - 1);
+    const k = Math.min(cs.length - 2, Math.floor(t)), f = t - k;
+    // smooth but fairly crisp bands
+    const e = f < 0.35 ? 0 : f > 0.65 ? 1 : (f - 0.35) / 0.3;
+    tmp.copy(cs[k]).lerp(cs[k + 1], e * e * (3 - 2 * e));
+    out.set([tmp.r, tmp.g, tmp.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  g.userData.own = true;
+  return g;
+}
 export function makeMaterial(p, ghost = false) {
-  const color = new THREE.Color(p.color);
-  const base = { color, transparent: ghost, opacity: ghost ? 0.72 : 1 };
+  const mixed = mixColors(p).length > 1;
+  const color = new THREE.Color(mixed ? '#ffffff' : p.color);
+  const base = { color, transparent: ghost, opacity: ghost ? 0.72 : 1, vertexColors: mixed };
+  if (mixed && p.finish === 'neon') {
+    // neon with several colours: each part glows in its own colour
+    const m = new THREE.MeshStandardMaterial({ ...base, color: new THREE.Color(0.18, 0.18, 0.18), emissive: '#ffffff', emissiveIntensity: 0.95, roughness: 0.35, toneMapped: false });
+    m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); };
+    m.customProgramCacheKey = () => 'neonmix';
+    return m;
+  }
   switch (p.finish) {
     case 'metal': return new THREE.MeshStandardMaterial({ ...base, metalness: 1, roughness: 0.28 });
     case 'glossy': return new THREE.MeshPhysicalMaterial({ ...base, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05 });
@@ -68,6 +103,7 @@ const eyeGeo = new THREE.SphereGeometry(0.1, 16, 12), pupilGeo = new THREE.Spher
 
 function disposeMats(obj) {
   obj.traverse((o) => {
+    if (o.geometry?.userData.own) o.geometry.dispose();
     for (const m of [o.material].flat()) {
       if (!m || m === eyeWhite || m === eyeBlack || m.userData.keep) continue;
       if (m.map && !m.map.userData.keep) m.map.dispose();
@@ -80,13 +116,13 @@ function disposeMats(obj) {
 export function fillPiece(group, p, shape, ghost = false) {
   disposeMats(group);
   group.clear();
-  const g = pieceGeo(shape);
-  const m = new THREE.Mesh(g, makeMaterial(p, ghost));
+  const g = pieceGeo(shape), cols = mixColors(p);
+  const m = new THREE.Mesh(cols.length > 1 ? mixedGeometry(g, cols) : g, makeMaterial(p, ghost));
   m.castShadow = true;
   group.add(m);
   if (p.finish === 'neon') {
     // soft halo around a neon shape
-    const glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: ghost ? 0.12 : 0.22,
+    const glow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: cols[cols.length > 2 ? 1 : 0], transparent: true, opacity: ghost ? 0.12 : 0.22,
       side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     glow.scale.setScalar(1.14);
     group.add(glow);
@@ -123,6 +159,19 @@ function labelSprite(text, color) {
   return s;
 }
 
+// marks over villagers: a yellow '!' (errand), a green '?' (finish it), or the '…' speech bubble
+const markTexs = {};
+function markTex(mark) {
+  if (markTexs[mark]) return markTexs[mark];
+  if (mark === '…') return (markTexs[mark] = labelSprite('…', '#ffd23f').material.map);
+  return (markTexs[mark] = canvasTex(64, 64, (g) => {
+    g.fillStyle = mark === '!' ? '#ffd23f' : '#4ade80';
+    g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 4; g.strokeStyle = '#1b2030'; g.stroke();
+    g.fillStyle = '#1b2030'; g.font = '900 40px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(mark, 32, 35);
+  }));
+}
 const isTyping = (e) => /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName);
 
 
@@ -407,6 +456,10 @@ export class Game {
 
   morph(shape) {
     if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom' || this.paused) return;
+    if (this.isWorld && this.mode !== 'showroom') {
+      if (this.t > (this.lv?.morphHint || 0)) { this.lv.morphHint = this.t + 3; this.msg(`You play as the ${SHAPE_INFO[this.shape].label}. Pick another character in the menu`, 'info'); }
+      return;
+    }
     if (this.known && !this.known.has(shape)) {
       this.msg(`You haven't learned the ${SHAPE_INFO[shape].label} yet. Find its shrine!`, 'bad');
       return;
@@ -470,8 +523,9 @@ export class Game {
   startWorld(save, opts = {}) {
     this.yaw = 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = true;
+    this.follower = null; this.npcMarks = {};
     const sv = migrateSave(save || {});
-    this.known = new Set(['cube', this.profile.shape]);
+    this.known = new Set([this.profile.shape]);
     this.load(buildWorld(), opts);
     const lv = this.lv;
     this.combat = new Combat(this);
@@ -490,12 +544,15 @@ export class Game {
       if (i >= 0) { lv.gems.add(k); this.gemObjs[i].visible = false; }
     }
     for (const id of sv.shrines || []) lv.shrines.add(String(id));
-    for (const sh of this.stage.shrines) if (lv.shrines.has(sh.id)) this.known.add(sh.shape);
     for (const k of sv.talked || []) lv.talked.add(k);
     lv.visited = new Set(sv.visited || [this.stage.regionAt(idx(this.p.z), idx(this.p.x))].filter(Boolean));
     if (Number.isFinite(sv.x) && Number.isFinite(sv.z)) lv.region = this.stage.regionAt(idx(sv.z), idx(sv.x));
     lv.crown = !!sv.crown;
     lv.playTime = sv.playTime || 0;
+    lv.errands = JSON.parse(JSON.stringify(sv.errands || {}));
+    // rescued villagers live in Shape Village; a villager you were escorting waits where they were
+    for (const e of ERRANDS) if (e.npc && lv.errands[e.id]?.s >= 3) this.moveNpc(e.npc, WORLD.remap(...e.home));
+    for (const e of ERRANDS) if (e.kind === 'escort' && lv.errands[e.id]?.s === 1) this.follower = e.npc;
     if (Array.isArray(sv.check)) lv.check = { r: sv.check[0], c: sv.check[1] };
     if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
     this.markFlag();
@@ -513,7 +570,7 @@ export class Game {
       v: 1, map: WORLD.version, x: +this.p.x.toFixed(2), z: +this.p.z.toFixed(2), check: [lv.check.r, lv.check.c],
       gems: [...lv.gems], shrines: [...lv.shrines], talked: [...lv.talked], visited: [...lv.visited], pressed: [...lv.pressed],
       filled: [...lv.filled], crates: lv.crates.map((k) => [k.r, k.c, k.sunk ? 1 : 0]),
-      crown: lv.crown, playTime: Math.round(lv.playTime), ...this.combat?.getSave(),
+      crown: lv.crown, playTime: Math.round(lv.playTime), errands: lv.errands, ...this.combat?.getSave(),
     };
   }
 
@@ -677,7 +734,9 @@ export class Game {
     const villagerColors = ['#ffb703', '#8ac926', '#ff4fa3', '#3a86ff', '#1fb5a8', '#fb8500', '#c77dff', '#ff5a5f'];
     this.npcObjs = st.npcs.map((n, i) => {
       const grp = new THREE.Group(), body = new THREE.Group();
-      fillPiece(body, { color: villagerColors[i % villagerColors.length], finish: 'matte', eyes: true }, SHAPES[(i * 5 + 1) % SHAPES.length]);
+      n.look = { color: villagerColors[i % villagerColors.length], shape: SHAPES[(i * 5 + 1) % SHAPES.length] };
+      n.obj = grp;
+      fillPiece(body, { ...n.look, finish: 'matte', eyes: true }, n.look.shape);
       body.position.y = R;
       const bubble = labelSprite('…', '#ffd23f');
       bubble.position.y = 2;
@@ -768,16 +827,25 @@ export class Game {
     return mv.axis === 'x' ? { x: base.x + d, z: base.z, dir: 1 } : { x: base.x, z: base.z + d, dir: 1 };
   }
 
+  // Shape Isles: you play one character. Each shrine gives a seal, and a seal lets any character
+  // through that shape's gates (and, for the Star and Ball, star doors and low bars).
+  hasSeal(shape) {
+    if (!this.isWorld) return false;
+    return shape === 'cube' || [...(this.lv?.shrines || [])].some((id) => SHRINES[id] === shape);
+  }
+  canPass(shape) { return this.shape === shape || this.hasSeal(shape); }
+
   // What stops the player entering cell (r,c)? false when free.
   blocker(r, c) {
     const ch = this.stage.at(r, c), lv = this.lv;
     if (ch === '~') return false; // ponds: you can wade in
     if (SOLID.has(ch)) return 'wall';
     if (this.crateAt(r, c)) return 'crate';
-    if (GATES[ch]) return GATES[ch] !== this.shape ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
+    if (GATES[ch]) return !this.canPass(GATES[ch]) ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
     if ((ch === 'D' || ch === 'H') && !this.doorOpen(r, c)) return 'wall';
-    if (ch === 'Y') return this.shape !== 'star' ? 'star' : this.p.y > 0.45 ? 'wall' : false;
-    if (ch === '=') return this.p.slide > 0 ? false : 'bar';
+    if (ch === 'Y') return !this.canPass('star') ? 'star' : this.p.y > 0.45 ? 'wall' : false;
+    // low bars: the Ball slides under; with the Ball seal any character's slide crush fits too
+    if (ch === '=') return this.p.slide > 0 || (this.p.crush > 0 && this.hasSeal('sphere')) ? false : 'bar';
     return false;
   }
 
@@ -877,16 +945,28 @@ export class Game {
   interact() {
     const n = this.lv?.near;
     if (!n || this.paused) return;
+    this.ui.onTalk?.(n);
     this.lv.talked.add(key(n.r, n.c));
-    this.ui.onTalk?.(n.lines);
     this.ui.onSave?.();
+  }
+
+  // ---------- villagers (errands) ----------
+  npc(id) { return this.stage?.npcs.find((n) => n.id === id); }
+  moveNpc(id, [r, c]) {
+    const n = this.npc(id);
+    if (!n?.obj) return;
+    const cc = this.center({ r, c });
+    n.obj.position.set(cc.x, 0, cc.z);
+  }
+  setFollower(id) {
+    this.follower = id;
+    if (id && this.lv) this.lv.near = null;
   }
 
   claimShrine(sh) {
     const lv = this.lv;
     lv.shrines.add(sh.id);
-    const learned = !this.known.has(sh.shape);
-    this.known.add(sh.shape);
+    const learned = true; // a new seal
     sfx.fanfare?.();
     this.pop = 1;
     this.shake = 0.25;
@@ -946,7 +1026,7 @@ export class Game {
       if (!hit) continue;
       if (axis === 'x') p.vx = 0; else p.vz = 0;
       const want = axis === 'x' ? ix : iz;
-      if (hit.b === 'crate' && Math.abs(want) > 0.5 && this.shape !== 'cube') {
+      if (hit.b === 'crate' && Math.abs(want) > 0.5 && this.shape !== 'cube' && !this.isWorld) {
         if (this.t > lv.hintAt) { lv.hintAt = this.t + 1.6; this.msg('Only the Cube can shove crates', 'bad'); this.ui.onNeed?.('cube'); }
       } else if (hit.b === 'crate' && Math.abs(want) > 0.5) {
         const cr = this.crateAt(hit.r, hit.c), cc = this.center(cr);
@@ -961,11 +1041,15 @@ export class Game {
         }
       } else if ((hit.b === 'star' || hit.b === 'bar') && this.t > lv.hintAt) {
         lv.hintAt = this.t + 1.6;
-        this.msg(hit.b === 'star' ? 'A star door: only the Star can open it' : this.shape === 'sphere' ? 'Too low! Press F to slide under' : 'Too low! Only a sliding Ball fits under', 'bad');
+        this.msg(hit.b === 'star' ? (this.isWorld ? 'A star door: it opens for the Star, or with the Star seal' : 'A star door: only the Star can open it')
+          : this.shape === 'sphere' ? 'Too low! Press F to slide under'
+          : this.isWorld ? (this.hasSeal('sphere') ? 'Too low! Run and crouch to slide crush under it' : 'Too low! The Ball seal lets you slide crush under it')
+          : 'Too low! Only a sliding Ball fits under', 'bad');
         this.ui.onNeed?.(hit.b === 'star' ? 'star' : 'sphere');
       } else if (hit.b === 'gate' && this.t > lv.hintAt) {
         lv.hintAt = this.t + 1.6;
-        this.msg(`Morph into a ${SHAPE_INFO[GATES[st.at(hit.r, hit.c)]].label} to fit`, 'bad');
+        const gl = SHAPE_INFO[GATES[st.at(hit.r, hit.c)]].label;
+        this.msg(this.isWorld ? `A ${gl} gate: earn the ${gl} seal at its shrine to pass` : `Morph into a ${gl} to fit`, 'bad');
         this.ui.onNeed?.(GATES[st.at(hit.r, hit.c)]);
       }
     }
@@ -1057,7 +1141,7 @@ export class Game {
       if (sh && !lv.shrines.has(sh.id)) this.claimShrine(sh);
       // villagers within reach
       let near = null;
-      for (const n of st.npcs) { const cc = this.center(n); if (Math.hypot(cc.x - p.x, cc.z - p.z) < 2.6) near = n; }
+      for (const n of st.npcs) { const o = n.obj?.position || this.center(n); if (Math.hypot(o.x - p.x, o.z - p.z) < 2.6) near = n; }
       if (near !== lv.near) { lv.near = near; this.ui.onNear?.(!!near); }
       const reg = st.regionAt(r0, c0);
       if (reg && reg !== lv.region) {
@@ -1203,7 +1287,22 @@ export class Game {
       body.position.y = R + Math.abs(Math.sin(now * 2 + n.c)) * 0.12;
       const dx = this.p.x - g.position.x, dz = this.p.z - g.position.z;
       if (Math.hypot(dx, dz) < 6) body.rotation.y += (Math.atan2(-dx, -dz) - body.rotation.y) * Math.min(1, dt * 4);
-      bubble.visible = !lv.talked.has(key(n.r, n.c));
+      // '!' an errand to offer, '?' an errand to finish, '…' not talked to yet
+      const mark = this.npcMarks?.[n.id] || (lv.talked.has(key(n.r, n.c)) ? null : '…');
+      if (mark !== g.userData.mark) {
+        g.userData.mark = mark;
+        if (mark) { bubble.material.map = markTex(mark); bubble.material.needsUpdate = true; }
+        bubble.scale.set(mark === '…' ? 1.2 : 0.75, mark === '…' ? 0.3 : 0.75, 1);
+      }
+      bubble.visible = !!mark;
+      bubble.position.y = 2 + (mark && mark !== '…' ? Math.sin(now * 4) * 0.12 + 0.2 : 0);
+      // a villager you are escorting follows a step behind you
+      if (this.follower === n.id) {
+        const p = this.p, fa = p.face + 0.8, bx = p.x + Math.sin(fa) * 1.9, bz = p.z + Math.cos(fa) * 1.9, k = Math.min(1, dt * 4);
+        g.position.x += (bx - g.position.x) * k; g.position.z += (bz - g.position.z) * k;
+        g.position.y += (Math.max(0, p.y) - g.position.y) * k;
+        if (Math.hypot(p.x - g.position.x, p.z - g.position.z) > 12) g.position.set(bx, Math.max(0, p.y), bz);
+      }
     }
     for (const cr of lv.crates) {
       const to = this.center(cr);

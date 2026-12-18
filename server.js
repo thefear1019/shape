@@ -48,6 +48,10 @@ function cleanProfile(p = {}) {
     color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color.toLowerCase() : '#ff5a5f',
     finish: FINISHES.includes(p.finish) ? p.finish : 'glossy',
     eyes: !!p.eyes,
+    // colour mix: 1-3 colours blended top to bottom
+    mix: [1, 2, 3].includes(p.mix) ? p.mix : 1,
+    color2: /^#[0-9a-f]{6}$/i.test(p.color2) ? p.color2.toLowerCase() : '#3a86ff',
+    color3: /^#[0-9a-f]{6}$/i.test(p.color3) ? p.color3.toLowerCase() : '#ffd23f',
   };
 }
 

@@ -51,6 +51,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chips button svg{width:100%;height:100%}
 .chips button.on{border-color:var(--ink)}
 .swatches button{padding:0}
+#pMix{margin-bottom:8px}
+.nat{margin:8px 0 0;padding:8px 10px;border-radius:12px;background:var(--field);font-size:13px;line-height:1.35}
+.nat b{font-family:Fredoka,sans-serif;font-size:15px}
+.mixslots{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.mixslots:empty{display:none}
+.mixslots button{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:12px;border:3px solid transparent;background:var(--field);font-weight:700;font-size:13px;color:var(--ink)}
+.mixslots button i{width:26px;height:26px;border-radius:8px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.12)}
+.mixslots button.on{border-color:var(--ink)}
+.mixslots .preview{flex:1;height:26px;border-radius:9px;min-width:40px}
 .swatches button i{display:block;width:100%;height:100%;border-radius:10px}
 .swatches label{width:42px;height:42px;border-radius:14px;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);display:grid;place-items:center;position:relative;overflow:hidden}
 .swatches label input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
@@ -83,10 +92,25 @@ button{font:inherit;color:inherit;cursor:pointer}
 #shapebar button.locked{opacity:.35;filter:grayscale(1)}
 #shapebar button.locked::after{content:'?';position:absolute;inset:0;display:grid;place-items:center;font:700 26px Fredoka,sans-serif;color:#1b2030}
 #dialog{position:fixed;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));display:flex;justify-content:center;padding:0 16px;z-index:7}
-#dialog .card{width:min(560px,100%);display:grid;gap:6px;border:4px solid #ffd23f}
-#dialog b{font:600 18px Fredoka,sans-serif;color:var(--coral)}
-#dialog p{margin:0;font-size:18px}
-#dialog .btn{justify-self:end}
+/* conversation window: who you talk to, speech bubbles, and your replies */
+#dialog .conv{width:min(620px,100%);display:grid;gap:10px;border:4px solid #ffd23f;padding:14px 16px}
+.convhead{display:flex;align-items:center;gap:10px}
+.convhead .face{width:44px;height:44px;border-radius:14px;background:#fff6d6;display:grid;place-items:center;padding:6px;box-shadow:inset 0 0 0 2px #ffd23f}
+.convhead .face svg{width:100%;height:100%}
+.convhead b{flex:1;font:600 20px Fredoka,sans-serif;color:var(--coral)}
+.convhead .x{width:34px;height:34px;border-radius:10px;border:0;background:var(--field);font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
+.convlog{display:flex;flex-direction:column;gap:8px;max-height:min(38vh,300px);overflow-y:auto;padding:2px}
+.bub{max-width:86%;padding:9px 13px;border-radius:16px;font-size:17px;line-height:1.35;animation:bubIn .18s ease-out}
+.bub.them{align-self:flex-start;background:#f3efe4;border-bottom-left-radius:4px}
+.bub.me{align-self:flex-end;background:var(--coral);color:#fff;border-bottom-right-radius:4px;font-weight:700}
+.bub.sys{align-self:center;background:#eafbf0;color:#1f6b3a;font-size:14px;font-weight:700;border-radius:999px;padding:5px 12px}
+.bub.old{opacity:.6}
+@keyframes bubIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.convacts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.convacts .choice{flex:1 1 auto;text-align:left;background:#fff;border:2px solid var(--ink);color:var(--ink);font-weight:700;border-radius:14px;padding:9px 12px;cursor:pointer;font-size:15px}
+.convacts .choice:hover,.convacts .choice:focus-visible{background:#fff6d6}
+.convacts .choice kbd{display:inline-block;min-width:1.4em;margin-right:6px;padding:0 4px;border-radius:6px;background:var(--field);font:700 12px Nunito,sans-serif;text-align:center}
+@media (max-width:600px){.bub{font-size:15px}.convlog{max-height:34vh}}
 @media(pointer:coarse){#talkBtn{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 220px)}}
 .mode[data-mode=solo] b{color:var(--coral)}
 .mode.explore b{color:#fff}.mode[data-mode=team] b{color:var(--blue)}.mode[data-mode=race] b{color:#e08a00}
@@ -439,6 +463,22 @@ body.boss #target{display:none}
 .skillrow ol li.off{opacity:.55}
 .skillrow .btn{grid-row:1/3;grid-column:3}
 .skillrow.locked{opacity:.5}
+.nature{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--field)}
+.nature .ic{grid-row:1/3;width:46px;height:46px;border-radius:12px;padding:8px;background:var(--c);display:grid}
+.nature .ic svg{width:100%;height:100%}
+.nature b{font:600 18px Fredoka,sans-serif}
+.nature span{font-size:13px;color:var(--mute)}
+.tree{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.branch{display:flex;flex-direction:column;align-items:stretch;padding:10px;border-radius:14px;border:2px solid var(--line)}
+.branch h4{margin:0 0 8px;font:600 16px Fredoka,sans-serif;text-align:center}
+.branch .link{align-self:center;width:4px;height:12px;border-radius:2px;background:var(--line)}
+.node{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--field);border:2px solid transparent}
+.node b{font-size:14px}.node span{font-size:12px;color:var(--mute)}
+.node em{font-style:normal;font-weight:800;font-size:12px;color:#1f9d55}
+.node .btn{justify-self:start;margin-top:4px}
+.node.have{border-color:#4ade80;background:#eafbf0}
+.node.ready{border-color:var(--sun)}
+.node.locked{opacity:.6}
 .points{font:600 18px Fredoka,sans-serif;padding:8px 12px;border-radius:12px;background:linear-gradient(135deg,#ffe9a8,#ffd23f);color:#1b2030}
 .points small{font:600 13px Nunito,sans-serif;opacity:.75}
 .statgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
@@ -554,3 +594,6 @@ body.boss #target{display:none}
 #reticle{position:fixed;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none;z-index:4;transition:border-color .12s,width .12s,height .12s}
 #reticle::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
 #reticle.lock{border-color:#ff5a5f}#reticle.lock::after{background:#ff5a5f}
+
+/* Shape Isles: you play one character, so only it shows on the bar */
+body.world #shapebar button.locked{display:none}

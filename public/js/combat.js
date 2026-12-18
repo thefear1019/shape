@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { CELL, SOLID, rng } from './stages.js';
 import { sfx } from './audio.js';
-import { ITEMS, SKILL_LEVELS, upgradeCost } from './items.js';
+import { ITEMS, SKILL_LEVELS, upgradeCost, NATURES, TREES, PERKS } from './items.js';
 
 const idx = (v) => Math.floor(v / CELL + 0.5);
 const key = (r, c) => r + ',' + c;
@@ -87,7 +87,7 @@ export class Combat {
     this.g = game;
     this.money = 400; this.hp = MAX_HP; this.maxHp = MAX_HP;
     this.bag = { potion: 2, bomb: 2 }; this.gear = new Set(); this.equip = { head: null, body: null, hand: null, feet: null, belt: null };
-    this.buffs = {}; this.skillLv = { cube: 1, sphere: 1, prism: 1, star: 1, hex: 1, gem: 1 }; this.tomes = 0;
+    this.buffs = {}; this.skillLv = { cube: 1, sphere: 1, prism: 1, star: 1, hex: 1, gem: 1 }; this.tomes = 0; this.perks = new Set();
     this.fires = []; this.shots = []; this.rings = []; this.bombs = []; this.later = []; this.zoom = 0;
     this.recalc();
     this.owned = new Set(['knife', 'pistol']);
@@ -122,8 +122,9 @@ export class Combat {
   recalc() {
     const m = { hp: 0, def: 0, speed: 0, jump: 0, dmg: 0, cd: 0, regen: 0, money: 0 };
     let keep = 1;
-    for (const id of Object.values(this.equip)) {
-      const it = id && ITEMS[id];
+    // the character's nature and the perks it unlocked, then equipment
+    const shape = this.g.shape, own = [NATURES[shape], ...[...this.perks].filter((id) => id.startsWith(shape + '.')).map((id) => PERKS[id])];
+    for (const it of [...own, ...Object.values(this.equip).map((id) => id && ITEMS[id])]) {
       if (!it) continue;
       for (const k of ['hp', 'speed', 'jump', 'dmg', 'cd', 'regen', 'money']) m[k] += it[k] || 0;
       if (it.def) keep *= 1 - it.def;
@@ -135,7 +136,18 @@ export class Combat {
     this.maxHp = MAX_HP + m.hp;
     this.hp = Math.min(this.hp, this.maxHp);
   }
-  get armor() { return this.mod.def > 0; }
+  get armor() { return Object.values(this.equip).some((id) => ITEMS[id]?.def); }
+  // unlock a perk in the current character's tree (points are checked by the caller)
+  unlockPerk(id) {
+    const shape = this.g.shape, tree = TREES[shape], br = tree?.find((b) => b.nodes.some((n) => n.id === id));
+    if (!br || this.perks.has(id)) return 'Not available';
+    const i = br.nodes.findIndex((n) => n.id === id);
+    if (i > 0 && !this.perks.has(br.nodes[i - 1].id)) return `Unlock ${br.nodes[i - 1].name} first`;
+    this.perks.add(id);
+    this.recalc(); sfx.levelup?.();
+    this.g.ui.onSave?.();
+    return null;
+  }
   equipItem(id) {
     const it = ITEMS[id];
     if (!it || it.kind !== 'gear' || !this.gear.has(id)) return 'You do not have that';
@@ -188,7 +200,7 @@ export class Combat {
   getSave() {
     return { money: this.money, hp: Math.round(this.hp), owned: [...this.owned], ammo: this.ammo,
       weapon: this.weapon, chests: [...this.chests], stats: this.stats, bag: this.bag, gear: [...this.gear], equip: this.equip,
-      skillLv: this.skillLv, tomes: this.tomes };
+      skillLv: this.skillLv, tomes: this.tomes, perks: [...this.perks] };
   }
   restore(sv) {
     if (!sv) return;
@@ -198,6 +210,7 @@ export class Combat {
     // each item goes back to its own slot (older saves had a 'charm' slot)
     if (sv.equip) for (const id of Object.values(sv.equip)) { const it = ITEMS[id]; if (it?.kind === 'gear' && this.gear.has(id) && !this.equip[it.slot]) this.equip[it.slot] = id; }
     if (sv.armor && !this.gear.has('plating')) { this.gear.add('plating'); this.equip.body = 'plating'; } // older saves
+    for (const id of sv.perks || []) if (PERKS[id]) this.perks.add(id);
     if (sv.skillLv) for (const k in this.skillLv) this.skillLv[k] = Math.min(3, Math.max(1, sv.skillLv[k] || 1));
     this.tomes = sv.tomes || 0;
     this.recalc();
@@ -497,6 +510,7 @@ export class Combat {
       e.alive = false; e.g.visible = false; e.respawn = e.minion ? Infinity : RESPAWN;
       if (e.def.boss) this.bossDefeated(e);
       this.stats.kills[e.type] = (this.stats.kills[e.type] || 0) + 1;
+      this.g.ui.onKill?.(e);
       const pos = new THREE.Vector3(e.x, 0.8, e.z);
       this.g.sparks(pos, [e.def.color, '#ffffff', '#1b2030'], e.type === 'brute' ? 50 : 30, { speed: 5, up: 6, life: 0.9 });
       this.g.burst(pos, e.def.color);
@@ -557,6 +571,7 @@ export class Combat {
     if ((this.cds[shape] || 0) > 0 || g.paused || g.mode !== 'play') { if (this.cds[shape] > 0) sfx.dry?.(); return; }
     const fx = -Math.sin(p.face), fz = -Math.cos(p.face);
     const lv = this.skillLv[shape];
+    this.stats.skills = (this.stats.skills || 0) + 1;
     let ok = true;
     if (shape === 'cube') {
       sfx.shove?.(); g.shake = 0.2 + lv * 0.08;

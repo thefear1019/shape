@@ -44,6 +44,51 @@ export const SHOP_TABS = {
   items: { label: 'Items', ids: ['bomb', 'tome'] },
 };
 
+// ---------- characters ----------
+// In Shape Isles you play one character for the whole adventure. Each has a nature (built-in strengths
+// and weaknesses) and a skill tree: its own skill (levels 1-3) plus two branches of perks.
+// Perks use the same stats as equipment. Nodes in a branch unlock in order; the last one costs 2 points.
+export const NATURES = {
+  cube:   { name: 'Sturdy', desc: 'Tough and heavy: +30 max HP, 10% less damage, 5% slower', hp: 30, def: 0.1, speed: -0.05 },
+  sphere: { name: 'Nimble', desc: 'Quick and bouncy: 15% faster, jumps 10% higher, −10 max HP', speed: 0.15, jump: 0.1, hp: -10 },
+  prism:  { name: 'Sharp', desc: 'Hits hard but is fragile: +15% damage, −10 max HP', dmg: 0.15, hp: -10 },
+  star:   { name: 'Lucky', desc: 'Fortune follows it: +25% money from enemies, skills recharge 10% faster', money: 0.25, cd: 0.1 },
+  hex:    { name: 'Steady', desc: 'Calm and enduring: +20 max HP, heals 2 HP a second', hp: 20, regen: 2 },
+  gem:    { name: 'Bright mind', desc: 'Clever and light: skills recharge 20% faster, jumps 10% higher', cd: 0.2, jump: 0.1 },
+};
+const node = (id, name, cost, desc, mods) => ({ id, name, cost, desc, ...mods });
+export const TREES = {
+  cube: [
+    { name: 'Bulwark', nodes: [node('cube.a1', 'Thick walls', 1, '+20 max HP', { hp: 20 }), node('cube.a2', 'Iron core', 1, '10% less damage', { def: 0.1 }), node('cube.a3', 'Fortress', 2, '+30 max HP, 10% less damage', { hp: 30, def: 0.1 })] },
+    { name: 'Rampage', nodes: [node('cube.b1', 'Heavy fists', 1, '+10% damage', { dmg: 0.1 }), node('cube.b2', 'Momentum', 1, '8% faster', { speed: 0.08 }), node('cube.b3', 'Wrecking block', 2, '+15% damage, +2 HP a second', { dmg: 0.15, regen: 2 })] },
+  ],
+  sphere: [
+    { name: 'Rolling', nodes: [node('sphere.a1', 'Smooth roll', 1, '8% faster', { speed: 0.08 }), node('sphere.a2', 'Bounce', 1, 'Jump 12% higher', { jump: 0.12 }), node('sphere.a3', 'Pinball', 2, '10% faster, skills recharge 10% faster', { speed: 0.1, cd: 0.1 })] },
+    { name: 'Trickster', nodes: [node('sphere.b1', 'Lucky bounce', 1, '+15% money', { money: 0.15 }), node('sphere.b2', 'Quick wits', 1, 'Skills recharge 15% faster', { cd: 0.15 }), node('sphere.b3', 'Ricochet', 2, '+15% damage, +15 max HP', { dmg: 0.15, hp: 15 })] },
+  ],
+  prism: [
+    { name: 'Edge', nodes: [node('prism.a1', 'Honed', 1, '+10% damage', { dmg: 0.1 }), node('prism.a2', 'Piercing', 1, '+10% damage', { dmg: 0.1 }), node('prism.a3', 'Shard storm', 2, '+15% damage, skills recharge 10% faster', { dmg: 0.15, cd: 0.1 })] },
+    { name: 'Facets', nodes: [node('prism.b1', 'Reflective', 1, '8% less damage', { def: 0.08 }), node('prism.b2', 'Hardened', 1, '+20 max HP', { hp: 20 }), node('prism.b3', 'Crystal heart', 2, 'Heal 3 HP a second, +10 max HP', { regen: 3, hp: 10 })] },
+  ],
+  star: [
+    { name: 'Twinkle', nodes: [node('star.a1', 'Shooting star', 1, '10% faster', { speed: 0.1 }), node('star.a2', 'Starlight', 1, 'Skills recharge 15% faster', { cd: 0.15 }), node('star.a3', 'Supernova', 2, '+20% damage', { dmg: 0.2 })] },
+    { name: 'Fortune', nodes: [node('star.b1', 'Gold dust', 1, '+20% money', { money: 0.2 }), node('star.b2', 'Wish', 1, '+20 max HP', { hp: 20 }), node('star.b3', 'Jackpot', 2, '+30% money, jump 10% higher', { money: 0.3, jump: 0.1 })] },
+  ],
+  hex: [
+    { name: 'Guardian', nodes: [node('hex.a1', 'Plating', 1, '10% less damage', { def: 0.1 }), node('hex.a2', 'Bastion', 1, '+25 max HP', { hp: 25 }), node('hex.a3', 'Aegis', 2, '15% less damage, skills recharge 10% faster', { def: 0.15, cd: 0.1 })] },
+    { name: 'Hive', nodes: [node('hex.b1', 'Honey', 1, 'Heal 2 HP a second', { regen: 2 }), node('hex.b2', 'Swarm', 1, '+10% damage', { dmg: 0.1 }), node('hex.b3', 'Royal jelly', 2, 'Heal 3 HP a second, 10% faster', { regen: 3, speed: 0.1 })] },
+  ],
+  gem: [
+    { name: 'Focus', nodes: [node('gem.a1', 'Clarity', 1, 'Skills recharge 10% faster', { cd: 0.1 }), node('gem.a2', 'Glint', 1, '+12% damage', { dmg: 0.12 }), node('gem.a3', 'Brilliance', 2, 'Skills recharge 15% faster, +10% damage', { cd: 0.15, dmg: 0.1 })] },
+    { name: 'Lightfoot', nodes: [node('gem.b1', 'Sparkle step', 1, '10% faster', { speed: 0.1 }), node('gem.b2', 'Float', 1, 'Jump 15% higher', { jump: 0.15 }), node('gem.b3', 'Radiance', 2, '+25 max HP, heal 2 HP a second', { hp: 25, regen: 2 })] },
+  ],
+};
+export const PERKS = Object.fromEntries(Object.values(TREES).flatMap((t) => t.flatMap((b) => b.nodes)).map((n) => [n.id, n]));
+// points a character has spent: skill levels plus perks
+export const spentOn = (shape, skillLv, perks) =>
+  ((skillLv?.[shape] || 1) >= 2 ? 1 : 0) + ((skillLv?.[shape] || 1) >= 3 ? 2 : 0) +
+  [...(perks || [])].filter((id) => id.startsWith(shape + '.')).reduce((a, id) => a + (PERKS[id]?.cost || 0), 0);
+
 // Each shape skill has three levels. Level 2 costs 1 skill point, level 3 costs 2 more.
 export const SKILL_LEVELS = {
   cube:   ['Shockwave pushes enemies back (12 damage)', 'Stronger shockwave: 28 damage and stuns for 1.5 s', 'Quake: a 360° shockwave, 45 damage, wider, stuns for 2 s'],

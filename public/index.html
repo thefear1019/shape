@@ -33,9 +33,12 @@
   <div class="card profile">
     <h2>Your shape</h2>
     <label class="field">Name <input id="pName" maxlength="16" autocomplete="off" spellcheck="false"></label>
-    <span class="lbl">Home shape</span>
+    <span class="lbl">Character</span>
     <div class="chips" id="pShapes"></div>
+    <p class="nat" id="pNature"></p>
     <span class="lbl">Colour</span>
+    <div class="seg" id="pMix"></div>
+    <div class="mixslots" id="pSlots"></div>
     <div class="chips swatches" id="pColors"></div>
     <span class="lbl">Finish</span>
     <div class="seg" id="pFinish"></div>
@@ -157,8 +160,12 @@
   </div>
 </div>
 <div id="count" hidden></div>
-<div id="dialog" hidden role="dialog" aria-live="polite">
-  <div class="card"><b id="dlgWho"></b><p id="dlgText"></p><button class="btn small" id="dlgNext">Next</button></div>
+<div id="dialog" hidden role="dialog" aria-labelledby="dlgWho">
+  <div class="card conv">
+    <div class="convhead"><span class="face" id="dlgFace" aria-hidden="true"></span><b id="dlgWho"></b><button class="x" id="dlgClose" aria-label="End conversation">×</button></div>
+    <div class="convlog" id="dlgLog" aria-live="polite"></div>
+    <div class="convacts" id="dlgActs"></div>
+  </div>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="hurt" aria-hidden="true"></div>
