@@ -1,0 +1,59 @@
+# Builds the Android app (Capacitor wraps public/ into an app) on every push that changes the game.
+# The result is attached to the "android-latest" pre-release on GitHub:
+#   shape-release-unsigned.aab  the bundle for Google Play, to be signed with your upload key
+#   shape-debug.apk             install it on a phone to try the app
+# If the repository has the secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS,
+# the bundle is also signed here as shape-release.aab, ready to upload.
+name: Build Android app
+on:
+  push:
+    branches: [main]
+    paths: ['public/**', 'android/**', 'capacitor.config.json', 'package.json', 'package-lock.json', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Copy the game into the Android project
+        run: npm ci && npx cap sync android
+      - name: Build
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleDebug -PversionCode=$((100 + GITHUB_RUN_NUMBER)) -PversionName=1.0.$GITHUB_RUN_NUMBER
+          mkdir -p ../out
+          cp app/build/outputs/bundle/release/app-release.aab ../out/shape-release-unsigned.aab
+          cp app/build/outputs/apk/debug/app-debug.apk ../out/shape-debug.apk
+      - name: Sign the bundle (only if the signing secrets are set)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        if: ${{ env.KS != '' }}
+        run: |
+          echo "$KS" | base64 -d > upload.jks
+          cp out/shape-release-unsigned.aab out/shape-release.aab
+          jarsigner -keystore upload.jks -storepass "$KS_PASS" -sigalg SHA256withRSA -digestalg SHA-256 out/shape-release.aab "$KS_ALIAS"
+          rm upload.jks
+      - name: Attach to the android-latest pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --cleanup-tag -y || true
+          gh release create android-latest out/* --prerelease --target "$GITHUB_SHA" \
+            --title "Android build $GITHUB_RUN_NUMBER" \
+            --notes "Version 1.0.$GITHUB_RUN_NUMBER (code $((100 + GITHUB_RUN_NUMBER))). shape-debug.apk installs on a phone for testing. The .aab is for Google Play."
