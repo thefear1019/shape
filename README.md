@@ -26,6 +26,12 @@ One connected world of seven regions joined by bridges: the Village in the middl
 - Progress saves on its own in your browser: position, shrines, gems, open doors and crate bridges. *Continue exploring* picks up where you left off, and *Start a new adventure* erases it (tap twice).
 - **Everyone online shares the world**: you see other explorers walking around with name tags and can chat. Puzzles stay your own, so nobody can undo your crate bridges.
 
+## Rewards
+- **Explorer level**: an XP bar in Shape Isles. Gems give 10 XP, villagers 5, new areas 20, shrines 50 and the crown 100. Levelling up sets off a banner, a fanfare and confetti.
+- **Gem combos**: grab gems within 4 seconds of each other to chain a combo. Each one rings a note higher and flies into your gem counter.
+- **Badges**: 12 to unlock, such as *Shiny!*, *Combo!*, *Master of shapes*, *Wanderer*, *Crowned*, *Flawless* (3 stars on an arena level) and *Champion*. They're saved in your browser, and the Explore card shows how many you have.
+- **Juice everywhere**: new areas get a "New area discovered" banner, and shrines and the crown set off confetti and a fanfare. Landing kicks up dust, morphing sparkles, and arena stars pop in one by one.
+
 ## How to play
 
 | Action | Keyboard | Touch |

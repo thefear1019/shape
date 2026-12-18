@@ -139,6 +139,10 @@ export class Game {
     this.shape = 'cube';
     this.mode = 'idle';
     this.pop = 0; this.shake = 0;
+    this.combo = 0; this.comboAt = -99; this.gt = 0;
+    this.sparkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    this.sparkGeo.userData.keep = true;
+    this.sparkMats = new Map();
 
     this.bindKeys();
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -191,6 +195,7 @@ export class Game {
     fillPiece(this.pieceGroup, this.profile, shape);
     this.pop = 1;
     sfx.morph();
+    if (this.p && this.mode !== 'showroom') this.sparks(this.feet(0.6), [this.profile.color, '#ffffff'], 18, { speed: 3.5, up: 2.5, life: 0.5 });
     this.ui.onShape?.(shape);
   }
 
@@ -263,6 +268,8 @@ export class Game {
     for (const id of sv.shrines || []) lv.shrines.add(String(id));
     for (const sh of this.stage.shrines) if (lv.shrines.has(sh.id)) this.known.add(sh.shape);
     for (const k of sv.talked || []) lv.talked.add(k);
+    lv.visited = new Set(sv.visited || [this.stage.regionAt(idx(this.p.z), idx(this.p.x))].filter(Boolean));
+    if (Number.isFinite(sv.x) && Number.isFinite(sv.z)) lv.region = this.stage.regionAt(idx(sv.z), idx(sv.x));
     lv.crown = !!sv.crown;
     lv.playTime = sv.playTime || 0;
     if (Array.isArray(sv.check)) lv.check = { r: sv.check[0], c: sv.check[1] };
@@ -279,7 +286,7 @@ export class Game {
     const lv = this.lv;
     return {
       v: 1, x: +this.p.x.toFixed(2), z: +this.p.z.toFixed(2), check: [lv.check.r, lv.check.c],
-      gems: [...lv.gems], shrines: [...lv.shrines], talked: [...lv.talked], pressed: [...lv.pressed],
+      gems: [...lv.gems], shrines: [...lv.shrines], talked: [...lv.talked], visited: [...lv.visited], pressed: [...lv.pressed],
       filled: [...lv.filled], crates: lv.crates.map((k) => [k.r, k.c, k.sunk ? 1 : 0]),
       crown: lv.crown, playTime: Math.round(lv.playTime),
     };
@@ -295,7 +302,7 @@ export class Game {
     this.lv = {
       crates: st.crates.map((c) => ({ r: c.r, c: c.c, sunk: false, mesh: null, anim: null })),
       filled: new Set(), pressed: new Set(), held: new Set(), gems: new Set(), check: st.start,
-      shrines: new Set(), talked: new Set(), crown: false, playTime: 0, region: null, near: null,
+      shrines: new Set(), talked: new Set(), visited: new Set(), crown: false, playTime: 0, region: null, near: null,
       hintAt: 0, pushT: 0, open: new Map(),
     };
     this.buildObjects(st);
@@ -583,8 +590,13 @@ export class Game {
     const m = this.gemObjs[i];
     m.visible = false;
     this.burst(m.position, '#ffffff');
+    this.sparks(m.position, ['#7ff7ff', '#ffffff', '#4cc9f0', '#ffd23f'], 22, { speed: 4, up: 5, life: 0.8 });
     if (!remote) {
-      sfx.gem?.();
+      this.combo = this.gt - this.comboAt < 4 ? this.combo + 1 : 1;
+      this.comboAt = this.gt;
+      sfx.gem?.(this.combo);
+      this.pop = Math.max(this.pop, 0.6);
+      this.ui.onGem?.({ combo: this.combo, at: this.screenPos(m.position) });
       if (this.shared) this.ui.onAct?.({ a: 'gem', i });
       this.ui.onSave?.();
     }
@@ -620,8 +632,10 @@ export class Game {
     lv.shrines.add(sh.id);
     const learned = !this.known.has(sh.shape);
     this.known.add(sh.shape);
-    sfx.finish();
+    sfx.fanfare?.();
     this.pop = 1;
+    this.shake = 0.25;
+    this.celebrate(90);
     this.ui.onShrine?.(sh.shape, learned);
     this.ui.onShape?.(this.shape);
     this.ui.onSave?.();
@@ -687,13 +701,13 @@ export class Game {
     }
 
     // jumping and falling
-    if (inp.jump && p.grounded && !p.jumpLock && !this.paused) { p.vy = JUMP; p.grounded = false; p.jumpLock = true; sfx.jump(); }
+    if (inp.jump && p.grounded && !p.jumpLock && !this.paused) { p.vy = JUMP; p.grounded = false; p.jumpLock = true; sfx.jump(); this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0'], 6, { speed: 1.6, up: 0.8, life: 0.35, gravity: 2 }); }
     if (!inp.jump) p.jumpLock = false;
     p.vy -= GRAVITY * dt;
     p.y += p.vy * dt;
     const supported = !this.isVoid(r0, c0);
     if (supported && p.y <= 0 && p.y > -0.6) {
-      if (!p.grounded && p.vy < -5) this.pop = -0.5;
+      if (!p.grounded && p.vy < -5) { this.pop = -0.5; this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0', '#d8cfb4'], 10, { speed: 2.4, up: 0.9, life: 0.4, gravity: 2 }); }
       p.y = 0; p.vy = 0; p.grounded = true;
     } else p.grounded = false;
     if (p.y < -6) return this.respawn('Whoops! Press Space to jump gaps');
@@ -705,6 +719,7 @@ export class Game {
       lv.check = { r: r0, c: c0 };
       this.markFlag();
       sfx.pass();
+      this.sparks(this.feet(1), ['#ff5a5f', '#ffffff', '#ffd23f'], 30, { speed: 3.5, up: 6, life: 1 });
       this.msg('Checkpoint!', 'good');
       this.ui.onSave?.();
     }
@@ -716,7 +731,11 @@ export class Game {
       for (const n of st.npcs) { const cc = this.center(n); if (Math.hypot(cc.x - p.x, cc.z - p.z) < 2.6) near = n; }
       if (near !== lv.near) { lv.near = near; this.ui.onNear?.(!!near); }
       const reg = st.regionAt(r0, c0);
-      if (reg && reg !== lv.region) { lv.region = reg; this.ui.onRegion?.(reg); }
+      if (reg && reg !== lv.region) {
+        lv.region = reg;
+        if (!lv.visited.has(reg)) { lv.visited.add(reg); sfx.discover?.(); this.ui.onDiscover?.(reg); this.ui.onSave?.(); }
+        else this.ui.onRegion?.(reg);
+      }
     }
     st.gems.forEach((g, i) => {
       const c = this.center(g);
@@ -729,10 +748,11 @@ export class Game {
     }
     if (here === 'F') {
       if (this.isWorld) {
-        if (!lv.crown) { lv.crown = true; sfx.finish(); this.ui.onCrown?.({ gems: lv.gems.size, total: st.gems.length, time: lv.playTime }); this.ui.onSave?.(); }
+        if (!lv.crown) { lv.crown = true; sfx.fanfare?.(); this.celebrate(160); this.shake = 0.3; this.ui.onCrown?.({ gems: lv.gems.size, total: st.gems.length, time: lv.playTime }); this.ui.onSave?.(); }
       } else {
         this.mode = 'done';
         sfx.finish();
+        this.celebrate(120);
         this.ui.onFinish?.({ time: this.t, index: st.index, gems: lv.gems.size, total: st.gems.length });
       }
     }
@@ -746,6 +766,34 @@ export class Game {
       lv.crates.some((k) => !k.sunk && k.r === pl.r && k.c === pl.c) ||
       (this.p && on(this.p.x, this.p.z, pl)) ||
       (this.shared && [...this.remotes.values()].some((rm) => rm.has && on(rm.target.x, rm.target.z, pl)))).map((pl) => key(pl.r, pl.c)));
+  }
+
+  feet(y = 0) { return new THREE.Vector3(this.p.x, this.p.y + y, this.p.z); }
+
+  // little cubes that fly out and fall: gems, morphs, landings, confetti
+  sparks(pos, colors, n, { speed = 4, up = 4, life = 0.8, gravity = 14, size = 1 } = {}) {
+    if (this.fx.length > 500) return;
+    for (let i = 0; i < n; i++) {
+      const col = colors[i % colors.length];
+      let mat = this.sparkMats.get(col);
+      if (!mat) { mat = new THREE.MeshBasicMaterial({ color: col, transparent: true }); mat.userData.keep = true; this.sparkMats.set(col, mat); }
+      const m = new THREE.Mesh(this.sparkGeo, mat);
+      const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.6);
+      m.position.copy(pos);
+      m.scale.setScalar(size * (0.6 + Math.random() * 0.8));
+      m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      this.world.add(m);
+      this.fx.push({ m, spark: true, life: life * (0.7 + Math.random() * 0.5), max: life, g: gravity,
+        v: new THREE.Vector3(Math.cos(a) * s, up * (0.5 + Math.random() * 0.7), Math.sin(a) * s) });
+    }
+  }
+  celebrate(n = 120) {
+    if (!this.p) return;
+    this.sparks(this.feet(1.2), ['#ff5a5f', '#ffd23f', '#1fb5a8', '#3a86ff', '#c77dff', '#ffffff'], n, { speed: 6, up: 10, life: 1.8, gravity: 12, size: 1.3 });
+  }
+  screenPos(v) {
+    const q = v.clone().project(this.camera), r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
   burst(pos, color = '#ffffff') {
@@ -920,8 +968,18 @@ export class Game {
 
     for (const r of this.remotes.values()) r.g.position.lerp(r.target, 1 - Math.exp(-dt * 12));
 
+    this.gt += dt;
     this.fx = this.fx.filter((f) => {
       f.life -= dt;
+      if (f.spark) {
+        f.v.y -= f.g * dt;
+        f.m.position.addScaledVector(f.v, dt);
+        if (f.m.position.y < 0.05 && f.g > 4) { f.m.position.y = 0.05; f.v.multiplyScalar(0.6); f.v.y = Math.abs(f.v.y) * 0.3; }
+        f.m.rotation.x += dt * 6; f.m.rotation.y += dt * 4;
+        if (f.life < 0.3) f.m.scale.multiplyScalar(Math.max(0, 1 - dt * 6));
+        if (f.life <= 0) { this.world.remove(f.m); return false; }
+        return true;
+      }
       f.m.scale.addScalar(dt * 5);
       f.m.material.opacity = Math.max(0, f.life / 0.5);
       if (f.life <= 0) { this.world.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; }

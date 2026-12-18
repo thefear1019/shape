@@ -58,7 +58,21 @@ export const sfx = {
   go() { tone(880, 0.3, 'triangle'); },
   chat() { tone(1200, 0.06, 'sine', 0.05); },
   push() { tone(140, 0.12, 'square', 0.06, 0.7); },
-  gem() { tone(1320, 0.08, 'triangle', 0.1); setTimeout(() => tone(1760, 0.12, 'triangle', 0.1), 60); },
+  // each gem in a quick chain rings a step higher
+  gem(combo = 1) {
+    const up = 2 ** (Math.min(combo - 1, 10) * 2 / 12);
+    tone(1320 * up, 0.08, 'triangle', 0.1); setTimeout(() => tone(1760 * up, 0.14, 'triangle', 0.1), 60);
+    if (combo >= 3) setTimeout(() => tone(2640 * up, 0.1, 'sine', 0.06), 120);
+  },
+  xp() { tone(1047, 0.05, 'sine', 0.05, 1.3); },
+  star(i) { const f = [784, 988, 1319][i] || 1319; tone(f, 0.25, 'triangle', 0.13); setTimeout(() => tone(f * 1.5, 0.3, 'sine', 0.07), 50); },
+  badge() { [784, 1175, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.22, 'triangle', 0.11), i * 80)); },
+  discover() { [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, 0.35, 'sine', 0.09), i * 110)); },
+  levelup() { [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach((f, i) => setTimeout(() => tone(f, 0.18, i < 4 ? 'triangle' : 'square', i < 4 ? 0.12 : 0.05), i * 75)); },
+  fanfare() {
+    [[523, 0], [659, 120], [784, 240], [1047, 360], [784, 520], [1047, 640]].forEach(([f, t]) => setTimeout(() => tone(f, 0.3, 'triangle', 0.13), t));
+    setTimeout(() => { tone(1319, 0.7, 'triangle', 0.12); tone(1047, 0.7, 'sine', 0.08); tone(784, 0.7, 'sine', 0.06); }, 800);
+  },
   finish() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, 0.2, 'triangle'), i * 90)); },
 };
 

@@ -1,6 +1,6 @@
 import { Game } from './game.js';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld } from './stages.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 
@@ -35,7 +35,8 @@ try {
     onTalk: (lines) => openDialog('Villager', lines),
     onShrine, onCrown,
     onRegion: (name) => toast(name, 'info', 1800),
-    onSave: () => saveSoon(),
+    onSave: () => { saveSoon(); if (state.inWorld) checkRewards(); },
+    onGem, onDiscover: (name) => banner('New area discovered', name),
     onState: (p) => net.send('state', { p }),
     onAct: (a) => net.send('act', a),
   });
@@ -158,6 +159,12 @@ function onFinish({ time, index, gems, total }) {
   }
   setTimeout(() => music.play('menu'), 1200);
   const stars = starsFor(index, time, gems, total);
+  for (let i = 0; i < stars; i++) setTimeout(() => sfx.star(i), 900 + 250 + i * 350);
+  setTimeout(() => {
+    award('arena1');
+    if (stars === 3) award('arena3');
+    if (STAGES.every((_, i) => progress.best[i])) award('arenaall');
+  }, 2300);
   progress.gems[index] = Math.max(progress.gems[index] || 0, gems);
   const prevBest = progress.best[index];
   const isBest = !prevBest || time < prevBest;
@@ -168,7 +175,7 @@ function onFinish({ time, index, gems, total }) {
   const next = index + 1 < STAGES.length && unlocked(index + 1);
   const tick = (ok) => (ok ? '★' : '<i>★</i>');
   setTimeout(() => showResults(`Level ${index + 1} clear!`,
-    `<p class="big">${fmt(time)}</p><p class="bigstars">${starStr(stars)}</p>
+    `<p class="big">${fmt(time)}</p><p class="bigstars">${[0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : 'off'}" style="animation-delay:${0.25 + i * 0.35}s">★</span>`).join('')}</p>
      <p class="sub">${isBest ? (prevBest ? 'New best time!' : 'First clear!') : 'Best ' + fmt(prevBest)}</p>
      <p class="sub checks">${tick(true)} Reached the portal · ${tick(gems >= total)} Gems ${gems}/${total} · ${tick(time <= par)} Under par ${fmt(par)}</p>`,
     [['Retry', () => startSolo(index), 'alt'], ...(next ? [['Next level', () => startSolo(index + 1)]] : []), ['Levels', () => { game.showroom(); renderStages(); show('stages'); }, 'alt']]), 900);
@@ -478,6 +485,110 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName) && $('chat').hidden) { e.preventDefault(); toggleChat(true); }
 });
 
+// ---------- rewards: XP, levels, badges, flying gems ----------
+const W0 = buildWorld();
+const WORLD_GEMS = W0.gems.length, NPC_TOTAL = W0.npcs.length, REGION_TOTAL = WORLD.regions.length;
+const xpOf = (s) => (s.gems?.length || 0) * 10 + (s.shrines?.length || 0) * 50 + (s.talked?.length || 0) * 5 +
+  Math.max(0, (s.visited?.length || 1) - 1) * 20 + (s.crown ? 100 : 0);
+const levelStart = (l) => [0, 0, 40, 120, 240, 400, 600][l] ?? 600 + 250 * (l - 6);
+const levelOf = (xp) => { let l = 1; while (xp >= levelStart(l + 1)) l++; return l; };
+let lastXp = null;
+function renderXp(xp) {
+  const l = levelOf(xp), a = levelStart(l), b = levelStart(l + 1);
+  $('hLv').textContent = `Lv ${l}`;
+  $('hXpFill').style.width = `${Math.round((xp - a) / (b - a) * 100)}%`;
+  $('hXpTxt').textContent = `${xp - a}/${b - a} XP`;
+}
+function checkRewards() {
+  const sv = game.getSave();
+  if (!sv) return;
+  const xp = xpOf(sv);
+  if (lastXp != null && xp > lastXp) {
+    floater(`+${xp - lastXp} XP`, $('xp'), 'xpf');
+    sfx.xp();
+    $('xp').classList.remove('bump'); void $('xp').offsetWidth; $('xp').classList.add('bump');
+    const before = levelOf(lastXp), after = levelOf(xp);
+    if (after > before) setTimeout(() => { banner('Level up!', `Explorer level ${after}`, 'lvl'); sfx.levelup(); game.celebrate(140); }, dlg ? 1400 : 500);
+  }
+  lastXp = xp;
+  renderXp(xp);
+  for (const b of BADGES) if (b.w && b.w(sv)) award(b.id);
+}
+
+const BADGES = [
+  { id: 'gem1', name: 'Shiny!', desc: 'Pick up your first gem in Shape Isles', w: (s) => s.gems.length >= 1 },
+  { id: 'gem10', name: 'Magpie', desc: 'Collect 10 gems in Shape Isles', w: (s) => s.gems.length >= 10 },
+  { id: 'gemall', name: 'Gem hoarder', desc: 'Collect every gem in Shape Isles', w: (s) => s.gems.length >= WORLD_GEMS },
+  { id: 'combo3', name: 'Combo!', desc: 'Grab 3 gems in a quick chain' },
+  { id: 'shrine1', name: 'Shapeshifter', desc: 'Learn a shape at a shrine', w: (s) => s.shrines.length >= 1 },
+  { id: 'shrineall', name: 'Master of shapes', desc: 'Learn all five shapes', w: (s) => s.shrines.length >= 5 },
+  { id: 'talk', name: 'Friendly', desc: 'Talk to every villager', w: (s) => s.talked.length >= NPC_TOTAL },
+  { id: 'roam', name: 'Wanderer', desc: 'Discover every area of Shape Isles', w: (s) => (s.visited || []).length >= REGION_TOTAL },
+  { id: 'crown', name: 'Crowned', desc: 'Reach the crown at the Summit', w: (s) => s.crown },
+  { id: 'arena1', name: 'Arena rookie', desc: 'Clear an arena level' },
+  { id: 'arena3', name: 'Flawless', desc: 'Get 3 stars on an arena level' },
+  { id: 'arenaall', name: 'Champion', desc: 'Clear all six arena levels' },
+];
+const badges = new Set(store.get('shape.badges', []));
+const badgeQueue = [];
+function award(id) {
+  if (badges.has(id)) return;
+  badges.add(id);
+  store.set('shape.badges', [...badges]);
+  badgeQueue.push(BADGES.find((b) => b.id === id));
+  if (badgeQueue.length === 1) nextBadge();
+  renderExploreCard();
+}
+function nextBadge() {
+  const b = badgeQueue[0];
+  if (!b) return;
+  const el = $('badgePop');
+  el.querySelector('b').textContent = b.name;
+  el.querySelector('small').textContent = b.desc;
+  el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+  setTimeout(() => sfx.badge(), 150);
+  setTimeout(() => { el.classList.remove('show'); badgeQueue.shift(); setTimeout(nextBadge, 350); }, 2800);
+}
+
+// text that pops up and floats away (combo, +XP)
+function floater(text, at, cls = '') {
+  const el = document.createElement('div');
+  el.className = 'floater ' + cls;
+  el.textContent = text;
+  const r = at instanceof Element ? at.getBoundingClientRect() : null;
+  const x = r ? r.left + r.width / 2 : at.x, y = r ? r.bottom + 30 : at.y - 40;
+  el.style.left = x + 'px'; el.style.top = y + 'px';
+  document.body.append(el);
+  setTimeout(() => el.remove(), 1200);
+}
+
+let bannerTimer = null;
+function banner(top, main, cls = '') {
+  const el = $('banner');
+  $('bnTop').textContent = top;
+  $('bnMain').textContent = main;
+  el.className = cls; el.hidden = false; void el.offsetWidth; el.classList.add('show');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { el.hidden = true; el.className = ''; }, 2600);
+}
+
+// a gem flies from where you picked it up into the gem counter
+function onGem({ combo, at }) {
+  const box = $('hGems').closest('.pill'), r = box.getBoundingClientRect();
+  const el = document.createElement('span');
+  el.className = 'ico gem-ico flygem';
+  document.body.append(el);
+  const tx = r.left + 22, ty = r.top + r.height / 2;
+  const anim = el.animate([
+    { transform: `translate(${at.x}px,${at.y}px) translate(-50%,-50%) scale(1.6)` },
+    { transform: `translate(${(at.x + tx) / 2}px,${Math.min(at.y, ty) - 60}px) translate(-50%,-50%) scale(1.3)`, offset: 0.4 },
+    { transform: `translate(${tx}px,${ty}px) translate(-50%,-50%) scale(.7)` },
+  ], { duration: 650, easing: 'ease-in' });
+  anim.onfinish = () => { el.remove(); box.classList.remove('bump'); void box.offsetWidth; box.classList.add('bump'); };
+  if (combo >= 2) floater(combo >= 5 ? `Combo x${combo}! Amazing!` : `Combo x${combo}!`, at, 'combo c' + Math.min(combo, 5));
+  if (combo >= 3) award('combo3');
+}
+
 // ---------- explore: the open world ----------
 const WORLD_KEY = 'shape.world.v1';
 const loadWorld = () => store.get(WORLD_KEY, null);
@@ -496,7 +607,7 @@ function renderExploreCard() {
   const totalGems = WORLD.map.join('').split('*').length - 1, totalShr = Object.keys(SHRINES).length;
   $('exploreTitle').textContent = sv ? 'Continue exploring' : 'Explore Shape Isles';
   $('exploreSub').textContent = sv
-    ? `Shrines ${sv.shrines?.length || 0}/${totalShr} · Gems ${sv.gems?.length || 0}/${totalGems}${sv.crown ? ' · Crown found!' : ''} · everyone online shares the world`
+    ? `Lv ${levelOf(xpOf(sv))} · Shrines ${sv.shrines?.length || 0}/${totalShr} · Gems ${sv.gems?.length || 0}/${totalGems} · Badges ${badges.size}/${BADGES.length}${sv.crown ? ' · Crown found!' : ''}`
     : 'An open world of islands, shrines and secrets · everyone online shares it';
   $('resetWorld').hidden = !sv;
   $('resetWorld').textContent = 'Start a new adventure';
@@ -522,6 +633,9 @@ function startExplore() {
   $('quitBtn').textContent = 'Menu';
   $('hShrBox').hidden = false;
   $('hTime').hidden = true;
+  $('xp').hidden = false;
+  lastXp = xpOf(game.getSave() || {});
+  renderXp(lastXp);
   music.play('world');
   show('game');
   if (!loadWorld()) {
@@ -542,7 +656,7 @@ function leaveExplore() {
   renderExploreCard();
   show('menu');
 }
-const resetHud = () => { $('quitBtn').textContent = 'Quit'; $('hShrBox').hidden = true; $('hTime').hidden = false; $('talkBtn').hidden = true; };
+const resetHud = () => { $('quitBtn').textContent = 'Quit'; $('hShrBox').hidden = true; $('xp').hidden = true; $('hTime').hidden = false; $('talkBtn').hidden = true; };
 
 function onShrine(shape, learned) {
   const label = SHAPE_INFO[shape].label, n = SHAPES.indexOf(shape) + 1;
