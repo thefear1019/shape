@@ -761,7 +761,11 @@ function onCombat(h) {
   $('cPot').querySelector('small').textContent = keyLabel('potion');
   $('cBomb').querySelector('small').textContent = keyLabel('bomb');
   $('cBag').querySelector('small').textContent = keyLabel('inventory');
-  $('cBag').classList.toggle('glow', skillPoints() > 0);
+  const sp = skillPoints();
+  $('cTree').querySelector('small').textContent = keyLabel('tree');
+  $('cTree').querySelector('b').textContent = sp > 0 ? sp : 'Tree';
+  $('cTree').classList.toggle('glow', sp > 0);
+  $('cTree').classList.toggle('has', sp > 0);
   $('buffs').innerHTML = h.buffs.map((b) => `<div style="--c:${b.color}">${esc(b.name)} ${Math.ceil(b.t)}s</div>`).join('');
   const k = h.owned.join() + h.weapon;
   if (k !== ownedKey) { const spin = ownedKey !== ''; ownedKey = k; renderWheel(h, spin); }
@@ -812,6 +816,8 @@ $('wheel').addEventListener('click', (e) => {
 $('cPot').addEventListener('click', () => game.combat?.quickPotion());
 $('cBomb').addEventListener('click', () => { const err = game.combat?.useItem('bomb'); if (err) toast(err === 'You have none left' ? 'No bombs. Buy some at the shop' : err, 'bad'); });
 $('cBag').addEventListener('click', () => openInv());
+$('cTree').addEventListener('click', () => openInv('skills'));
+$('cTree').querySelector('.ic').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v5M12 11l-6 5M12 11l6 5"/></g><g fill="currentColor"><circle cx="12" cy="5" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/></g></svg>';
 $('cPot').querySelector('.ic').innerHTML = ITEM_ICONS.potion; $('cPot').querySelector('.ic').style.color = '#ff4f6d';
 $('cBomb').querySelector('.ic').innerHTML = ITEM_ICONS.bomb; $('cBomb').querySelector('.ic').style.color = '#ffb3a0';
 $('cBag').querySelector('.ic').innerHTML = ITEM_ICONS.bag || ITEM_ICONS.tome; $('cBag').querySelector('.ic').style.color = '#ffd23f';
@@ -856,7 +862,7 @@ function shapeTip(shape) {
 function skillLevelTip(shape) {
   const lv = game.combat.skillLv[shape];
   return SKILL_LEVELS[shape].map((t, i) => `<span class="${i + 1 === lv ? 'sk' : 'dim'}">Lv ${i + 1}${i + 1 === lv ? ' (now)' : ''}: ${t}</span>`).join('') +
-    `<span class="dim">${game.third ? '' : 'Right click also uses the skill. '}Level up in the Bag ${kbd(keyLabel('inventory'))}.</span>`;
+    `<span class="dim">${game.third ? '' : 'Right click also uses the skill. '}Level up in the skill tree ${kbd(keyLabel('tree'))}.</span>`;
 }
 function weaponTip(w) {
   const W = WEAPONS[w];
@@ -881,6 +887,7 @@ function tipFor(el) {
   if (el.closest('#wheel button')) return weaponTip(el.closest('#wheel button').dataset.w);
   if (el.closest('#cPot')) return `<b>Health potion ${kbd(keyLabel('potion'))}</b><span>Drinks a potion from your bag. Buy more at the shop.</span>`;
   if (el.closest('#cBomb')) return `<b>Bomb ${kbd(keyLabel('bomb'))}</b><span>${ITEMS.bomb.desc.replace('{bomb}', keyLabel('bomb'))}</span>`;
+  if (el.closest('#cTree')) return `<b>Skill tree ${kbd(keyLabel('tree'))}</b><span>Level up your skill and unlock perks.${skillPoints() > 0 ? ` You have ${skillPoints()} point${skillPoints() === 1 ? '' : 's'} to spend.` : ''}</span>`;
   if (el.closest('#cBag')) return `<b>Bag ${kbd(keyLabel('inventory'))}</b><span>Equipment, items, skill levels and stats.</span>`;
   if (el.closest('#minimap')) return `<b>Map ${kbd(keyLabel('map'))}</b><span>Click to see all of Shape Isles.</span>`;
   if (el.closest('#cWpn') && game.combat) return weaponTip(game.combat.weapon);
@@ -1077,8 +1084,9 @@ function skillPoints() {
   const sv = worldSave() || {}, lvl = levelOf(xpOf(sv));
   return lvl - 1 + cb.tomes + (sv.shrines?.length || 0) - spentOn(game.shape, cb.skillLv, cb.perks);
 }
-function openInv() {
+function openInv(tab) {
   if (!state.inWorld || !game.combat || dlg) return;
+  if (tab) invTab = tab;
   closeShop(); closeMap();
   if (!game.paused) { game.paused = true; invPaused = true; for (const k in game.input) game.input[k] = false; }
   renderInv();
@@ -1098,7 +1106,7 @@ function renderInv() {
   $('invMoney').textContent = '$' + cb.money;
   for (const b of $('invTabs').children) b.classList.toggle('on', b.dataset.t === invTab);
   const pts = skillPoints();
-  $('invTabs').querySelector('[data-t="skills"]').textContent = pts > 0 ? `Skills (${pts})` : 'Skills';
+  $('invTabs').querySelector('[data-t="skills"]').textContent = pts > 0 ? `Skill tree (${pts})` : 'Skill tree';
   let html = '';
   if (invTab === 'gear') {
     html = `<div class="slots">${Object.entries(SLOTS).map(([slot, label]) => {
@@ -1123,18 +1131,29 @@ function renderInv() {
   } else if (invTab === 'skills') {
     // your character's skill tree: its own skill, then two branches of perks
     const sh = game.shape, lv = cb.skillLv[sh], cost = upgradeCost(lv), nat = NATURES[sh];
-    html = `<div class="points">${pts} skill point${pts === 1 ? '' : 's'} <small>· 1 per explorer level, seal and skill tome</small></div>
-      <div class="nature"><span class="ic" style="--c:${SHAPE_INFO[sh].color}">${iconSVG(sh, '#fff')}</span><b>${SHAPE_INFO[sh].label} · ${nat.name}</b><span>${nat.desc}</span></div>
-      <div class="skillrow"><span class="ic" style="--c:${SHAPE_INFO[sh].color}">${SKILL_ICONS[sh]}</span>
-        <b>${SKILLS[sh].name} <small>(your skill, ${fillKeys('{skill}')})</small><span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span></b>
-        <ol>${SKILL_LEVELS[sh].map((t, i) => `<li class="${i + 1 === lv ? 'on' : i + 1 > lv ? 'off' : ''}">${t}</li>`).join('')}</ol>
-        <button class="btn small ${pts >= cost ? '' : 'alt'}" data-up="${sh}" ${lv >= 3 ? 'disabled' : ''}>${lv >= 3 ? 'Max' : `Level up (${cost} pt${cost > 1 ? 's' : ''})`}</button></div>
-      <div class="tree">${TREES[sh].map((br) => `<div class="branch"><h4>${br.name}</h4>${br.nodes.map((n, i) => {
+    const next = lv < 3 ? SKILL_LEVELS[sh][lv] : null, col = SHAPE_INFO[sh].color;
+    html = `<div class="points">${pts > 0 ? `<b>${pts}</b> skill point${pts === 1 ? '' : 's'} to spend` : 'No skill points yet'} <small>· earn them by levelling up, earning seals and reading skill tomes</small></div>
+      <div class="sktree" style="--c:${col}">
+        <div class="root">
+          <span class="ic">${iconSVG(sh, '#fff')}</span>
+          <div class="rt"><small>${SHAPE_INFO[sh].label} · ${nat.name}</small><b>${nat.desc}</b></div>
+        </div>
+        <i class="stem" aria-hidden="true"></i>
+        <div class="node skill ${lv >= 3 ? 'have' : 'ready'}">
+          <span class="sic">${SKILL_ICONS[sh]}</span>
+          <b>${SKILLS[sh].name} <span class="pips">${[1, 2, 3].map((i) => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</span></b>
+          <span>Level ${lv}: ${SKILL_LEVELS[sh][lv - 1]}</span>
+          ${next ? `<span class="nx">Next: ${next}</span>` : ''}
+          ${lv >= 3 ? '<em>Max level</em>' : `<button class="btn small ${pts >= cost ? '' : 'alt'}" data-up="${sh}">Level up (${cost} pt${cost > 1 ? 's' : ''})</button>`}
+        </div>
+        <i class="fork" aria-hidden="true"></i>
+        <div class="tree">${TREES[sh].map((br) => `<div class="branch"><h4>${br.name}</h4>${br.nodes.map((n, i) => {
         const have = cb.perks.has(n.id), ready = !have && (i === 0 || cb.perks.has(br.nodes[i - 1].id));
-        return `<div class="node ${have ? 'have' : ready ? 'ready' : 'locked'}"><b>${n.name}</b><span>${n.desc}</span>${have ? '<em>Unlocked</em>'
-          : `<button class="btn small ${ready && pts >= n.cost ? '' : 'alt'}" data-perk="${n.id}" ${ready ? '' : 'disabled'}>${ready ? `Unlock (${n.cost} pt${n.cost > 1 ? 's' : ''})` : 'Locked'}</button>`}</div>`;
+        return `<div class="node ${have ? 'have' : ready ? 'ready' : 'locked'}"><b>${have ? '✓ ' : ready ? '' : '🔒 '}${n.name}</b><span>${n.desc}</span>${have ? '<em>Unlocked</em>'
+          : ready ? `<button class="btn small ${pts >= n.cost ? '' : 'alt'}" data-perk="${n.id}">Unlock (${n.cost} pt${n.cost > 1 ? 's' : ''})</button>` : `<small class="req">Needs ${br.nodes[i - 1].name}</small>`}</div>`;
       }).join('<i class="link" aria-hidden="true"></i>')}</div>`).join('')}</div>
-      <p class="sub">Every character keeps its own skill tree. Change character in the menu's customiser.</p>`;
+      </div>
+      <p class="sub">Every character has its own tree. To change character, tap your character slot (⇄) or press 1–6.</p>`;
   } else {
     const m = cb.mod, sv = worldSave() || {};
     const st = [['Max health', cb.maxHp], ['Damage taken', `-${Math.round(m.def * 100)}%`], ['Damage dealt', `+${Math.round(m.dmg * 100)}%`], ['Speed', `+${Math.round(m.speed * 100)}%`],
@@ -1185,12 +1204,14 @@ $('mapClose').addEventListener('click', closeMap);
 $('minimap').addEventListener('click', openMap);
 function onKey(what) {
   if (what === 'inventory') { if ($('inv').hidden) openInv(); else closeInv(); }
+  if (what === 'tree') { if ($('inv').hidden || invTab !== 'skills') { if (!$('inv').hidden) { invTab = 'skills'; renderInv(); } else openInv('skills'); } else closeInv(); }
   if (what === 'map') { if ($('bigmap').hidden) openMap(); else closeMap(); }
 }
 // the inventory and map keys also close their own windows while the game is paused
 addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || waiting) return;
   if (is('inventory', e.code) && !$('inv').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeInv(); }
+  if (is('tree', e.code) && !$('inv').hidden) { e.preventDefault(); e.stopImmediatePropagation(); if (invTab === 'skills') closeInv(); else { invTab = 'skills'; renderInv(); } }
   else if (is('map', e.code) && !$('bigmap').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeMap(); }
 }, true);
 (function mapLoop() {

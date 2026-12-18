@@ -48,12 +48,12 @@ Every character has its own **nature**, a built-in strength, shown under the cha
 | Hex | Steady | Tough and heals over time |
 | Gem | Bright mind | Skills recharge much faster |
 
-Each character also has a **skill tree** in the Bag (I) under Skills: its active skill (levels 1–3) plus two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level, every seal and every skill tome.
+Each character also has a **skill tree**. Open it with the tree button on the HUD (it glows and shows a number when you have points to spend), press **K**, or open the Bag (I) and pick *Skill tree*. Your character sits at the top, then its active skill (levels 1–3), then two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level, every seal and every skill tome.
 
 ## Shape skills
 Every shape has its own skill. Press **F**, **right click**, or tap **Skill**. In the arenas each shape has its own cooldown, so you can morph and chain skills together. The Skill button shows the skill's icon, its level and a cooldown bar that fills back up; it flashes when the skill is ready again.
 
-Each skill has **three levels**. You get one skill point per explorer level and one per **skill tome** (sold in the shop, and dropped by the Titan). Level 2 costs 1 point and level 3 costs 2 more. Spend them in the **Bag** (I) under Skills.
+Each skill has **three levels**. You get one skill point per explorer level and one per **skill tome** (sold in the shop, and dropped by the Titan). Level 2 costs 1 point and level 3 costs 2 more. Spend them in the **skill tree** (K).
 
 | Shape | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|

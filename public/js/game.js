@@ -361,6 +361,7 @@ export class Game {
       }
       if (cb && !e.repeat && (this.mode === 'play' || this.paused)) {
         if (is('inventory', e.code)) { e.preventDefault(); this.ui.onKey?.('inventory'); }
+        if (is('tree', e.code)) { e.preventDefault(); this.ui.onKey?.('tree'); }
         if (is('map', e.code)) { e.preventDefault(); this.ui.onKey?.('map'); }
       }
     });
