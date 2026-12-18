@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
 import { buildStage, buildWorld, CELL, SOLID } from './stages.js';
+import { buildGear } from './gear3d.js';
 import { sfx } from './audio.js';
 import { Combat } from './combat.js';
 import { is } from './controls.js';
@@ -205,11 +206,22 @@ export class Game {
     this.yaw -= dx * 0.0042 * this.sens;
     this.pitch = Math.max(0.12, Math.min(1.15, this.pitch + dy * 0.003 * this.sens));
   }
-  // joystick/keys -> a world direction (rotated by the camera in third person)
+  // joystick/keys -> a world direction (rotated by the camera; in 2D yaw stays 0 until you turn it)
   toWorld(ix, iz) {
-    if (!this.third) return [ix, iz];
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
     return [ix * c + iz * s, -ix * s + iz * c];
+  }
+  // show worn equipment on the player's piece (rebuilt when gear or shape changes)
+  dress() {
+    const eq = this.combat?.equip;
+    if (!eq) return;
+    const sig = this.shape + '|' + Object.values(eq).join(','), old = this.pieceGroup.getObjectByName('gear');
+    if (old && sig === this.gearSig) return;
+    if (old) this.pieceGroup.remove(old);
+    this.gearSig = sig;
+    const geo = pieceGeo(this.shape);
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    this.pieceGroup.add(buildGear(eq, this.shape, geo.boundingBox));
   }
   forward() { return { dx: -Math.sin(this.yaw), dz: -Math.cos(this.yaw) }; }
 
@@ -306,6 +318,11 @@ export class Game {
       if (e.pointerType === 'mouse') {
         setMouse(e);
         if (this.third && playing() && (e.movementX || e.movementY)) this.turn(e.movementX, e.movementY);
+        // 2D view: hold the right button and move to turn the view around you
+        else if (!this.third && this.rdrag && playing() && (e.buttons & 2)) {
+          this.rdrag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+          if (this.rdrag.moved > 6) this.yaw -= e.movementX * 0.006 * this.sens;
+        }
       } else if (this.drag && e.pointerId === this.drag.id && this.third) {
         this.turn((e.clientX - this.drag.x) * 1.5, (e.clientY - this.drag.y) * 1.5);
         this.drag.x = e.clientX; this.drag.y = e.clientY;
@@ -342,7 +359,19 @@ export class Game {
       if (!this.combat) return;
       setMouse(e);
       if (e.button === 0) this.combat.mouse.down = true;
-      else if (e.button === 2 && this.mode === 'play' && !this.paused) { e.preventDefault(); this.combat.skill(); }
+    });
+    // 2D view: a quick right click uses the skill; right click and drag turns the view
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 2 || this.third || !playing()) return;
+      e.preventDefault();
+      this.rdrag = { moved: 0 };
+      try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ }
+    });
+    cv.addEventListener('pointerup', (e) => {
+      if (e.pointerType !== 'mouse' || e.button !== 2 || !this.rdrag) return;
+      const tap = this.rdrag.moved <= 6;
+      this.rdrag = null;
+      if (tap && this.combat && this.mode === 'play' && !this.paused) this.combat.skill();
     });
     cv.addEventListener('contextmenu', (e) => { if (this.combat || this.third) e.preventDefault(); });
     addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse' && this.combat) this.combat.mouse.down = false; });
@@ -1247,6 +1276,7 @@ export class Game {
       let dr = p.face - this.pieceGroup.rotation.y;
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       this.pieceGroup.rotation.y += dr * Math.min(1, dt * 12);
+      this.dress();
 
       const c = this.camera;
       const shake = this.shake > 0 ? (this.shake -= dt, this.shake * 0.4) : 0;
@@ -1278,9 +1308,12 @@ export class Game {
       const zm = this.combat?.zoom || 0, av = this.combat?.aimVec;
       up *= (1 + zm * 0.7) * this.zoom; back *= (1 + zm * 0.7) * this.zoom;
       const ax = av ? av.dx * zm * 9 : 0, az = av ? av.dz * zm * 9 : 0;
-      const want = new THREE.Vector3(p.x + ax + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + az + back);
-      c.position.lerp(want, 1 - Math.exp(-dt * 6));
-      c.lookAt(c.position.x, 0, c.position.z - back - 1);
+      const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+      const want = new THREE.Vector3(p.x + ax + sy * back + (Math.random() - 0.5) * shake, up + p.y * 0.3, p.z + az + cy * back);
+      // follow smoothly, but turn crisply when the view is rotated
+      if (Math.abs(this.yaw - (this.camYaw ?? this.yaw)) > 1e-4) c.position.copy(want); else c.position.lerp(want, 1 - Math.exp(-dt * 6));
+      this.camYaw = this.yaw;
+      c.lookAt(c.position.x - sy * (back + 1), 0, c.position.z - cy * (back + 1));
       }
       this.ui.onReticle?.();
       this.sun.position.set(p.x + 10, 24, p.z + 12);

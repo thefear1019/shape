@@ -878,7 +878,7 @@ function renderView() {
   $('viewSet').innerHTML = [['third', 'Third person'], ['top', '2D view']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
   $('viewDesc').textContent = game.view === 'third'
     ? (phone ? 'Behind your shape. Drag on the open screen to turn, pinch to zoom.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`)
-    : (phone ? 'A flat view from above, like a board game. Pinch to zoom.' : `A flat view from above, like a board game. The mouse stays free: aim with the pointer, right click uses your skill. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`);
+    : (phone ? 'A flat view from above, like a board game. Pinch to zoom.' : `A flat view from above, like a board game. The mouse stays free: aim with the pointer. Hold the right button and move the mouse to turn the view; a quick right click uses your skill. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or Ctrl + wheel zoom.`);
   $('hudView').textContent = game.view === 'third' ? 'View: 3D' : 'View: 2D';
 }
 // zoom: the slider shows camera distance; + moves closer
@@ -988,6 +988,8 @@ function closeShop() {
   saveNow();
 }
 let shopTab = 'weapons';
+// a small tag saying where an item is worn
+const slotTag = (it) => (it?.kind === 'gear' ? ` <em class="slottag s-${it.slot}">${SLOTS[it.slot]}</em>` : '');
 const iconOf = (id) => (WEAPONS[id] ? WEAPON_ICONS[id] : ITEM_ICONS[ITEMS[id]?.icon] || '');
 const colorOf = (id) => (WEAPONS[id] ? '#3c4a5c' : ITEMS[id]?.color || '#888');
 function renderShop() {
@@ -1000,11 +1002,10 @@ function renderShop() {
     let desc = W ? `${W.pellets ? W.pellets + '×' : ''}${W.dmg} damage · ${W.mag} rounds${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}${id === 'sniper' ? ' · aim to look far' : ''}` : fillKeys(it.desc);
     let label = `Buy $${price}`, owned = false, disabled = false;
     if (W && cb.owned.has(id)) { owned = true; label = cb.weapon === id ? 'In hand' : 'Equip'; disabled = cb.weapon === id; }
-    else if (it?.kind === 'gear' && cb.gear.has(id)) { owned = true; label = cb.equip[it.slot] === id ? 'Wearing' : 'Wear'; disabled = cb.equip[it.slot] === id; desc += ` · ${SLOTS[it.slot]}`; }
-    else if (it?.kind === 'gear') desc += ` · ${SLOTS[it.slot]}`;
+    else if (it?.kind === 'gear' && cb.gear.has(id)) { owned = true; label = cb.equip[it.slot] === id ? 'Wearing' : 'Wear'; disabled = cb.equip[it.slot] === id; }
     if (id === 'ammo' && cb.ammoFull()) { label = 'Full'; disabled = true; }
     const have = it?.kind === 'use' && cb.bag[id] ? `<span class="count">You have ${cb.bag[id]}</span>` : '';
-    return `<div class="item ${owned ? 'owned' : ''}"><span class="ic" style="--c:${colorOf(id)}">${iconOf(id)}</span><b>${name}</b><span>${desc} ${have}</span>
+    return `<div class="item ${owned ? 'owned' : ''}"><span class="ic" style="--c:${colorOf(id)}">${iconOf(id)}</span><b>${name}${slotTag(it)}</b><span>${desc} ${have}</span>
       <button class="btn small ${owned || cb.money >= price ? '' : 'alt'}" data-buy="${id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
   }).join('');
 }
@@ -1057,12 +1058,12 @@ function renderInv() {
   if (invTab === 'gear') {
     html = `<div class="slots">${Object.entries(SLOTS).map(([slot, label]) => {
       const id = cb.equip[slot], it = id && ITEMS[id];
-      return `<div class="slot ${it ? 'full' : ''}"><small>${label}</small>${it ? `<span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name}</b>` : '<b>Empty</b>'}</div>`;
+      return `<div class="slot ${it ? 'full' : ''}" ${it ? `data-eq="${id}" title="Take off ${it.name}"` : ''}><small>${label}</small>${it ? `<span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name}</b>` : '<b>Empty</b>'}</div>`;
     }).join('')}</div>`;
     const gear = [...cb.gear];
     html += gear.length ? gear.map((id) => {
       const it = ITEMS[id], on = cb.equip[it.slot] === id;
-      return `<div class="item ${on ? 'owned' : ''}"><span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name}</b><span>${SLOTS[it.slot]} · ${statLine(it)}</span>
+      return `<div class="item ${on ? 'owned' : ''}"><span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name}${slotTag(it)}</b><span>${statLine(it)}</span>
         <button class="btn small ${on ? 'alt' : ''}" data-eq="${id}">${on ? 'Take off' : 'Wear'}</button></div>`;
     }).join('') : '<p class="empty">No equipment yet. Buy some at the Shape Village shop (Equipment tab).</p>';
   } else if (invTab === 'items') {
@@ -1095,7 +1096,7 @@ function renderInv() {
 $('invTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-t]'); if (b) { invTab = b.dataset.t; renderInv(); } });
 $('invClose').addEventListener('click', closeInv);
 $('invBody').addEventListener('click', (e) => {
-  const cb = game.combat, b = e.target.closest('button');
+  const cb = game.combat, b = e.target.closest('button, .slot[data-eq]');
   if (!b || !cb) return;
   let err = null;
   if (b.dataset.eq) err = cb.equipItem(b.dataset.eq);

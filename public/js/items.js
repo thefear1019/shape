@@ -3,7 +3,7 @@
 // Equipment: one item per slot. Stats add up:
 //   hp: extra max health   def: damage taken is reduced by this share   speed / jump / dmg: extra share
 //   cd: skill cooldowns shorter by this share   regen: extra health per second   money: extra money from enemies
-export const SLOTS = { head: 'Head', body: 'Body', feet: 'Feet', charm: 'Charm' };
+export const SLOTS = { head: 'Head', body: 'Body', hand: 'Hand', feet: 'Foot', belt: 'Belt' };
 export const ITEMS = {
   // head
   leafcap:   { kind: 'gear', slot: 'head', name: 'Leaf cap', price: 250, hp: 15, icon: 'cap', color: '#6fbf4a', desc: '+15 max HP' },
@@ -17,11 +17,15 @@ export const ITEMS = {
   swiftboots:  { kind: 'gear', slot: 'feet', name: 'Swift boots', price: 350, speed: 0.15, icon: 'boot', color: '#1fb5a8', desc: '15% faster' },
   springboots: { kind: 'gear', slot: 'feet', name: 'Spring boots', price: 500, jump: 0.22, icon: 'spring', color: '#ffb703', desc: 'Jump 22% higher' },
   greaves:     { kind: 'gear', slot: 'feet', name: 'Iron greaves', price: 550, hp: 20, def: 0.1, icon: 'greave', color: '#9aa6b2', desc: '+20 max HP, 10% less damage' },
-  // charm
-  powerring: { kind: 'gear', slot: 'charm', name: 'Power ring', price: 750, dmg: 0.2, icon: 'ring', color: '#ff5a5f', desc: '+20% damage' },
-  luckycharm:{ kind: 'gear', slot: 'charm', name: 'Lucky clover', price: 500, money: 0.35, icon: 'clover', color: '#4ade80', desc: '+35% money from enemies' },
-  heartstone:{ kind: 'gear', slot: 'charm', name: 'Heart stone', price: 650, regen: 4, hp: 10, icon: 'heart', color: '#ff4f6d', desc: '+4 HP per second, +10 max HP' },
-  titancrown:{ kind: 'gear', slot: 'charm', name: 'Titan crown', price: 0, dmg: 0.3, hp: 30, def: 0.1, cd: 0.15, icon: 'crown', color: '#ffd23f', desc: 'Dropped by the Titan. +30% damage, +30 HP, 10% less damage, faster skills', noShop: true },
+  // hand
+  powerring: { kind: 'gear', slot: 'hand', name: 'Power ring', price: 750, dmg: 0.2, icon: 'ring', color: '#ff5a5f', desc: '+20% damage' },
+  gauntlet:  { kind: 'gear', slot: 'hand', name: 'Iron gauntlets', price: 600, hp: 10, dmg: 0.12, def: 0.05, icon: 'gauntlet', color: '#9aa6b2', desc: '+12% damage, +10 max HP, 5% less damage' },
+  quickgloves:{ kind: 'gear', slot: 'hand', name: 'Quick gloves', price: 450, cd: 0.15, speed: 0.05, icon: 'glove', color: '#ff8f3f', desc: 'Skills recharge 15% faster, 5% faster' },
+  // belt
+  hunterbelt:{ kind: 'gear', slot: 'belt', name: "Hunter's belt", price: 400, hp: 15, money: 0.15, icon: 'belt', color: '#8b5a2b', desc: '+15 max HP, +15% money from enemies' },
+  luckycharm:{ kind: 'gear', slot: 'belt', name: 'Lucky clover', price: 500, money: 0.35, icon: 'clover', color: '#4ade80', desc: '+35% money from enemies' },
+  heartstone:{ kind: 'gear', slot: 'belt', name: 'Heart stone', price: 650, regen: 4, hp: 10, icon: 'heart', color: '#ff4f6d', desc: '+4 HP per second, +10 max HP' },
+  titancrown:{ kind: 'gear', slot: 'head', name: 'Titan crown', price: 0, dmg: 0.3, hp: 30, def: 0.1, cd: 0.15, icon: 'crown', color: '#ffd23f', desc: 'Dropped by the Titan. +30% damage, +30 HP, 10% less damage, faster skills', noShop: true },
   // potions
   potion:    { kind: 'use', name: 'Health potion', price: 60, heal: 50, icon: 'potion', color: '#ff4f6d', desc: 'Heal 50 HP (quick key {potion})' },
   bigpotion: { kind: 'use', name: 'Big potion', price: 150, heal: 999, icon: 'bigpotion', color: '#ff2e63', desc: 'Back to full health' },
@@ -35,7 +39,7 @@ export const ITEMS = {
 };
 export const SHOP_TABS = {
   weapons: { label: 'Weapons', ids: ['shotgun', 'rifle', 'sniper', 'ammo'] },
-  gear: { label: 'Equipment', ids: ['leafcap', 'ironhelm', 'sagehood', 'vest', 'plating', 'cloak', 'swiftboots', 'springboots', 'greaves', 'powerring', 'luckycharm', 'heartstone'] },
+  gear: { label: 'Equipment', ids: ['leafcap', 'ironhelm', 'sagehood', 'vest', 'plating', 'cloak', 'powerring', 'gauntlet', 'quickgloves', 'swiftboots', 'springboots', 'greaves', 'hunterbelt', 'luckycharm', 'heartstone'] },
   potions: { label: 'Potions', ids: ['potion', 'bigpotion', 'swiftbrew', 'powerbrew', 'ironbrew'] },
   items: { label: 'Items', ids: ['bomb', 'tome'] },
 };
@@ -79,6 +83,9 @@ export const ITEM_ICONS = {
   boot: svg('<path d="M9 3h9v15l9 5v6H7z"/>'),
   spring: svg('<path d="M9 3h9v12l7 4v4H7z"/><path d="M8 25h16M10 28h12" stroke="currentColor" stroke-width="2"/>'),
   greave: svg('<path d="M10 3h11v14l6 5v7H8V17z"/>'),
+  gauntlet: svg('<path d="M8 14V7a2 2 0 0 1 4 0v5h1V5a2 2 0 0 1 4 0v7h1V6a2 2 0 0 1 4 0v8l3-2a2 2 0 0 1 3 3l-6 8v6H9v-6z"/>'),
+  glove: svg('<path d="M9 16V8a2 2 0 0 1 4 0v6h1V6a2 2 0 0 1 4 0v8h1V8a2 2 0 0 1 4 0v10c0 6-3 10-8 10s-9-4-9-8v-4z"/>'),
+  belt: svg('<rect x="2" y="12" width="28" height="8" rx="2"/><rect x="12" y="10" width="8" height="12" rx="2" fill="none" stroke="#fff" stroke-width="2.4"/>'),
   ring: svg('<circle cx="16" cy="19" r="9" fill="none" stroke="currentColor" stroke-width="3.5"/><path d="M16 3l4 5-4 4-4-4z"/>'),
   clover: svg('<circle cx="11" cy="11" r="6"/><circle cx="21" cy="11" r="6"/><circle cx="11" cy="21" r="6"/><circle cx="21" cy="21" r="6"/>'),
   heart: svg('<path d="M16 28S3 20 3 11a6.5 6.5 0 0 1 13-2 6.5 6.5 0 0 1 13 2c0 9-13 17-13 17z"/>'),

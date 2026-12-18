@@ -9,7 +9,7 @@ export const ACTIONS = [
   { id: 'jump', label: 'Jump · double jump', keys: ['Space', ''] },
   { id: 'run', label: 'Run (hold) · run + jump = long jump', keys: ['ShiftLeft', 'ShiftRight'] },
   { id: 'crouch', label: 'Slide crush · in the air: ground pound', keys: ['KeyC', 'ControlLeft'] },
-  { id: 'skill', label: 'Shape skill (also right click in 2D view)', keys: ['KeyF', ''] },
+  { id: 'skill', label: 'Shape skill (also a quick right click in 2D view)', keys: ['KeyF', ''] },
   { id: 'fire', label: 'Shoot (auto-aim)', keys: ['KeyJ', ''] },
   { id: 'reload', label: 'Reload · restart arena', keys: ['KeyR', ''] },
   { id: 'prevWeapon', label: 'Previous weapon', keys: ['KeyZ', ''] },

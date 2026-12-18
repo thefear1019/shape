@@ -86,7 +86,7 @@ export class Combat {
   constructor(game) {
     this.g = game;
     this.money = 400; this.hp = MAX_HP; this.maxHp = MAX_HP;
-    this.bag = { potion: 2, bomb: 2 }; this.gear = new Set(); this.equip = { head: null, body: null, feet: null, charm: null };
+    this.bag = { potion: 2, bomb: 2 }; this.gear = new Set(); this.equip = { head: null, body: null, hand: null, feet: null, belt: null };
     this.buffs = {}; this.skillLv = { cube: 1, sphere: 1, prism: 1, star: 1, hex: 1, gem: 1 }; this.tomes = 0;
     this.fires = []; this.shots = []; this.rings = []; this.bombs = []; this.later = []; this.zoom = 0;
     this.recalc();
@@ -195,7 +195,8 @@ export class Combat {
     if (Number.isFinite(sv.money)) this.money = sv.money;
     if (sv.bag) this.bag = { ...sv.bag };
     for (const id of sv.gear || []) if (ITEMS[id]) this.gear.add(id);
-    if (sv.equip) for (const k in this.equip) if (sv.equip[k] && this.gear.has(sv.equip[k])) this.equip[k] = sv.equip[k];
+    // each item goes back to its own slot (older saves had a 'charm' slot)
+    if (sv.equip) for (const id of Object.values(sv.equip)) { const it = ITEMS[id]; if (it?.kind === 'gear' && this.gear.has(id) && !this.equip[it.slot]) this.equip[it.slot] = id; }
     if (sv.armor && !this.gear.has('plating')) { this.gear.add('plating'); this.equip.body = 'plating'; } // older saves
     if (sv.skillLv) for (const k in this.skillLv) this.skillLv[k] = Math.min(3, Math.max(1, sv.skillLv[k] || 1));
     this.tomes = sv.tomes || 0;
@@ -976,7 +977,7 @@ export class Combat {
     let gift = '';
     if (!this.gear.has('titancrown')) {
       this.gear.add('titancrown'); gift = ' You got the Titan crown!';
-      if (!this.equip.charm) { this.equip.charm = 'titancrown'; this.recalc(); }
+      if (!this.equip.head) { this.equip.head = 'titancrown'; this.recalc(); }
     }
     this.tomes++;
     g.celebrate(200); g.shake = 0.8;
