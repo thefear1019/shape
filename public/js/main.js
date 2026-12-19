@@ -1,7 +1,7 @@
 import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, PALM_ISLAND } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, PALM_ISLAND, SQUARE_ISLE } from './stages.js';
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
@@ -1534,6 +1534,7 @@ const WORLDS = [
   { id: 'rush', kind: 'solo', diff: 'hard', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
   { id: 'peak', kind: 'solo', diff: 'hard', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
   { id: 'island', kind: 'solo', diff: 'easy', name: 'Palm Island', desc: 'A little island village in a turquoise lagoon: palm trees, a hut on stilts, a campfire and a raft. Meet the islanders and find the shells. (Or sail there from the dock in Circle Town.)', def: PALM_ISLAND, tag: 'Island town', go: () => openIsland() },
+  { id: 'squareisle', kind: 'solo', diff: 'easy', name: 'Square Isle', desc: "Square Town's own cosy island: cube cottages with pointy roofs, cube trees, a fountain with a spinning golden cube and a windmill. Meet the villagers and find the gems in the crates.", def: SQUARE_ISLE, tag: 'Island town', go: () => openIsland(false, SQUARE_ISLE) },
   { id: 'sweep', kind: 'solo', diff: 'easy', name: 'Mart Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
   ...COURSES.map((c, i) => ({ id: 'race-' + c.id, kind: 'race', diff: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard'][i] || 'normal', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
 ];
@@ -1644,10 +1645,10 @@ function stackLeft() {
   if (r.height) $('quests').style.top = Math.round(r.bottom + 6) + 'px';
 }
 // Palm Island: from the Worlds board, or by raft from the dock on Circle Town's lake
-function openIsland(byRaft) {
-  game.enterMini(PALM_ISLAND);
-  mini.ui.onMini?.({ kind: 'house', text: 'Palm Island · sail home from the raft on the beach (or Quit)' });
-  if (byRaft) toast('⛵ You sail across the lagoon to Palm Island', 'good', 2200);
+function openIsland(byRaft, def = PALM_ISLAND) {
+  game.enterMini(def);
+  mini.ui.onMini?.({ kind: 'house', text: def === PALM_ISLAND ? 'Palm Island · sail home from the raft on the beach (or Quit)' : `${def.name} · sail home from the raft at the end of the pier (or Quit)` });
+  if (byRaft) toast(`⛵ You sail across the lagoon to ${def.name}`, 'good', 2200);
 }
 game.ui.onDock = () => {
   if (mini.busy || game.inMini || blockDlg()) return;

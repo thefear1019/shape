@@ -821,6 +821,36 @@ export const PALM_ISLAND = (() => {
   };
 })();
 
+// Square Isle: Square Town's own little world, in the same soft low-poly look as Palm Island.
+// A square island in a lagoon: a grassy village with cube cottages and pointy roofs round a fountain
+// plaza, cube trees, a windmill, flower beds and lamps, and a pier where the raft takes you home.
+export const SQUARE_ISLE = (() => {
+  const H = 30, W = 40, g = Array.from({ length: H }, () => Array(W).fill('~'));
+  const inIsle = (r, c) => r >= 6 && r <= 22 && c >= 4 && c <= 34 && !((r === 6 || r === 22) && (c <= 5 || c >= 33)) && !((r === 7 || r === 21) && (c === 4 || c === 34));
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (inIsle(r, c)) g[r][c] = '.';
+  for (let r = 23; r <= 25; r++) for (const c of [19, 20]) g[r][c] = '.'; // the pier
+  const block = (r, c, h = 2, w = 2) => { for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) g[r + i][c + j] = 'R'; };
+  for (const c of [7, 13, 25, 31]) block(8, c); // cottages along the top
+  block(19, 7); block(19, 31); // and at the bottom corners
+  block(14, 19); // the fountain
+  block(18, 25); // the windmill
+  for (const [r, c] of [[11, 6], [17, 6], [11, 33], [17, 33], [21, 14], [11, 17], [11, 22], [18, 15]]) g[r][c] = 'R'; // cube trees
+  g[21][20] = 'S';
+  for (const [r, c] of [[12, 10], [17, 29], [20, 10]]) g[r][c] = '*'; // gems in the crates
+  g[16][16] = 'n'; g[12][27] = 'n'; g[17][11] = 'n';
+  const path = (r, c) => (r >= 14 && r <= 15) || (c >= 19 && c <= 20 && r >= 7);
+  return {
+    name: 'Square Isle', id: 'squareisle', seed: 4242, mini: 'island', decor: 'square', diff: 'easy', yaw: 0, tint: '#8fd16a',
+    tintAt: (r, c) => (r >= 23 ? '#c89b63' : path(r, c) ? '#d8ccb4' : '#8fd16a'),
+    map: g.map((r) => r.join('')), regions: [],
+    npcs: {
+      '16,16': { id: 'sqi-tilly', name: 'Tilly', shape: 'cube', color: '#ff8fa3', lines: ['Welcome to Square Isle! Everything here is nice and square, just how we like it.', 'Our fountain has a golden cube on top. It spins all day long and never gets dizzy.', 'Three crates by the houses have gems in them. Go and have a look!'] },
+      '12,27': { id: 'sqi-boxer', name: 'Boxer', shape: 'cube', color: '#8ecae6', lines: ['I built the windmill myself. Four square sails, of course.', 'When the wind blows, it grinds the flour for square bread. Square toast is the best toast.'] },
+      '17,11': { id: 'sqi-maple', name: 'Maple', shape: 'cube', color: '#b9e769', lines: ['I plant the cube trees. They grow one block at a time.', 'The lamps along the paths are my favourite. Little cubes of sunshine!', 'The raft at the end of the pier sails you home whenever you like.'] },
+    },
+  };
+})();
+
 // Shape Peak: a mountain you climb. One path spirals up around it, ring after ring, with stairs,
 // gaps, spikes, rolling boulders, stepping stones and enemies on the ledges, and treasure on
 // floating islands for those who dare. Falling means starting again from the last flag.
