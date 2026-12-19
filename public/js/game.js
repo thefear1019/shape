@@ -190,6 +190,14 @@ function labelSprite(text, color) {
 // a log raft with a curved sail (Palm Island's beach and the dock in Circle Town)
 // cells on the cross of paths through a cosy town's middle (kept clear of bushes and rocks)
 const crossCell = (r, c) => { const R = Math.round(r), C = Math.round(c); return (R >= 13 && R <= 16) || (C >= 18 && C <= 21); };
+// a hot-air balloon: a wicker basket, ropes and a striped balloon
+function makeBalloon(colors = ['#ff7aa8', '#ffd23f', '#7bdff2']) {
+  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...o }), g = new THREE.Group();
+  const basket = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.4), M('#b5864f')); basket.castShadow = true; g.add(basket);
+  for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { const rp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.8, 0.04), M('#5a3a1e')); rp.position.set(dx, 1.3, dz); g.add(rp); }
+  for (let i = 0; i < 6; i++) { const seg = new THREE.Mesh(new THREE.SphereGeometry(1.9, 6, 10, (i / 6) * Math.PI * 2, Math.PI / 3), M(colors[i % colors.length], { side: THREE.DoubleSide })); seg.scale.y = 1.25; seg.position.y = 3.7; seg.castShadow = true; g.add(seg); }
+  return g;
+}
 function makeRaft() {
   const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, ...o });
   const raft = new THREE.Group(), logM = M('#b8814a');
@@ -670,6 +678,7 @@ export class Game {
     this.buildDoors();
     this.buildFlowers();
     this.buildDock();
+    this.buildGates();
     this.buildPearls(sv.pearls || []);
     this.markFlag();
     this.combat.restore(sv);
@@ -1198,6 +1207,7 @@ export class Game {
       best = { ...a, r, c, score };
     }
     if (this.isWorld && this.dock && Math.hypot(this.dock.x - p.x, this.dock.z - p.z) < 2.2) return { kind: 'dock', ok: true, label: 'Sail to Palm Island ⛵', score: 0 };
+    if (this.isWorld) for (const gt of this.gates || []) if (Math.hypot(gt.x - p.x, gt.z - p.z) < 2.4) return { kind: 'gate', ok: true, label: gt.label, gate: gt, score: 0 };
     if (this.inMini?.mini === 'island' && this.homeSpot && Math.hypot(this.homeSpot.x - p.x, this.homeSpot.z - p.z) < 2.6) return { kind: 'sailhome', ok: true, label: this.homeSpot.label, score: 0 };
     if (this.isWorld) for (const d of this.doors || []) {
       const dist = Math.hypot(d.x - p.x, d.z - p.z);
@@ -1226,6 +1236,59 @@ export class Game {
     }
   }
   // a wooden pier on the lake round Circle Town's statue, with a raft that sails to Palm Island
+  // ways out to the cosy towns: a hay wagon in Square Town, a raft on a pond in Circle Town,
+  // a cable car in Triangle Town and a balloon in Star Town, each next to the town's pads
+  buildGates() {
+    this.gates = [];
+    const st = this.stage, M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...o });
+    const T = {
+      cube: ['squareland', '🌾 Square Town farm', 'Ride out to the farm 🌾', '#3a86ff'],
+      sphere: ['circleisle', '⛵ Circle Isle', 'Sail to Circle Isle ⛵', '#1fb5a8'],
+      prism: ['trianglepeak', '🚡 Triangle Heights', 'Ride up to Triangle Heights 🚡', '#ff8c42'],
+      star: ['starsky', '🎈 Star Sky Town', 'Float up to Star Sky Town 🎈', '#9b5de5'],
+    };
+    const npcAt = new Set(st.npcs.map((n) => key(n.r, n.c)));
+    const free = (r, c, h) => { for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const ch = st.at(r + dr, c + dc); if (!ch || !'.,'.includes(ch) || npcAt.has(key(r + dr, c + dc)) || this.heightAt(r + dr, c + dc) !== h) return false; } return true; };
+    for (const [shape, [id, sign, label, color]] of Object.entries(T)) {
+      const sp = WORLD.spawns[shape];
+      if (!sp) continue;
+      const [r0, c0] = sp, h = this.heightAt(r0, c0);
+      let spot = null;
+      for (let d = 3; d <= 14 && !spot; d++) for (let dr = -d; dr <= d && !spot; dr++) for (let dc = -d; dc <= d && !spot; dc++) {
+        if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue;
+        const r = r0 + dr, c = c0 + dc, x = c * CELL, z = r * CELL;
+        if (!free(r, c, h) || (this.pads || []).some((pd) => Math.hypot(pd.x - x, pd.z - z) < 4.5) || (this.doors || []).some((dd) => Math.hypot(dd.x - x, dd.z - z) < 4)) continue;
+        spot = [r, c];
+      }
+      if (!spot) continue;
+      const x = spot[1] * CELL, z = spot[0] * CELL, y = h, grp = new THREE.Group(), anim = {};
+      if (id === 'squareland') { // a hay wagon
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 1.1), M('#a0653a')); body.position.y = 0.6; grp.add(body);
+        for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 12).rotateX(Math.PI / 2), M('#5a3a1e')); w.position.set(dx, 0.32, dz); grp.add(w); }
+        const hay = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.6, 0.9), M('#f2cc5b')); hay.position.y = 1.2; grp.add(hay);
+        grp.position.x = 0.9;
+      } else if (id === 'circleisle') { // a raft on a little round pond
+        const pond = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24).rotateX(-Math.PI / 2), M('#4fc3e8', { flatShading: false, roughness: 0.3 })); pond.position.y = 0.03; grp.add(pond);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.12, 6, 24).rotateX(Math.PI / 2), M('#e8e1d4')); rim.position.y = 0.05; grp.add(rim);
+        const raft = makeRaft(); raft.scale.setScalar(0.45); raft.position.y = 0.05; grp.add(raft); anim.raft = raft;
+      } else if (id === 'trianglepeak') { // a cable car pylon with a gondola and a cable going up into the sky
+        const pyl = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.6, 0.3), M('#5c6370')); pyl.position.set(-0.8, 1.8, 0); grp.add(pyl);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.2, 0.2), M('#5c6370')); arm.position.set(-0.1, 3.6, 0); grp.add(arm);
+        const cable = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 40), M('#333a44')); cable.rotation.x = -0.5; cable.position.set(0.6, 3.6 + 9.6, -17.5); grp.add(cable);
+        const gon = new THREE.Group(), cab = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1), M('#e63946')); cab.position.y = -1.1; gon.add(cab);
+        const win = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.35, 0.8), M('#bfe6ff')); win.position.y = -0.95; gon.add(win);
+        const rod = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.6, 0.06), M('#333a44')); rod.position.y = -0.3; gon.add(rod);
+        gon.position.set(0.6, 3.6, 0); grp.add(gon); anim.gon = gon;
+      } else { // a balloon, tied down and bobbing
+        const b = makeBalloon(['#9b5de5', '#ffd23f', '#f15bb5']); b.position.y = 0.45; grp.add(b); anim.balloon = b;
+      }
+      grp.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      const tag = labelSprite(sign, color); tag.position.set(-1.4, 2.4, 1); tag.scale.set(2.8, 0.7, 1); grp.add(tag);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2, 6), M('#8a5a2e')); pole.position.set(-1.4, 1, 1); grp.add(pole);
+      grp.position.set(x, y, z); this.world.add(grp);
+      this.gates.push({ id, x, z, label, anim });
+    }
+  }
   buildDock() {
     const st = this.stage, reg = (st.def.regions || []).find((g) => g.name === 'Circle Town');
     this.dock = null;
@@ -1699,10 +1762,7 @@ export class Game {
     }
     // the balloon home: a basket, ropes and a striped balloon, bobbing
     {
-      const { x, z } = at(lay.home[0] + 1.6, lay.home[1]), g = new THREE.Group();
-      g.add(Object.assign(box(1.4, 0.9, 1.4, M('#b5864f')), {}));
-      for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { const rp = box(0.04, 1.8, 0.04, M('#5a3a1e')); rp.position.set(dx, 1.3, dz); g.add(rp); }
-      for (let i = 0; i < 6; i++) { const seg = new THREE.Mesh(new THREE.SphereGeometry(1.9, 6, 10, (i / 6) * Math.PI * 2, Math.PI / 3), M(['#ff7aa8', '#ffd23f', '#7bdff2'][i % 3], { side: THREE.DoubleSide })); seg.scale.y = 1.25; seg.position.y = 3.7; g.add(seg); }
+      const { x, z } = at(lay.home[0] + 1.6, lay.home[1]), g = makeBalloon();
       g.position.set(x, 0.5, z); W.add(g); anim.bob.push({ obj: g, base: 0.6, amp: 0.25, sp: 1, ph: 0 });
       home('Float home 🎈');
     }
@@ -1723,6 +1783,10 @@ export class Game {
   }
   updateHouse() {
     this.tickIsland(this.dt || 0.016, performance.now() / 1000);
+    if (this.isWorld && this.gates?.length) {
+      const t = performance.now() / 1000;
+      for (const gt of this.gates) { const a = gt.anim; if (a.raft) a.raft.position.y = 0.05 + Math.sin(t * 1.4) * 0.04; if (a.gon) a.gon.rotation.z = Math.sin(t * 0.9) * 0.07; if (a.balloon) a.balloon.position.y = 0.45 + Math.sin(t) * 0.2; }
+    }
     if (this.isWorld && this.dock?.raft) { const t = performance.now() / 1000; this.dock.raft.position.y = -0.05 + Math.sin(t * 1.3) * 0.07; this.dock.raft.rotation.x = Math.sin(t * 1.1) * 0.04; }
     if (this.flowers) this.flowers.visible = this.isWorld && this.sky.clock?.season?.id === 'spring';
     if (this.inMini?.mini !== 'house' || this.leaving) return;
@@ -1732,6 +1796,7 @@ export class Game {
     if (!a.ok) { this.msg(a.why, 'bad'); sfx.dry?.(); return; }
     if (a.kind === 'house') { this.ui.onHouse?.(a.door); return; }
     if (a.kind === 'dock') { this.ui.onDock?.(); return; }
+    if (a.kind === 'gate') { this.ui.onGate?.(a.gate.id); return; }
     if (a.kind === 'sailhome') { this.ui.onHouseExit?.(); return; }
     if (a.kind === 'bridge') {
       const cb = this.combat, kind = cb.bag.log ? 'log' : 'stone';

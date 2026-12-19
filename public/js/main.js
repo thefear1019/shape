@@ -1653,6 +1653,20 @@ function openIsland(byRaft, def = PALM_ISLAND) {
   mini.ui.onMini?.({ kind: 'house', text: def === PALM_ISLAND ? 'Palm Island · sail home from the raft on the beach (or Quit)' : `${def.name} · ${def.hint || 'Quit takes you home'} (or Quit)` });
   if (byRaft) toast(`⛵ You sail across the lagoon to ${def.name}`, 'good', 2200);
 }
+// the cosy towns, reached from each open-world town (hay wagon, raft, cable car, balloon)
+const GATES = {
+  squareland: [SQUARE_LAND, '🌾 You ride the hay wagon out to the farmland'],
+  circleisle: [CIRCLE_ISLE, '⛵ You sail across the sea to Circle Isle'],
+  trianglepeak: [TRIANGLE_PEAK, '🚡 The cable car carries you up the mountain'],
+  starsky: [STAR_SKY, '🎈 Your balloon floats up into the night sky'],
+};
+game.ui.onGate = (id) => {
+  const g = GATES[id];
+  if (!g || mini.busy || game.inMini || blockDlg()) return;
+  saveNow(); sfx.click?.();
+  openIsland(false, g[0]);
+  toast(g[1], 'good', 2400);
+};
 game.ui.onDock = () => {
   if (mini.busy || game.inMini || blockDlg()) return;
   saveNow(); sfx.click?.();
