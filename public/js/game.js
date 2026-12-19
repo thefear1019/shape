@@ -1380,7 +1380,7 @@ export class Game {
     }
   }
   chatter(n) {
-    const sk = this.sky, ck = sk?.clock, region = this.stage.regionAt?.(n.r, n.c)?.name || '';
+    const sk = this.sky, ck = sk?.clock, region = this.stage.regionAt?.(n.r, n.c) || '';
     const pool = ['La la la ♪', 'What a day!', 'Hi there!', 'Hmm hmm…', 'Have you seen the portal?', 'I love this town.'];
     if (ck) {
       const by = { night: ['Sleepy time…', 'Look at all the stars!'], sunrise: ['Good morning, sun!', 'Up with the sunrise!'], morning: ['Fresh morning air!'], noon: ['Lunch time!', 'The sun is high.'], afternoon: ['Nice afternoon.'], sunset: ['Pretty sunset!', 'Nearly dark.'] };
@@ -2184,10 +2184,10 @@ export class Game {
       this.sky.update(dt, now);
       if ((this.envT = (this.envT || 0) - dt) <= 0) { this.envT = 0.5; this.envTick(); }
       if (this.isWorld) { // how far you can see: grows with your explorer level, shrinks in the dark
-        const lvView = Math.min(120, 34 + (this.moveLv - 1) * 5), dk = this.sky.darkness;
-        const want = Math.min(GFX[this.gfx]?.far || 200, lvView * (1 - 0.45 * dk) * (1 + (this.envView || 0)));
+        const lvView = Math.min(120, 48 + (this.moveLv - 1) * 6), dk = this.sky.darkness;
+        const want = Math.min(GFX[this.gfx]?.far || 200, lvView * (1 - 0.25 * dk) * (1 + (this.envView || 0)));
         this.viewR = this.viewR ? this.viewR + (want - this.viewR) * Math.min(1, dt * 1.5) : want;
-        this.scene.fog.far = this.viewR; this.scene.fog.near = this.viewR * 0.35;
+        this.scene.fog.far = this.viewR; this.scene.fog.near = this.viewR * 0.5;
       } else if (this.viewR) { this.viewR = 0; this.scene.fog.far = GFX[this.gfx]?.far || 200; this.scene.fog.near = 60; }
       const glow = this.shape === 'star' && this.isWorld ? this.sky.darkness : 0;
       this.starLight.intensity = glow * 9; // always in the scene (switching lights on and off recompiles every material)

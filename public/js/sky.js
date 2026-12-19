@@ -32,7 +32,7 @@ const C = (h) => new THREE.Color(h);
 const PAL = {
   day: [C('#2f8fe0'), C('#7fc8f2'), C('#d8f1fb')],
   dusk: [C('#3b4c8f'), C('#f08a5d'), C('#ffd29a')],
-  night: [C('#04071a'), C('#0e1636'), C('#1d2a55')],
+  night: [C('#0b1236'), C('#1c2a5c'), C('#3a4f88')],
 };
 const smooth = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 const SEASON_LOOK = {
@@ -130,11 +130,11 @@ export class Sky {
     const sun = g.sun, light = dir.y > 0 && this.dark < 0.5 ? dir : dir.clone().negate();
     sun.position.set(p.x + light.x * 24, Math.max(6, light.y * 24), p.z + 12 + light.z * 8);
     sun.target.position.set(p.x, 0, p.z);
-    sun.intensity = 0.25 + 2.15 * this.daylight + 0.9 * duskK;
-    g.renderer.toneMappingExposure = 1 - 0.55 * this.darkness - 0.12 * duskK; // nights are properly dark
+    sun.intensity = 0.7 * this.darkness + 2.15 * this.daylight + 0.9 * duskK; // moonlight at night
+    g.renderer.toneMappingExposure = 1 - 0.22 * this.darkness - 0.08 * duskK; // nights look like night, but you can still see
     sun.color.set('#9fb4ff').lerp(C('#ffb27a'), Math.min(1, duskK * 1.5 + this.daylight)).lerp(C('#fff1d6'), this.daylight);
-    if (this.hemi) { this.hemi.intensity = 0.25 + 0.8 * this.daylight + 0.35 * duskK; this.hemi.color.set('#e6f4ff').lerp(C('#3a4a8a'), this.darkness * 0.8); }
-    g.scene.environmentIntensity = 0.08 + 0.22 * this.daylight;
+    if (this.hemi) { this.hemi.intensity = 0.55 + 0.5 * this.daylight + 0.35 * duskK + 0.35 * this.darkness; this.hemi.color.set('#e6f4ff').lerp(C('#8fa3e8'), this.darkness * 0.7); }
+    g.scene.environmentIntensity = 0.18 + 0.12 * this.daylight;
     // weather drifts down round the player
     this.weather.visible = open && !!this.weatherLook && !!SEASON_LOOK[ck.season.id]?.weather;
     if (this.weather.visible) {

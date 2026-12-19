@@ -1545,13 +1545,16 @@ function setPlayMode(m) {
 }
 // where you are, the time and the season, and what they do to your shape right now
 game.ui.onEnv = ({ region, clock, on }) => {
-  if (!state.inWorld || game.inMini) return;
+  if (!state.inWorld || game.inMini) { $('quests').style.top = ''; return; }
   $('where').hidden = false;
   $('whereName').textContent = region;
   $('whereTime').textContent = `${clock.phaseIcon} ${clock.phaseName} · ${clock.season.icon} ${clock.season.name}${region === 'Star Town' ? ' · always dark' : ''}`;
   const good = (t) => Object.values(t.mods).reduce((a, v) => a + v, 0) > 0;
   $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${good(t) ? '▲' : '▼'} ${esc(t.text.split(':')[0])}</span>`).join('');
   $('where').title = on.length ? on.map((t) => t.text).join('\n') : 'Nothing special about this place and time for your shape';
+  // keep the quest list just below the location chip, whatever the screen size
+  const r = $('where').getBoundingClientRect();
+  if (r.height) $('quests').style.top = Math.round(r.bottom + 6) + 'px';
 };
 // portals: one in every town. Step in to switch it on; from any active portal you can travel to the others.
 game.ui.onPortal = (shape, fresh) => {
