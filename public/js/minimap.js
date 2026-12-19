@@ -177,6 +177,7 @@ export function drawMap(cv, game, { whole = false, range = 26 } = {}) {
   if (whole && !st.def.mini) { // (Shape Peak's areas are rings around one middle: its name says where you are)
     for (const g of st.def.regions || []) {
       if (g.kind === 'boss' && !visited.has(g.name)) continue;
+      if (g.nolabel) continue;
       const cx = ox + ((g.c0 + g.c1 + 1) / 2) * s, cy = oy + ((g.r0 + g.r1 + 1) / 2) * s;
       const known = visited.has(g.name) || g.kind === 'town';
       const town = g.kind === 'town' && g.shape && TOWNS[g.shape];

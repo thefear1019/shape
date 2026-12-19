@@ -54,13 +54,14 @@ export const SHOP_TABS = {
 // In Shapetown you play one character for the whole adventure. Each has a nature (built-in strengths
 // and weaknesses) and a skill tree: its own skill (levels 1-3) plus two branches of perks.
 // Perks use the same stats as equipment. Nodes in a branch unlock in order; the last one costs 2 points.
+// every nature has an upside and a downside, so the six shapes are even (traits.js adds season, time and land)
 export const NATURES = {
-  cube:   { name: 'Sturdy', desc: 'Tough and heavy: +30 max HP, 10% less damage, 5% slower', hp: 30, def: 0.1, speed: -0.05 },
-  sphere: { name: 'Nimble', desc: 'Quick and bouncy: 15% faster, jumps 10% higher, −10 max HP', speed: 0.15, jump: 0.1, hp: -10 },
-  prism:  { name: 'Sharp', desc: 'Hits hard but is fragile: +15% damage, −10 max HP', dmg: 0.15, hp: -10 },
-  star:   { name: 'Lucky', desc: 'Fortune follows it: +25% money from enemies, skills recharge 10% faster', money: 0.25, cd: 0.1 },
-  hex:    { name: 'Steady', desc: 'Calm and enduring: +20 max HP, heals 2 HP a second', hp: 20, regen: 2 },
-  gem:    { name: 'Bright mind', desc: 'Clever and light: skills recharge 20% faster, jumps 10% higher', cd: 0.2, jump: 0.1 },
+  cube:   { name: 'Sturdy', desc: 'Tough and heavy: +30 max HP, 10% less damage, but 8% slower', hp: 30, def: 0.1, speed: -0.08 },
+  sphere: { name: 'Nimble', desc: 'Quick and bouncy: 15% faster, jumps 10% higher, but −15 max HP', speed: 0.15, jump: 0.1, hp: -15 },
+  prism:  { name: 'Sharp', desc: 'Hits hard but is fragile: +15% damage, but −15 max HP', dmg: 0.15, hp: -15 },
+  star:   { name: 'Lucky', desc: 'Fortune follows it: +25% money, skills recharge 10% faster, but −10 max HP', money: 0.25, cd: 0.1, hp: -10 },
+  hex:    { name: 'Steady', desc: 'Calm and enduring: +20 max HP, heals 2 HP a second, but 8% slower', hp: 20, regen: 2, speed: -0.08 },
+  gem:    { name: 'Bright mind', desc: 'Clever and light: skills recharge 20% faster, jumps 10% higher, but −15 max HP', cd: 0.2, jump: 0.1, hp: -15 },
 };
 const node = (id, name, cost, desc, mods) => ({ id, name, cost, desc, ...mods });
 export const TREES = {
@@ -102,7 +103,7 @@ export const SKILL_LEVELS = {
   prism:  ['6 spikes, 18 damage each', '10 spikes, 28 damage each', '16 exploding spikes, 34 damage plus a blast'],
   star:   ['Spin: 30 damage around you, swats shots away', 'Longer spin, 45 damage, wider', 'Spin, then throw 6 star blades outward (30 each)'],
   hex:    ['Shield for 2 seconds', 'Shield for 3 seconds and reflect shots back', 'Shield for 4 seconds, heal 25, then burst for 40 damage'],
-  gem:    ['Blink 2 cells ahead', 'Blink 3 cells and burst for 30 where you land', 'Blink 4 cells and leave an exploding afterimage (45)'],
+  gem:    ['Blink 4 cells ahead (across sinkholes)', 'Blink 5 cells and burst for 30 where you land', 'Blink 6 cells and leave an exploding afterimage (45)'],
 };
 export const upgradeCost = (lv) => (lv === 1 ? 1 : lv === 2 ? 2 : Infinity);
 export const spentPoints = (levels) => Object.values(levels).reduce((a, lv) => a + (lv >= 2 ? 1 : 0) + (lv >= 3 ? 2 : 0), 0);
@@ -114,7 +115,7 @@ export const SKILL_ICONS = {
   sphere: svg('<circle cx="19" cy="16" r="9"/><path d="M2 12h7M1 17h6M3 22h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
   prism: svg('<path d="M16 9l6 11H10z"/><path d="M16 1l2 5h-4zM16 31l-2-5h4zM1 16l5-2v4zM31 16l-5 2v-4zM5 5l5 2-3 3zM27 27l-5-2 3-3zM27 5l-2 5-3-3zM5 27l2-5 3 3z"/>'),
   star: svg('<path d="M16 6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L16 21l-5.9 3 1.2-6.5-4.8-4.6 6.6-.9z"/><path d="M4 10a13 13 0 0 1 6-6M28 22a13 13 0 0 1-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
-  hex: svg('<path d="M16 2l12 7v14l-12 7-12-7V9z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 9l6 3.5v7L16 23l-6-3.5v-7z"/>'),
+  hex: svg('<path d="M16 2l13.3 9.7-5.1 15.6H7.8L2.7 11.7z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M16 10l6.7 4.9-2.6 7.8h-8.2l-2.6-7.8z"/>'), // pentagon shield
   gem: svg('<path d="M16 3l7 13-7 13-7-13z"/><path d="M26 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM6 21l.8 2 2 .8-2 .8L6 27l-.8-2.4-2-.8 2-.8z"/>'),
 };
 // powers are shapes, so their icons are too
@@ -163,7 +164,7 @@ export const PETS = [
   { id: 'honeybit', name: 'Honeybit', shape: 'hex', color: '#f3a712', how: 'Win the Hive Hop race', w: cup('hex') },
   { id: 'glint', name: 'Glint', shape: 'gem', color: '#9b5de5', how: 'Win the Crystal Mine race', w: cup('gem') },
   { id: 'cartie', name: 'Cartie', shape: 'cube', color: '#8ac926', finish: 'gloss', how: 'Finish 3 Supermarket Sweeps', w: (sv) => (sv.stats?.sweeps || 0) >= 3 },
-  { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit all six shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town', 'Hex Town', 'Gem Town'].every((t) => (sv.visited || []).includes(t)) },
+  { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit all six shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town', 'Penta Town', 'Gem Town'].every((t) => (sv.visited || []).includes(t)) },
   { id: 'goldie', name: 'Goldie', shape: 'star', color: '#ffd23f', finish: 'metal', how: 'Win all six race courses', w: (sv) => ['square', 'circle', 'triangle', 'star', 'hex', 'gem'].every((id) => sv.stats?.courses?.[id]?.won) },
   { id: 'peaky', name: 'Peaky', shape: 'prism', color: '#e8f1ff', color2: '#7fb8ff', mix: 2, how: 'Climb to the top of Shape Peak', w: (sv) => (sv.stats?.summits || 0) >= 1 },
   { id: 'pally', name: 'Pally', shape: 'hex', color: '#ff8fa3', color2: '#ffd23f', mix: 2, how: 'Complete a team mission with friends', w: (sv) => (sv.stats?.missions || 0) >= 1 },

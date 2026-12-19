@@ -12,7 +12,7 @@ export const SHAPE_INFO = {
   sphere: { label: 'Ball',  color: '#1fb5a8' },
   prism:  { label: 'Prism', color: '#ffb703' },
   star:   { label: 'Star',  color: '#ff4fa3' },
-  hex:    { label: 'Hex',   color: '#3a86ff' },
+  hex:    { label: 'Penta',   color: '#3a86ff' },
   gem:    { label: 'Gem',   color: '#8ac926' },
 };
 
@@ -28,7 +28,7 @@ export function outlinePoints(shape, r) {
     case 'cube': return [[-r, -r], [r, -r], [r, r], [-r, r]];
     case 'sphere': return poly(48, r, 0);
     case 'prism': return poly(3, r * 1.3, Math.PI / 2, -r * 0.325);
-    case 'hex': return poly(6, r * 1.08, 0);
+    case 'hex': return poly(5, r * 1.12, Math.PI / 2, -r * 0.1); // the Penta: a pentagon (id stays 'hex' for saves)
     case 'gem': return [[0, -r * 1.25], [r * 0.8, 0], [0, r * 1.25], [-r * 0.8, 0]];
     case 'star': {
       return Array.from({ length: 10 }, (_, i) => {

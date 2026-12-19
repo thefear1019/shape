@@ -351,7 +351,7 @@ const HOUSE = {
     return { body: new THREE.BoxGeometry(3.0, 0.9, 3.0).translate(0, 0.45, 0), roof: new THREE.ExtrudeGeometry(tri, { depth: 3.2, bevelEnabled: false }).translate(0, 0.6, -1.6), door: 1.62 };
   },
   star: () => ({ body: flatPrism('star', 1.45, 2.2), roof: flatPrism('star', 1.6, 0.35).translate(0, 2.2, 0), door: 1.5, rot: Math.PI }),
-  hex: () => ({ body: new THREE.CylinderGeometry(1.75, 1.75, 2.3, 6).translate(0, 1.15, 0), roof: new THREE.ConeGeometry(2.05, 1.5, 6).translate(0, 3.05, 0), door: 1.53 }),
+  hex: () => ({ body: new THREE.CylinderGeometry(1.8, 1.8, 2.3, 5).translate(0, 1.15, 0), roof: new THREE.ConeGeometry(2.1, 1.5, 5).translate(0, 3.05, 0), door: 1.45 }), // five-sided Penta houses
   gem: () => ({ body: new THREE.CylinderGeometry(1.35, 1.6, 2.0, 8).translate(0, 1.0, 0), roof: new THREE.ConeGeometry(1.5, 2.6, 8).translate(0, 3.3, 0), door: 1.5 }),
 };
 function buildTowns(items, parent, reg) {

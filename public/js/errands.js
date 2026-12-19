@@ -19,11 +19,11 @@ export const ERRANDS = [
   },
   {
     id: 'parcel_tools', kind: 'parcel', title: 'Tools for Honey', from: 'tinker', to: 'honey', item: 'a box of tools', reward: 300,
-    offer: ['Mayor Honey in Hex Town keeps breaking her hammer on those hex tiles.', 'I fixed it, plus a spare. Would you bring her this box of tools?'],
-    accepted: ['Thanks! Hex Town is in the far north-east corner.'],
-    reminder: ['Mayor Honey lives in Hex Town, in the north-east corner.'],
+    offer: ['Mayor Honey in Penta Town keeps breaking her hammer on those hex tiles.', 'I fixed it, plus a spare. Would you bring her this box of tools?'],
+    accepted: ['Thanks! Penta Town is in the far north-east corner.'],
+    reminder: ['Mayor Honey lives in Penta Town, in the north-east corner.'],
     deliver: ['Is that my hammer? And a spare one!', 'Tinker is the best. Here, take something for your trouble.'],
-    hint: 'Talk to Mayor Honey in Hex Town (north-east corner).',
+    hint: 'Talk to Mayor Honey in Penta Town (north-east corner).',
   },
   {
     id: 'parcel_letter', kind: 'parcel', title: 'A warm letter', from: 'ash', to: 'fern', item: 'a letter (still warm)', reward: 300,

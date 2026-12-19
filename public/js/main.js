@@ -5,6 +5,7 @@ import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURS
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
+import { TRAITS } from './traits.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
 import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
 import { drawMap, whereAmI } from './minimap.js';
@@ -111,7 +112,7 @@ function renderProfile() {
   $('pFinish').innerHTML = FINISHES.map(([v, l]) => `<button data-v="${v}" class="${v === profile.finish ? 'on' : ''}">${l}</button>`).join('');
   $('pEyes').checked = profile.eyes;
   const nat = NATURES[profile.shape], sk = SKILLS[profile.shape];
-  $('pNature').innerHTML = `<b>${SHAPE_INFO[profile.shape].label} · ${nat.name}</b><br>${nat.desc}.<br>Skill: <b>${sk.name}</b>. In Shapetown you live as this shape for good, starting in ${TOWNS[profile.shape].name}. Each shape has its own save: pick another shape to play (or continue) its story. Arenas still let you morph.`;
+  $('pNature').innerHTML = `<b>${SHAPE_INFO[profile.shape].label} · ${nat.name}</b><br>${nat.desc}.<br>${traitLine(profile.shape)}<br>Skill: <b>${sk.name}</b>. In Shapetown you live as this shape for good, starting in ${TOWNS[profile.shape].name}. Each shape has its own save: pick another shape to play (or continue) its story. Arenas still let you morph.`;
 }
 function saveProfile(patch) {
   profile = { ...profile, ...patch };
@@ -345,6 +346,11 @@ async function connect() {
   const ok = await net.connect(profile);
   updateNetStatus();
   return ok;
+}
+// a shape's best and worst times and places, in one line
+function traitLine(shape) {
+  const ts = TRAITS[shape] || [], good = (t) => Object.values(t.mods).reduce((a, v) => a + v, 0) > 0;
+  return `<span class="traits">▲ ${ts.filter(good).map((t) => t.text.split(':')[0]).join(', ')} · ▼ ${ts.filter((t) => !good(t)).map((t) => t.text.split(':')[0]).join(', ')}</span>`;
 }
 function updateNetStatus() {
   $('netStatus').innerHTML = net.online
@@ -720,7 +726,7 @@ function onGem({ combo, at }) {
 // ---------- quests ----------
 const QUESTS = [
   { id: 'hello', title: 'Say hello', desc: 'Talk to 3 villagers', goal: 3, p: (s) => s.talked.length, reward: 150, hint: "Villagers stand around your town's plaza. Walk up to one and press E (or Talk)." },
-  { id: 'visit', title: 'Tourist', desc: "Visit another shape's town", goal: 2, p: (s) => townsOf(s), reward: 200, hint: 'Walk over any bridge out of town. Every shape has its own town: Square, Circle, Triangle, Star, Hex and Gem. Press Tab for the map.' },
+  { id: 'visit', title: 'Tourist', desc: "Visit another shape's town", goal: 2, p: (s) => townsOf(s), reward: 200, hint: 'Walk over any bridge out of town. Every shape has its own town: Square, Circle, Triangle, Star, Penta and Gem. Press Tab for the map.' },
   { id: 'gear', title: 'Gear up', desc: 'Buy something at the Shape Supermarket', goal: 1, p: (s) => s.stats.buys, reward: 100, hint: 'The Shape Supermarket is in the middle of the map, east of Shape Race. Talk to Penny or press B inside. Potions are cheap!' },
   { id: 'race', title: 'On your marks', desc: 'Finish a Shape Race', goal: 1, p: (s) => s.stats.races || 0, reward: 150, hint: 'Shape Race is in the middle of the map, east of Circle Town. Talk to Zoom to start. Hold Run the whole way!' },
   { id: 'racewin', title: 'Gold cup', desc: 'Win a Shape Race', goal: 1, p: (s) => s.stats.wins || 0, reward: 400, hint: 'Run all the way and hug the inside of the corners. Swift boots and the Swift brew help too.' },
@@ -744,7 +750,7 @@ const QUESTS = [
   { id: 'bridge', title: 'Bridge builder', desc: 'Build a bridge across a river with logs or stones', goal: 1, p: (s) => s.stats.bridges || 0, reward: 200, hint: 'Pick up logs or stones, then stand at the river in the Misty Mountains and press E.' },
   { id: 'secrets', title: 'Secret seeker', desc: 'Find 2 secret passages', goal: 2, p: (s) => s.stats.secrets || 0, reward: 300, hint: 'Some walls are fake: walk into them. A Star (you, or Twinkle as a friend) sees them sparkle. Try the Whisper Woods (north-east) and the Misty Mountains (south-west).' },
   { id: 'cracks', title: 'Wall breaker', desc: 'Break a cracked wall', goal: 1, p: (s) => s.stats.cracks || 0, reward: 250, hint: 'A cracked wall hides treasure in the Whisper Woods (south-west). Rush into it (run, then crouch, level 5), let a Cube friend smash it, or bomb it.' },
-  { id: 'grand', title: 'Grand tour', desc: 'Visit all six shape towns', goal: 6, p: (s) => townsOf(s), reward: 600, hint: 'Star and Circle and Square in the west, Hex and Triangle and Gem in the east.' },
+  { id: 'grand', title: 'Grand tour', desc: 'Visit all six shape towns', goal: 6, p: (s) => townsOf(s), reward: 600, hint: 'Star and Circle and Square in the west, Penta and Triangle and Gem in the east.' },
   { id: 'woods', title: 'Into the wild', desc: 'Discover the Whisper Woods, Misty Mountains and Ember Fields', goal: 3, p: (s) => ['Whisper Woods', 'Misty Mountains', 'Ember Fields'].filter((r) => (s.visited || []).includes(r)).length, reward: 300, hint: 'The Woods and Mountains are along the north edge, the Ember Fields in the south.' },
   { id: 'titan', title: 'Titan slayer', desc: "Defeat the Titan in Titan's Ring", goal: 1, p: (s) => Math.min(1, s.stats.titan || 0), reward: 2000, hint: "Titan's Ring is in the Ember Fields, behind the red gate (explorer level 5). Jump over its shockwaves, dodge its charge and bring potions!" },
 ];
@@ -879,7 +885,7 @@ function renderWheel(h, spin) {
   if (spin) { const wh = $('wheel'); wh.classList.remove('spin'); void wh.offsetWidth; wh.classList.add('spin'); }
 }
 function hideCombatHud() {
-  for (const id of ['cbar', 'wheel', 'quests', 'shopBtn', 'minimap', 'bossbar']) $(id).hidden = true;
+  for (const id of ['cbar', 'wheel', 'quests', 'shopBtn', 'minimap', 'bossbar', 'where']) $(id).hidden = true;
   $('buffs').innerHTML = '';
   document.body.classList.remove('world', 'boss');
   closeInv(); closeMap();
@@ -1537,6 +1543,28 @@ function setPlayMode(m) {
   playMode = m;
   if (m === 'multi' && !net.online) connect().then(() => { if (!$('worlds').hidden) renderWorlds(); });
 }
+// where you are, the time and the season, and what they do to your shape right now
+game.ui.onEnv = ({ region, clock, on }) => {
+  if (!state.inWorld || game.inMini) return;
+  $('where').hidden = false;
+  $('whereName').textContent = region;
+  $('whereTime').textContent = `${clock.phaseIcon} ${clock.phaseName} · ${clock.season.icon} ${clock.season.name}${region === 'Star Town' ? ' · always dark' : ''}`;
+  const good = (t) => Object.values(t.mods).reduce((a, v) => a + v, 0) > 0;
+  $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${good(t) ? '▲' : '▼'} ${esc(t.text.split(':')[0])}</span>`).join('');
+  $('where').title = on.length ? on.map((t) => t.text).join('\n') : 'Nothing special about this place and time for your shape';
+};
+// portals: one in every town. Step in to switch it on; from any active portal you can travel to the others.
+game.ui.onPortal = (shape, fresh) => {
+  if (!state.inWorld || game.inMini || dlg) return;
+  const name = (s) => TOWNS[s].name, on = [...game.lv.portals], here = name(shape);
+  convOpen(`${here} portal`, iconSVG(shape, SHAPE_INFO[shape].color));
+  if (fresh) { sfx.unlock?.(); convSay([{ sys: `Portal activated: ${here}` }]); }
+  const others = SHAPES.filter((s) => s !== shape && on.includes(s));
+  convSay([others.length ? 'The portal hums. Where do you want to go?' : `No other portal is active yet. Visit the other towns and step into their portals to link them (${on.length} of ${SHAPES.length} active).`]);
+  if (others.length) convAsk([...others.map((s) => ({ label: `Travel to ${name(s)}`, go: () => { closeDialog(); game.travelTo(s); toast(`Welcome to ${name(s)}!`, 'good', 1800); saveSoon(); } })),
+    { label: 'Stay here', go: () => closeDialog() }]);
+  saveSoon();
+};
 // the Solo and Multiplayer pads by every town's spawn
 game.ui.onPad = (kind) => {
   if (!state.inWorld || game.inMini || mini.busy) return;
@@ -1682,7 +1710,7 @@ function setPlace(id) {
 {
   const enter = game.enterMini.bind(game), exit = game.exitMini.bind(game);
   // a solo game gets a place of its own, so nobody else turns up in it
-  game.enterMini = (def) => { enter(def); setPlace(soloRun ? 'solo-' + Math.random().toString(36).slice(2, 8) : placeOf(def)); };
+  game.enterMini = (def) => { enter(def); $('where').hidden = true; setPlace(soloRun ? 'solo-' + Math.random().toString(36).slice(2, 8) : placeOf(def)); };
   game.exitMini = () => { exit(); soloRun = false; setPlace('world'); };
 }
 
@@ -1855,7 +1883,7 @@ function startExplore() {
   if (!saved) {
     const town = TOWNS[profile.shape].name;
     openDialog('Shapetown', [`Welcome to Shapetown, ${profile.name}! You are a ${SHAPE_INFO[profile.shape].label}, a ${NATURES[profile.shape].name.toLowerCase()} character: ${NATURES[profile.shape].desc.split(': ')[1]}. Your story starts at home, in ${town}.`,
-      'Every shape has its own town, built entirely from that shape: Square Town, Circle Town, Triangle Town, Star Town, Hex Town and Gem Town. Walk over the bridges to visit them all.',
+      'Every shape has its own town, built entirely from that shape: Square Town, Circle Town, Triangle Town, Star Town, Penta Town and Gem Town. Walk over the bridges to visit them all.',
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
         : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, scroll the mouse wheel to zoom). Talk to villagers with E.',
       'The outskirts have fun things to do: race other shapes at Shape Race, craft and repaint yourself at the DIY Workshop, and shop (or try the Supermarket Sweep) at the Shape Supermarket.',

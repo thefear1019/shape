@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Shapetown</title>
-<meta name="claude:search" content="Shapetown is a small open-world 3D adventure. Pick your shape and colour and start in your own town: Square, Circle, Triangle, Star, Hex or Gem Town, each built entirely from its shape. Visit the other towns, race shapes at Shape Race, craft and repaint at the DIY Workshop, shop or do the Supermarket Sweep, and fight enemies in the wild. Every shape keeps its own save. Everyone online shares the world with chat, plus team and competition races.">
+<meta name="claude:search" content="Shapetown is a small open-world 3D adventure. Pick your shape and colour and start in your own town: Square, Circle, Triangle, Star, Penta or Gem Town, each built entirely from its shape. Visit the other towns, race shapes at Shape Race, craft and repaint at the DIY Workshop, shop or do the Supermarket Sweep, and fight enemies in the wild. Every shape keeps its own save. Everyone online shares the world with chat, plus team and competition races.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f7fb0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -140,6 +140,7 @@
   <button class="btn" id="talkBtn" hidden>Talk (E)</button>
   <button class="btn alt small" id="shopBtn" hidden>Shop (B)</button>
   <button class="btn small" id="worldsBtn" hidden title="Worlds (O)">🌐 Worlds</button>
+  <div id="where" hidden><b id="whereName">Shapetown</b><span id="whereTime"></span><div id="whereFx"></div></div>
   <div id="quests" hidden></div>
   <canvas id="minimap" width="300" height="300" hidden title="World map (Tab)"></canvas>
   <div id="bossbar" hidden><b id="bossName">Titan</b><small id="bossPhase"></small><div class="bar"><i id="bossFill"></i></div><span id="bossHp"></span></div>

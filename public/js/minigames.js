@@ -358,5 +358,5 @@ export class MiniGames {
     else this.g.exitMini();
   }
 }
-export const SHAPE_EMOJI = { cube: '⬛', sphere: '⚪', prism: '🔺', star: '⭐', hex: '⬢', gem: '💎', any: '🔷' };
+export const SHAPE_EMOJI = { cube: '⬛', sphere: '⚪', prism: '🔺', star: '⭐', hex: '⬟', gem: '💎', any: '🔷' };
 export const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');

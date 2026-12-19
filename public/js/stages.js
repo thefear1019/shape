@@ -19,7 +19,7 @@ export const SHAPES = ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'];
 export const CELL = 2;
 export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
-export const SOLID = new Set(['#', 'T', 'R', '~', 'n', 'm', 'r', 'x', 'Z', 'L', 'j', 'k']); // you can't walk into these (r, x and T can be broken)
+export const SOLID = new Set(['#', 'T', 'R', '~', 'm', 'r', 'x', 'Z', 'L', 'j', 'k']); // you can't walk into these (r, x and T can be broken). Villagers ('n') walk about, so their cells are open
 // Shapetown terrain: raised ground you jump up onto (height in world units; a cell is 2 wide)
 export const HEIGHT = { v: 0.8, u: 1.6 };
 // Shapetown keys: each shrine holds one, and a key opens the locked gates of its colour.
@@ -209,7 +209,7 @@ export function parseMap(d, index) {
     else if (ch === 'n') {
       const info = d.npcs?.[r + ',' + c], lines = Array.isArray(info) ? info : info?.lines;
       st.npcs.push({ ...cell, id: info?.id || r + ',' + c, name: info?.name || 'Villager', lines: lines || ['Hello!'],
-        shape: info?.shape, color: info?.color, buddy: !!info?.buddy });
+        shape: info?.shape, color: info?.color, buddy: !!info?.buddy, walker: !!info?.walker });
     }
     else if (ch === 'R') st.houses.push(cell);
     else if (ch === 'Y') st.starDoors.push(cell);
@@ -278,7 +278,7 @@ export const TOWNS = {
   sphere: { name: 'Circle Town',   color: '#1fb5a8', mayor: 'orbit', tint: '#a8e6cf', style: 'Ring roads round a lake with the statue on an island, dome houses in a circle' },
   prism:  { name: 'Triangle Town', color: '#ffb703', mayor: 'tri',   tint: '#f2d48f', style: 'A desert town with a great stepped pyramid, diagonal streets and an oasis' },
   star:   { name: 'Star Town',     color: '#ff4fa3', mayor: 'nova',  tint: '#cdbdf2', style: 'A giant star-shaped plaza, a star vault and an observatory' },
-  hex:    { name: 'Hex Town',      color: '#3a86ff', mayor: 'honey', tint: '#f3d36b', style: 'A honeycomb of hexagon walls, with honey ponds and hex platforms' },
+  hex:    { name: 'Penta Town',      color: '#3a86ff', mayor: 'honey', tint: '#f3d36b', style: 'A town of five-sided walls, with honey ponds and hex platforms' },
   gem:    { name: 'Gem Town',      color: '#8ac926', mayor: 'jewel', tint: '#bcaee6', style: 'A crystal mining town in the mountains: diamond roads, crystal fields and a mine' },
 };
 export const TOWN_OF = Object.fromEntries(Object.entries(TOWNS).map(([s, t]) => [t.name, s])); // town name -> shape
@@ -303,7 +303,7 @@ const TOWN_FOLK = {
     ['ringo', 'Ringo', ["Have you seen our dome houses? Perfectly round.", "The Whisper Woods are north-east. Full of Bouncers, be careful."]],
   ],
   prism: [
-    ['tri', 'Mayor Tri', ["Welcome to Triangle Town! Three sides, three times the fun.", "The Shape Supermarket is just west of here. Penny sells everything.", "Hex Town is north, Gem Town south."]],
+    ['tri', 'Mayor Tri', ["Welcome to Triangle Town! Three sides, three times the fun.", "The Shape Supermarket is just west of here. Penny sells everything.", "Penta Town is north, Gem Town south."]],
     ['wedge', 'Wedge', ["Our roofs are pointy so the rain slides off.", "A triangle is the strongest shape. Ask any bridge."]],
     ['pyra', 'Pyra', ["I'm saving up for a new helmet from the Supermarket.", "Have you tried the Supermarket Sweep? Grab everything on the list before time runs out!"]],
   ],
@@ -313,8 +313,8 @@ const TOWN_FOLK = {
     ['comet', 'Comet', ["I used to race at Shape Race. Zoom still holds the record.", "Run (Shift) the whole way, and cut the corners close!"]],
   ],
   hex: [
-    ['honey', 'Mayor Honey', ["Welcome to Hex Town! Six sides fit together perfectly, like a honeycomb.", "The Misty Mountains are west of here. Rocky lives by the river.", "Triangle Town is south."]],
-    ['comb', 'Comb', ["Buzz buzz. Hex houses tile the whole world without gaps, you know.", "Have you been to the DIY Workshop? Tinker can craft armour from logs and stones."]],
+    ['honey', 'Mayor Honey', ["Welcome to Penta Town! Five sides, five friends, one big family, like a honeycomb.", "The Misty Mountains are west of here. Rocky lives by the river.", "Triangle Town is south."]],
+    ['comb', 'Comb', ["Buzz buzz. Penta houses have five walls and five windows. Count them!", "Have you been to the DIY Workshop? Tinker can craft armour from logs and stones."]],
     ['cell', 'Cell', ["I count everything in sixes. Six towns, six shapes. Perfect!"]],
   ],
   gem: [
@@ -357,6 +357,15 @@ const segDist = (r, c, r1, c1, r2, c2) => {
 };
 const house = (A, r, c) => A.rect(r, c, r + 1, c + 1, 'R');
 const wallIn = (A, ch = '.') => { A.rect(0, 0, SH - 1, SW - 1, '#'); A.rect(1, 1, SH - 2, SW - 2, ch); };
+// a town wall in the outline of the town's shape: f(r, c) is 1 on the outline, less inside.
+// Outside it the square wall opens into meadow; the roads go through gates.
+const shapeWall = (A, f, thick = 1.6) => {
+  for (let r = 0; r < SH; r++) for (let c = 0; c < SW; c++) {
+    const [v, scale] = f(r, c), road = r === 13 || r === 14 || c === 15 || c === 16, ch = A.get(r, c);
+    if (v > 1) { if (ch === '#') A.put(r, c, '.'); }
+    else if (v > 1 - thick / scale) A.put(r, c, road ? ',' : '#');
+  }
+};
 // a star or polygon outline (y up), like the shapes' own outlines
 export function outline(shape, n = 24) {
   const poly = (k, rad, start, dy = 0) => Array.from({ length: k }, (_, i) => { const a = start + (i / k) * Math.PI * 2; return [Math.cos(a) * rad, Math.sin(a) * rad + dy]; });
@@ -364,7 +373,7 @@ export function outline(shape, n = 24) {
     case 'cube': return [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     case 'sphere': return poly(n, 1, 0);
     case 'prism': return poly(3, 1.15, Math.PI / 2, -0.25);
-    case 'hex': return poly(6, 1, 0);
+    case 'hex': return poly(5, 1.05, Math.PI / 2, -0.1); // the Penta
     case 'gem': return [[0, -1], [0.75, 0], [0, 1], [-0.75, 0]];
     case 'star': return Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i / 10) * Math.PI * 2, rad = i % 2 ? 0.45 : 1; return [Math.cos(a) * rad, Math.sin(a) * rad - 0.05]; });
   }
@@ -372,6 +381,16 @@ export function outline(shape, n = 24) {
 }
 const inPoly = (pts, x, y) => { let inside = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
 
+// townsfolk who stroll round each town (name, first thing they say)
+const WALK_COLORS = ['#ffb703', '#8ac926', '#ff4fa3', '#3a86ff', '#1fb5a8', '#fb8500', '#c77dff', '#ff5a5f'];
+const WALKERS = {
+  cube: [['Boxy', 'I walk the same square every day. Four corners, never lost!'], ['Quadra', 'Have you tried pushing a crate? Only Squares can, you know.'], ['Cornelius', 'Mind the corners! They are sharper than they look.']],
+  sphere: [['Bubbles Jr', 'Everything here is round. Even the walls!'], ['Rolly', 'I float in the ponds all summer. Bliss.'], ['Orbit', 'I go round and round the town ring. Want to come?']],
+  prism: [['Dune', 'The sand is warm. Triangles love the heat.'], ['Tri', 'Three sides, three friends, three snacks a day.'], ['Spike', 'Point first, ask later! That is the Triangle way.']],
+  star: [['Glimmer', 'It is always night here. That is why we shine.'], ['Nova', 'Look up! Every star up there is a cousin of mine.'], ['Lumen', 'Stars shine brighter in the dark, and so do we.']],
+  hex: [['Pentra', 'Five sides is the perfect number. Ask anyone here.'], ['Fivey', 'Spring is the best time. Everything blooms!'], ['Bastion', 'A Penta shield stops anything. Try it!']],
+  gem: [['Sparkle', 'We shine brightest at noon, when the sun is out.'], ['Facet', 'I polish my sides every morning.'], ['Prisma', 'Can you blink across the sinkholes? Gems can!']],
+};
 const TOWN_LAYOUT = {
   // Square Town: a grid of streets and square blocks
   cube(A) {
@@ -408,6 +427,8 @@ const TOWN_LAYOUT = {
       A.each((r, c) => (Math.hypot(r - cr, c - cc) < 1.6 ? '~' : null));
       for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; A.put(Math.round(cr + Math.sin(a) * 2.6), Math.round(cc + Math.cos(a) * 2.6), 'T'); }
     }
+    // Ball Town is round: a circular wall, with ponds and gardens outside it
+    shapeWall(A, (r, c) => [Math.hypot((r - CR) * 1.15, c - CC) / 15.2, 15.2]);
     return { spawn: [17, 9], home: [9, 22], folk: [[8, 13], [19, 18], [12, 4]], flag: [10, 9], gems: [[1, 7], [26, 24], [6, 15]], chest: [26, 7] };
   },
   // Triangle Town: a desert with a stepped pyramid, diagonal streets and an oasis
@@ -449,7 +470,7 @@ const TOWN_LAYOUT = {
     for (const [r, c] of [[9, 2], [9, 29], [25, 10], [25, 21]]) A.put(r, c, 'T');
     return { spawn: [17, 13], home: [9, 6], folk: [[11, 12], [16, 19], [21, 11]], flag: [10, 18], gems: [[3, 27], [3, 5], [26, 29]], chest: [3, 3] };
   },
-  // Hex Town: a honeycomb of hexagon walls
+  // Penta Town: a town of five-sided walls
   hex(A, rand) {
     wallIn(A);
     const centers = [];
@@ -474,6 +495,9 @@ const TOWN_LAYOUT = {
     }
     A.each((r, c) => (Math.hypot((r - CR) * 1.25, c - CC) < 3.5 ? ',' : null)); // hive square
     A.rect(13, 15, 14, 16, 'Z');
+    // Penta Town is a pentagon (point up): the wall follows its five sides
+    const ap = 12.4, normals = [0, 1, 2, 3, 4].map((k) => { const a = (126 + 72 * k) * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; });
+    shapeWall(A, (r, c) => { const x = c - CC, y = -(r - CR) * 1.15 + 1.2; return [Math.max(...normals.map(([nx, ny]) => x * nx + y * ny)) / ap, ap]; });
     return { spawn: [16, 13], home: [11, 18], folk: [[11, 13], [16, 18], [13, 4]], flag: [11, 17], gems: [[2, 2], [25, 29], [2, 29]], chest: [9, 9] };
   },
   // Gem Town: a crystal mining town in the mountains, with diamond roads
@@ -527,6 +551,15 @@ function makeWorld() {
         const own = id === 'twinkle';
         npc(A, r, c, { id, name, lines, shape: s, color: own ? '#ffd23f' : TOWNS[s].color, buddy: own, town: s });
       });
+      // townsfolk out for a stroll: they wander about and chat
+      let placed = 0;
+      const free = (r, c) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dr, dc]) => ',.'.includes(A.get(r + dr, c + dc)));
+      for (let k = 0; k < 40 && placed < WALKERS[s].length; k++) {
+        const a = k * 2.4, d = 4 + (k % 5) * 1.3, r = Math.round(CR + Math.sin(a) * d / 1.15), c = Math.round(CC + Math.cos(a) * d);
+        if (r < 2 || c < 2 || r > SH - 3 || c > SW - 3 || !free(r, c)) continue;
+        const [name, line] = WALKERS[s][placed++];
+        npc(A, r, c, { id: s + '-walk' + placed, name, lines: [line, 'Lovely to meet you!'], shape: s, color: WALK_COLORS[(placed + s.length) % WALK_COLORS.length], town: s, walker: true });
+      }
     },
     market(A) {
       base(A, ','); roads(A);
@@ -617,6 +650,28 @@ function makeWorld() {
       carve(R0(ri) + SH - 1, c, -1, 0); carve(R0(ri + 1), c, 1, 0);
     }
   }
+  // ---------- one open world: the land between the areas is meadow, and only towns keep their walls ----------
+  const orand = rng(77);
+  for (const reg of regions) {
+    if (reg.kind === 'town' || reg.kind === 'boss') continue;
+    for (let r = reg.r0; r <= reg.r1; r++) for (let c = reg.c0; c <= reg.c1; c++) {
+      const edge = Math.min(r - reg.r0, reg.r1 - r, c - reg.c0, reg.c1 - c);
+      if (edge <= 1 && (g[r][c] === '#' || g[r][c] === 'm')) g[r][c] = '.';
+    }
+  }
+  for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) if (g[r][c] === ' ') g[r][c] = orand() < 0.07 ? 'T' : orand() < 0.012 ? 'r' : '.';
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (r === 0 || c === 0 || r === H - 1 || c === W - 1) g[r][c] = 'm'; // mountains round the edge of the world
+  // sinkholes: a treasure islet in a pit too wide to jump. The Gem blinks across.
+  for (const [ri, ci] of [[0, 1], [1, 0], [1, 2]]) {
+    const cr = R0(ri) + SH + GAP / 2 - 0.5, cc = C0(ci) + SW + GAP / 2 - 0.5;
+    for (let r = Math.ceil(cr - 3.5); r <= cr + 3.5; r++) for (let c = Math.ceil(cc - 3.5); c <= cc + 3.5; c++) {
+      const d = Math.max(Math.abs(r - cr), Math.abs(c - cc));
+      if (d <= 1) g[r][c] = '.';
+      else if (d <= 3.5 && (g[r][c] === '.' || g[r][c] === 'T' || g[r][c] === 'r')) g[r][c] = ' ';
+    }
+    g[Math.floor(cr)][Math.floor(cc)] = '$'; g[Math.ceil(cr)][Math.ceil(cc)] = '*';
+  }
+  regions.push({ name: 'The Meadows', kind: 'meadow', nolabel: true, r0: 0, c0: 0, r1: H - 1, c1: W - 1 });
   g[spawns.cube[0]][spawns.cube[1]] = 'S';
   return {
     name: 'Shapetown', seed: 101, map: g.map((r) => r.join('')), regions, npcs, spawns, spots,
@@ -888,7 +943,7 @@ const LANE_GATE = { cube: 'c', sphere: 'o', prism: 'p', star: 's', hex: 'h', gem
 export const MISSIONS = [
   { id: 'duo', name: 'Circle & Square', need: ['sphere', 'cube'], hz: ['^', ' '], desc: 'One circle and one square open the way for each other.', reward: 400 },
   { id: 'starring', name: 'Starlight Trio', need: ['sphere', 'sphere', 'star'], hz: [' ', 'M'], desc: 'Two circles and a star. The star holds the key.', reward: 600 },
-  { id: 'tower', name: 'Pointy Pals', need: ['prism', 'hex'], hz: ['M', '^'], desc: 'A triangle and a hexagon cross the boulder halls together.', reward: 450 },
+  { id: 'tower', name: 'Pointy Pals', need: ['prism', 'hex'], hz: ['M', '^'], desc: 'A triangle and a pentagon cross the boulder halls together.', reward: 450 },
   { id: 'gems', name: 'Gem Heist', need: ['gem', 'cube', 'prism'], hz: ['^', 'M'], desc: 'A gem, a square and a triangle crack the vault.', reward: 650 },
   { id: 'crew', name: 'Any Three', need: ['any', 'any', 'any'], hz: [' ', '^'], desc: 'Any three shapes. Teamwork is all it takes.', reward: 500 },
   { id: 'all', name: 'Full House', need: ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'], hz: ['^', ' '], desc: 'One of every shape. The biggest treasure in Shapetown.', reward: 1500 },

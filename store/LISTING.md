@@ -24,10 +24,13 @@ Everything the Play Console asks for, in the order it asks.
 > Shapetown is a colourful 3D open world where every shape has its own town. Pick your shape, paint it, and start at home.
 >
 > SIX SHAPE TOWNS
-> Square Town, Circle Town, Triangle Town, Star Town, Hex Town and Gem Town, each built entirely out of its shape: dome houses and ball trees in Circle Town, A-frames in Triangle Town, crystal spires in Gem Town. Cross the bridges and visit them all.
+> Square Town, Circle Town, Triangle Town, Star Town, Penta Town and Gem Town, each built entirely out of its shape: dome houses and ball trees in Circle Town, A-frames in Triangle Town, crystal spires in Gem Town. Explore one big open world between them, and switch on each town's portal to travel between towns in a blink.
+>
+> DAY, NIGHT AND FOUR SEASONS
+> Watch the sun rise and set, and the seasons turn: spring petals, summer sun, autumn leaves and winter snow with frozen ponds. Star Town is always night, and a Star glows in the dark. Villagers stroll around town and chat about the weather.
 >
 > YOU ARE YOUR SHAPE
-> Play the Cube, Ball, Prism, Star, Hex or Gem. Each has its own nature, signature skill and skill tree, and every shape keeps its own save, so you can live six different stories.
+> Play the Cube, Ball, Prism, Star, Penta or Gem. Each has its own nature, signature skill and skill tree, plus strengths and weaknesses that change with the season, the time of day and the land: the Ball floats on water, the Cube pushes crates, the Gem blinks across pits, the Penta raises a shield and the Prism fires a spike burst. Every shape keeps its own save, so you can live six different stories.
 >
 > THE OUTSKIRTS
 > Every town is laid out its own way: a grid city, ring roads round a lake, a pyramid, a star plaza, a honeycomb, a crystal mine.

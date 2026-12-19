@@ -8,7 +8,7 @@ import { buildStage, buildWorld, parseMap, CELL, SOLID, WORLD, SHRINES, KEYS, KE
 export function migrateSave(sv) {
   if (!sv || sv.map === WORLD.version) return sv;
   const out = { ...sv, map: WORLD.version };
-  for (const f of ['x', 'z', 'check', 'gems', 'pressed', 'filled', 'talked', 'chests', 'crates', 'shrines', 'visited', 'errands', 'broken', 'bridges', 'revealed', 'drops', 'buddy', 'crown']) delete out[f];
+  for (const f of ['x', 'z', 'check', 'gems', 'pressed', 'filled', 'talked', 'chests', 'crates', 'shrines', 'visited', 'errands', 'broken', 'bridges', 'revealed', 'drops', 'buddy', 'crown', 'portals', 'pearls']) delete out[f];
   return out;
 }
 import { buildGear } from './gear3d.js';
@@ -17,6 +17,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
 import { Combat, buildGun } from './combat.js';
 import { FX_SHAPES, solidGeo, ringGeo } from './fxshapes.js';
+import { Sky, discTex } from './sky.js';
+import { envMods, landAt } from './traits.js';
 import { is } from './controls.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 import { PET } from './items.js';
@@ -229,7 +231,7 @@ export class Game {
     sc.environmentIntensity = 0.3;
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
-    sc.add(new THREE.HemisphereLight('#e6f4ff', '#6f8f4f', 1.05));
+    sc.add(this.hemi = new THREE.HemisphereLight('#e6f4ff', '#6f8f4f', 1.05));
     const sun = this.sun = new THREE.DirectionalLight('#fff1d6', 2.4);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -253,6 +255,13 @@ export class Game {
     this.pieceGroup = new THREE.Group();
     this.playerGroup.add(this.pieceGroup);
     sc.add(this.playerGroup);
+    this.sky = new Sky(this); // day, night and seasons
+    // the Star shines in the dark: a light and a soft halo that grow as it gets darker
+    this.starLight = new THREE.PointLight('#fff1a8', 0, 10, 1.6);
+    this.starLight.position.y = 0.9;
+    this.starHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: discTex('rgba(255,245,180,.9)', 'rgba(255,220,90,.25)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.starHalo.scale.setScalar(2.4); this.starHalo.position.y = 0.7;
+    this.playerGroup.add(this.starLight, this.starHalo);
 
     this.remotes = new Map();
     this.fx = [];
@@ -382,6 +391,7 @@ export class Game {
       if (playing && is('zoomIn', e.code)) { e.preventDefault(); this.zoomBy(1 / 1.15); }
       if (playing && is('zoomOut', e.code)) { e.preventDefault(); this.zoomBy(1.15); }
       if (is('nextShape', e.code)) this.cycle(1);
+      if (is('mouse', e.code) && !e.repeat && playing) this.toggleMouseLock();
       const cb = this.combat;
       if (cb && this.mode === 'play' && !this.paused) {
         if (is('skill', e.code) && !e.repeat) cb.skill();
@@ -604,6 +614,8 @@ export class Game {
     lv.visited = new Set(sv.visited || [this.stage.regionAt(idx(this.p.z), idx(this.p.x))].filter(Boolean));
     if (Number.isFinite(sv.x) && Number.isFinite(sv.z)) lv.region = this.stage.regionAt(idx(sv.z), idx(sv.x));
     lv.crown = !!sv.crown;
+    lv.portals = new Set((sv.portals || []).filter((s) => SHAPE_INFO[s]));
+    lv.portals.add(this.profile.shape); // your home town's portal is always on
     lv.playTime = sv.playTime || 0;
     lv.errands = JSON.parse(JSON.stringify(sv.errands || {}));
     // rescued villagers move to their new home town; a villager you were escorting waits where they were
@@ -618,6 +630,7 @@ export class Game {
     if (opts.home && home) { lv.check = { r: home[0], c: home[1] }; }
     else if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
     this.buildPads();
+    this.buildPearls(sv.pearls || []);
     this.markFlag();
     this.combat.restore(sv);
     if (sv.buddy && this.npc(sv.buddy)?.buddy) this.setBuddy(sv.buddy);
@@ -672,13 +685,13 @@ export class Game {
       filled: [...lv.filled], crates: lv.crates.map((k) => [k.r, k.c, k.sunk ? 1 : 0]),
       crown: lv.crown, playTime: Math.round(lv.playTime), errands: lv.errands, ...this.combat?.getSave(),
       broken: [...lv.broken], bridges: [...lv.bridges], revealed: [...lv.revealed], buddy: this.buddy || null,
-      drops: lv.drops.map((d) => [d.kind, +d.x.toFixed(1), +d.z.toFixed(1)]),
+      drops: lv.drops.map((d) => [d.kind, +d.x.toFixed(1), +d.z.toFixed(1)]), portals: [...lv.portals], pearls: [...(lv.pearls || [])],
     };
   }
 
   load(st, opts) {
     this.clearWorld();
-    this.pads = null;
+    this.pads = null; this.envSig = null;
     this.stage = st;
     this.online = !!opts.online;
     this.shared = !!opts.shared;
@@ -689,7 +702,7 @@ export class Game {
       crates: st.crates.map((c) => ({ r: c.r, c: c.c, sunk: false, mesh: null, anim: null })),
       filled: new Set(), pressed: new Set(), held: new Set(), gems: new Set(), check: st.start,
       shrines: new Set(), talked: new Set(), visited: new Set(), crown: false, playTime: 0, region: null, near: null,
-      hintAt: 0, pushT: 0, open: new Map(),
+      hintAt: 0, pushT: 0, open: new Map(), portals: new Set(),
     };
     this.buildObjects(st);
     this.shape = this.profile.shape;
@@ -1321,11 +1334,62 @@ export class Game {
 
   // ---------- villagers (errands) ----------
   npc(id) { return this.stage?.npcs.find((n) => n.id === id); }
+  // lock the mouse to the game (it turns the camera) or free it again
+  toggleMouseLock() {
+    const cv = this.renderer.domElement;
+    if (document.pointerLockElement === cv) { document.exitPointerLock(); this.msg('Mouse free (L to lock it again)', 'info'); return; }
+    if (!this.third) { this.msg('Mouse lock works in the 3D view (V switches view)', 'info'); return; }
+    try { cv.requestPointerLock()?.catch?.(() => {}); this.msg('Mouse locked: move it to look around (L or Esc frees it)', 'info'); } catch { /* not allowed here */ }
+  }
   moveNpc(id, [r, c]) {
     const n = this.npc(id);
     if (!n?.obj) return;
     const cc = this.center({ r, c });
     n.obj.position.set(cc.x, 0, cc.z);
+    n.home = { x: cc.x, z: cc.z }; n.goal = null;
+  }
+  // Villagers stroll about near home, stop to face you, and now and then say something.
+  wander(g, n, dt, now, dist) {
+    const pos = g.position, ud = g.userData;
+    n.home ||= { x: pos.x, z: pos.z };
+    if (dist < 4) { ud.walk = 0; n.goal = null; }
+    else {
+      if (!n.goal && (ud.rest = (ud.rest ?? Math.random() * 3) - dt) <= 0) {
+        // pick a nearby open cell at the same height as home
+        const range = n.walker ? 3.5 : 1.5, hr = Math.round(n.home.z / CELL), hc = Math.round(n.home.x / CELL);
+        for (let k = 0; k < 6 && !n.goal; k++) {
+          const r = hr + Math.round((Math.random() * 2 - 1) * range), c = hc + Math.round((Math.random() * 2 - 1) * range), ch = this.stage.at(r, c);
+          if ((ch === '.' || ch === ',' || ch === 'n') && this.heightAt(r, c) === this.heightAt(hr, hc) && !this.crateAt(r, c)) n.goal = { x: c * CELL, z: r * CELL };
+        }
+        ud.rest = 2 + Math.random() * 4;
+      }
+      if (n.goal) {
+        const gx = n.goal.x - pos.x, gz = n.goal.z - pos.z, d = Math.hypot(gx, gz), sp = (n.walker ? 1.6 : 1.1) * dt;
+        if (d < 0.1) { n.goal = null; ud.walk = 0; }
+        else { pos.x += gx / d * Math.min(sp, d); pos.z += gz / d * Math.min(sp, d); ud.body.rotation.y += (Math.atan2(gx, gz) - ud.body.rotation.y) * Math.min(1, dt * 6); ud.walk = 1; }
+      }
+      if (ud.walk) ud.body.position.y = R + Math.abs(Math.sin(now * 9 + n.c)) * 0.18;
+    }
+    // chatter: a short line over their head (only when you are close enough to read it)
+    if (ud.chat) { ud.chatT -= dt; ud.chat.material.opacity = Math.min(1, ud.chatT); if (ud.chatT <= 0) { g.remove(ud.chat); ud.chat.material.map.dispose(); ud.chat.material.dispose(); ud.chat = null; } }
+    else if (dist < 16 && dist > 3 && (ud.chatIn = (ud.chatIn ?? 4 + Math.random() * 10) - dt) <= 0) {
+      ud.chatIn = 10 + Math.random() * 14;
+      const line = this.chatter(n), sp = labelSprite(line, '#ffffff');
+      sp.material.transparent = true; sp.position.y = 2.55; sp.scale.set(2.8, 0.7, 1);
+      g.add(sp); ud.chat = sp; ud.chatT = 3.5;
+    }
+  }
+  chatter(n) {
+    const sk = this.sky, ck = sk?.clock, region = this.stage.regionAt?.(n.r, n.c)?.name || '';
+    const pool = ['La la la ♪', 'What a day!', 'Hi there!', 'Hmm hmm…', 'Have you seen the portal?', 'I love this town.'];
+    if (ck) {
+      const by = { night: ['Sleepy time…', 'Look at all the stars!'], sunrise: ['Good morning, sun!', 'Up with the sunrise!'], morning: ['Fresh morning air!'], noon: ['Lunch time!', 'The sun is high.'], afternoon: ['Nice afternoon.'], sunset: ['Pretty sunset!', 'Nearly dark.'] };
+      const se = { spring: ['The flowers are out!', 'Petals everywhere!'], summer: ['So warm today!', 'Pond time!'], autumn: ['Crunchy leaves!', 'The trees went orange.'], winter: ['Brrr, it is cold!', 'The ponds froze over!'] };
+      pool.push(...(by[ck.phase] || []), ...(se[ck.season?.id || ck.season] || []));
+    }
+    if (region === 'Star Town') pool.push('It is always night here.', 'Shine on!');
+    if (n.lines?.length && Math.random() < 0.3) return n.lines[0].length < 46 ? n.lines[0] : pool[0];
+    return pool[Math.floor(Math.random() * pool.length)];
   }
   setFollower(id) {
     this.follower = id;
@@ -1494,18 +1558,22 @@ export class Game {
     const supported = !this.isVoid(r0, c0);
     // in a pond you stand lower, half under the water; walking out steps you back up.
     // Rivers sweep you back to the bank, unless you are the Ball (it floats) or there's a bridge.
-    const river = here === 'w' && !lv.bridges.has(key(r0, c0));
-    const water = here === '~' || (river && this.shape === 'sphere'), floor = water ? -WADE * (river ? 0.5 : 1) : this.floorAt(p.x, p.z);
+    // The Ball floats on top of any water and glides (it can't dive). Others wade in, half under. In winter the water freezes and everyone walks on the ice.
+    const frozen = this.isWorld && this.sky?.clock?.season?.id === 'winter', floats = this.shape === 'sphere';
+    const river = !frozen && here === 'w' && !lv.bridges.has(key(r0, c0));
+    const water = !frozen && (here === '~' || (river && floats)), floor = water ? (floats ? -0.18 : -WADE) : this.floorAt(p.x, p.z);
     if (supported && p.y <= floor && (p.y > floor - 0.6 || prevY >= floor - 0.01 || (p.wet && !water && p.y > -WADE - 0.5))) {
       if (!p.grounded && p.vy < -5) { this.pop = -0.5; this.sparks(this.feet(0.05), ['#ffffff', '#e8e2d0', '#d8cfb4'], 10, { speed: 2.4, up: 0.9, life: 0.4, gravity: 2 }); }
       if (p.pound) { p.pound = false; cb?.groundPound(); if (this.isWorld && this.canSmash()) this.smashAround(p.x, p.z, 2.4, { cracks: this.shape === 'cube' }); }
       p.y = floor; p.vy = 0; p.grounded = true; p.long = false; p.dj = false;
     } else p.grounded = false;
-    const wet = water && p.y < -0.05;
+    const wet = water && p.y < -0.05 && !floats;
+    if (water && floats && this.isWorld && !lv.floated) { lv.floated = true; this.msg('You float! The Ball glides over water, but it can\'t dive for pearls', 'info'); }
+    if (frozen && (here === '~' || here === 'w') && !lv.iced) { lv.iced = true; this.msg('Winter: the water is frozen, so everyone can walk on the ice', 'info'); }
     if (wet && !p.wet) {
       sfx.splash?.();
       this.sparks(this.feet(WADE), ['#bfeaff', '#ffffff', '#4cc3ff'], 18, { speed: 3, up: 4, life: 0.6 });
-      if (this.combat && !lv.swam) { lv.swam = true; this.msg('Splash! Water slows you down', 'info'); }
+      if (this.combat && !lv.swam) { lv.swam = true; this.msg('Splash! You wade in, half under: look for pearls on the bottom', 'info'); }
     }
     if (wet && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 10) this.sparks(this.feet(WADE), ['#ffffff', '#bfeaff'], 1, { speed: 1.2, up: 1.2, life: 0.4, gravity: 3 });
     p.wet = wet;
@@ -1673,6 +1741,20 @@ export class Game {
     return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
+  // what the season, the time and the land do to your shape right now (traits.js); tells the HUD when it changes
+  envTick() {
+    if (!this.isWorld || !this.lv || !this.combat) return;
+    const r = idx(this.p.z), c = idx(this.p.x), ck = this.sky.clock, region = this.stage.regionAt(r, c);
+    const ctx = { season: ck.season.id, night: this.sky.darkness > 0.5, land: landAt(region, this.stage.at(r, c)) };
+    const { mods, on } = envMods(this.shape, ctx);
+    this.envView = mods.view || 0;
+    const sig = JSON.stringify([ctx, region, ck.phase]);
+    if (sig === this.envSig) return;
+    this.envSig = sig;
+    this.combat.env = mods; this.combat.recalc();
+    this.ui.onEnv?.({ region: region || 'The Meadows', clock: ck, dark: ctx.night, on, land: ctx.land });
+  }
+
   // ---------- game platforms: every town has a Solo pad and a Multiplayer pad by its spawn ----------
   // Step on one to open the mini game board in that mode.
   buildPads() {
@@ -1690,19 +1772,81 @@ export class Game {
     for (const [shape, [r0, c0]] of Object.entries(WORLD.spawns)) {
       const h = this.heightAt(r0, c0);
       let spot = null;
-      // the nearest place with room for both pads 3 cells apart (side by side, else one above the other), not on the spawn
+      // the nearest place with room for both pads and the portal, 3 cells apart (side by side, else one above the other), not on the spawn
       for (const strict of [true, false]) for (const [vr, vc] of [[0, 3], [3, 0]])
         for (let d = 2; d <= 10 && !spot; d++) for (let dr = -d; dr <= d && !spot; dr++) for (let dc = -d; dc <= d && !spot; dc++) {
           if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue;
           const r = r0 + dr, c = c0 + dc;
-          if ((Math.abs(r - r0) <= 1 && Math.abs(c - c0) <= 1) || (Math.abs(r + vr - r0) <= 1 && Math.abs(c + vc - c0) <= 1)) continue; // keep the spawn clear
-          if (ok(r, c, h, strict) && ok(r + vr, c + vc, h, strict)) spot = [r, c, vr, vc];
+          if ([0, 1, 2].some((i) => Math.abs(r + vr * i - r0) <= 1 && Math.abs(c + vc * i - c0) <= 1)) continue; // keep the spawn clear
+          if ([0, 1, 2].every((i) => ok(r + vr * i, c + vc * i, h, strict))) spot = [r, c, vr, vc];
         }
       if (!spot) continue;
       for (const [i, kind] of [[0, 'solo'], [1, 'multi']]) this.pads.push(this.makePad(kind, shape, spot[0] + i * spot[2], spot[1] + i * spot[3], h));
+      this.pads.push(this.makePortal(shape, spot[0] + 2 * spot[2], spot[1] + 2 * spot[3], h));
     }
     const p = this.p;
     for (const pd of this.pads) pd.inside = Math.hypot(p.x - pd.x, p.z - pd.z) < 1.4; // already standing on one (back from a game)
+  }
+  // a portal standing in the town's own shape: step in to activate it, then travel to any other active portal
+  makePortal(shape, r, c, h) {
+    const col = SHAPE_INFO[shape].color, grp = new THREE.Group();
+    const { x, z } = this.center({ r, c });
+    grp.position.set(x, h, z);
+    const frame = new THREE.Mesh(ringGeo(shape), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.6, side: THREE.DoubleSide }));
+    frame.scale.setScalar(1.25); frame.position.y = 1.5;
+    const swirl = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshBasicMaterial({ color: '#b8f2ff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+    swirl.position.y = 1.5; swirl.scale.setScalar(0.95);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.14, 24), new THREE.MeshStandardMaterial({ color: '#e9e4ff', roughness: 0.5 }));
+    base.position.y = 0.05;
+    const label = labelSprite('Portal', col); label.position.y = 3.3; label.scale.set(2, 0.5, 1);
+    grp.add(frame, swirl, base, label);
+    grp.rotation.y = Math.PI / 4;
+    this.world.add(grp);
+    return { kind: 'portal', shape, x, z, grp, glow: swirl, top: frame, inside: false, portal: true };
+  }
+  // pearls lie on the bottom of the deeper ponds: wade in to pick them up (the floating Ball can't reach them)
+  buildPearls(got) {
+    const st = this.stage, lv = this.lv, mat = new THREE.MeshStandardMaterial({ color: '#fff8f0', emissive: '#ffe0f0', emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.3 });
+    lv.pearls = new Set(got);
+    this.pearls = [];
+    for (let r = 1; r < st.H - 1; r++) for (let c = 1; c < st.W - 1; c++) {
+      if (st.at(r, c) !== '~' || (r * 131 + c * 71) % 7) continue;
+      if (![[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dr, dc]) => st.at(r + dr, c + dc) === '~')) continue; // the middle of a pond
+      const k = key(r, c);
+      if (lv.pearls.has(k)) continue;
+      const m = new THREE.Mesh(solidGeo('sphere'), mat); m.scale.setScalar(0.42);
+      const { x, z } = this.center({ r, c }); m.position.set(x, -0.55, z);
+      this.world.add(m);
+      this.pearls.push({ k, m, x, z });
+    }
+  }
+  updatePearls(now) {
+    const p = this.p;
+    for (const pl of this.pearls || []) {
+      if (!pl.m.visible) continue;
+      pl.m.position.y = -0.55 + Math.sin(now * 2 + pl.x) * 0.05;
+      if (Math.hypot(p.x - pl.x, p.z - pl.z) > 1.1) continue;
+      if (p.y < -0.4) {
+        pl.m.visible = false; this.lv.pearls.add(pl.k);
+        if (this.combat) this.combat.money += 40;
+        sfx.coin?.(); this.ui.onMoney?.({ amount: 40, at: this.screenPos(pl.m.position) });
+        this.msg('A pearl! +$40', 'good'); this.ui.onSave?.();
+      } else if (this.shape === 'sphere' && !this.lv.pearlHint) { this.lv.pearlHint = true; this.msg('A pearl on the bottom... but the Ball floats and can\'t dive', 'info'); }
+    }
+  }
+  portalList() { return (this.pads || []).filter((p) => p.portal); }
+  // travel: appear in front of another town's portal
+  travelTo(shape) {
+    const pt = this.portalList().find((p) => p.shape === shape);
+    if (!pt) return false;
+    const p = this.p;
+    p.x = pt.x; p.z = pt.z + CELL * 1.5; p.y = this.heightAt(idx(p.z), idx(p.x)); p.vx = p.vz = p.vy = 0; p.face = 0;
+    for (const pd of this.pads) pd.inside = Math.hypot(p.x - pd.x, p.z - pd.z) < 1.4;
+    this.lv.check = { r: idx(p.z), c: idx(p.x) };
+    this.camera.position.set(p.x, p.y + 20, p.z + 18);
+    this.burst(new THREE.Vector3(p.x, p.y + 0.8, p.z), SHAPE_INFO[shape].color, shape);
+    sfx.portal?.(); sfx.go?.();
+    return true;
   }
   makePad(kind, shape, r, c, h) {
     const col = kind === 'solo' ? '#4cc9f0' : '#ff8f3f', grp = new THREE.Group();
@@ -1726,12 +1870,19 @@ export class Game {
     return { kind, shape, x, z, grp, glow, top, inside: false };
   }
   updatePads(dt, now) {
+    this.updatePearls(now);
     const p = this.p;
     for (const pd of this.pads) {
-      pd.top.rotation.y += dt * 1.2; pd.top.position.y = 1.5 + Math.sin(now * 2 + pd.x) * 0.12;
-      pd.glow.material.opacity = 0.6 + Math.sin(now * 3) * 0.3;
+      if (pd.portal) { pd.top.rotation.z += dt * 0.8; pd.glow.material.opacity = 0.35 + Math.sin(now * 3) * 0.2; pd.glow.scale.setScalar(0.85 + Math.sin(now * 2) * 0.08); }
+      else { pd.top.rotation.y += dt * 1.2; pd.top.position.y = 1.5 + Math.sin(now * 2 + pd.x) * 0.12; pd.glow.material.opacity = 0.6 + Math.sin(now * 3) * 0.3; }
       const inside = Math.hypot(p.x - pd.x, p.z - pd.z) < 1.4 && Math.abs(p.y - this.heightAt(idx(pd.z), idx(pd.x))) < 0.6;
-      if (inside && !pd.inside && !this.paused) this.ui.onPad?.(pd.kind);
+      if (inside && !pd.inside && !this.paused) {
+        if (pd.portal) {
+          const fresh = !this.lv.portals.has(pd.shape);
+          this.lv.portals.add(pd.shape);
+          this.ui.onPortal?.(pd.shape, fresh);
+        } else this.ui.onPad?.(pd.kind);
+      }
       pd.inside = inside;
     }
   }
@@ -1850,6 +2001,7 @@ export class Game {
       bubble.visible = !!mark;
       bubble.position.y = 2 + (mark && mark !== '…' ? Math.sin(now * 4) * 0.12 + 0.2 : 0);
       if (g.userData.hop > 0) { g.userData.hop -= dt * 2.5; body.position.y += Math.sin(Math.max(0, g.userData.hop) * Math.PI) * 1.2; }
+      if (this.follower !== n.id && this.buddy !== n.id) this.wander(g, n, dt, now, Math.hypot(dx, dz));
       // a villager you are escorting (or a friend you teamed up with) follows a step behind you
       if (this.follower === n.id || this.buddy === n.id) {
         const p = this.p, fa = p.face + (this.buddy === n.id ? -0.8 : 0.8), bx = p.x + Math.sin(fa) * 1.9, bz = p.z + Math.cos(fa) * 1.9, k = Math.min(1, dt * 4);
@@ -1945,6 +2097,8 @@ export class Game {
       const tilt = THREE.MathUtils.degToRad(c.fov / 2) * this.showLift, dd = Math.hypot(dist, 4.7);
       c.lookAt(0, 0.3 - Math.tan(tilt) * dd, 0);
       this.butterflies.update(dt, now, new THREE.Vector3(0, 0, 0), 4);
+      this.sky.update(dt, now);
+      this.starLight.intensity = 0; this.starHalo.visible = false;
     } else if (this.stage) {
       const p = this.p;
       if (this.mode === 'countdown') {
@@ -1996,7 +2150,7 @@ export class Game {
             if (ch === 'm' && y < 6.3) return t;
             if (this.stage.def.levels && y < this.heightAt(r, cc) + 0.6) return t; // a mountain's cliffs
             if ((ch === 'R' || ch === 'Z' || ch === 'L' || ch === 'k') && y < 4.4) return t; // town houses, statues, shelves
-            if (y < (ch === 'T' ? 3.6 : 2.8) && (ch === '#' || ch === 'R' || ch === 'n' || ((ch === 'T' || ch === 'r' || ch === 'x') && !lvb?.broken.has(key(r, cc))) || (ch === 'q' && !lvb?.revealed.has(key(r, cc))))) return t;
+            if (y < (ch === 'T' ? 3.6 : 2.8) && (ch === '#' || ch === 'R' || ((ch === 'T' || ch === 'r' || ch === 'x') && !lvb?.broken.has(key(r, cc))) || (ch === 'q' && !lvb?.revealed.has(key(r, cc))))) return t;
           }
           return null;
         };
@@ -2027,8 +2181,17 @@ export class Game {
       c.lookAt(c.position.x - sy * (back + 1), 0, c.position.z - cy * (back + 1));
       }
       this.ui.onReticle?.();
-      this.sun.position.set(p.x + 10, 24, p.z + 12);
-      this.sun.target.position.set(p.x, 0, p.z);
+      this.sky.update(dt, now);
+      if ((this.envT = (this.envT || 0) - dt) <= 0) { this.envT = 0.5; this.envTick(); }
+      if (this.isWorld) { // how far you can see: grows with your explorer level, shrinks in the dark
+        const lvView = Math.min(120, 34 + (this.moveLv - 1) * 5), dk = this.sky.darkness;
+        const want = Math.min(GFX[this.gfx]?.far || 200, lvView * (1 - 0.45 * dk) * (1 + (this.envView || 0)));
+        this.viewR = this.viewR ? this.viewR + (want - this.viewR) * Math.min(1, dt * 1.5) : want;
+        this.scene.fog.far = this.viewR; this.scene.fog.near = this.viewR * 0.35;
+      } else if (this.viewR) { this.viewR = 0; this.scene.fog.far = GFX[this.gfx]?.far || 200; this.scene.fog.near = 60; }
+      const glow = this.shape === 'star' && this.isWorld ? this.sky.darkness : 0;
+      this.starLight.intensity = glow * 9; // always in the scene (switching lights on and off recompiles every material)
+      this.starHalo.visible = glow > 0.05; this.starHalo.material.opacity = glow * (0.75 + Math.sin(now * 3) * 0.15);
       this.butterflies.update(dt, now, new THREE.Vector3(p.x, 0, p.z), 9);
 
       if ((this.hudTimer -= dt) <= 0) {

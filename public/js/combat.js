@@ -27,8 +27,8 @@ export const SKILLS = {
   sphere: { name: 'Slide', cd: 1.1, desc: '{skill}: roll at top speed. Only a sliding Ball fits under low bars.' },
   prism:  { name: 'Spike burst', cd: 3, desc: '{skill}: fire spikes in every direction. Passive: your power bolts pierce.' },
   star:   { name: 'Star spin', cd: 2.2, desc: 'Only the Star opens star doors. {skill}: spin and slash all around you.' },
-  hex:    { name: 'Shield', cd: 6, desc: '{skill}: a hex shield that blocks every hit for 3 seconds.' },
-  gem:    { name: 'Blink', cd: 2.5, desc: '{skill}: teleport up to 3 cells ahead, even across gaps.' },
+  hex:    { name: 'Shield', cd: 6, desc: '{skill}: a penta shield that blocks every hit for 3 seconds.' },
+  gem:    { name: 'Blink', cd: 2.5, desc: '{skill}: teleport up to 4 cells ahead, even across pits and sinkholes.' },
 };
 
 export const ENEMIES = {
@@ -123,7 +123,7 @@ export class Combat {
     this.gun = new THREE.Group();
     game.playerGroup.add(this.gun);
     this.setGun();
-    this.shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 6, 1, true), // a hexagon wall
+    this.shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 5, 1, true), // a pentagon wall
       new THREE.MeshBasicMaterial({ color: '#7fb8ff', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
     this.shieldMesh.visible = false;
     game.playerGroup.add(this.shieldMesh);
@@ -145,6 +145,8 @@ export class Combat {
       if (it.def) keep *= 1 - it.def;
     }
     for (const [k, b] of Object.entries(this.buffs)) if (b.t > 0) { if (k === 'def') keep *= 1 - b.amount; else m[k] += b.amount; }
+    // the season, day or night and the land around you (see traits.js)
+    for (const [k, v] of Object.entries(this.env || {})) { if (k === 'def') keep *= 1 - v; else if (k in m) m[k] += v; }
     m.def = 1 - keep;
     m.cd = Math.min(0.6, m.cd);
     this.mod = m;
@@ -625,7 +627,7 @@ export class Combat {
       if (lv === 3) { this.hp = Math.min(this.maxHp, this.hp + 25); this.shieldBurst = true; g.sparks(g.feet(1), ['#ff4f6d', '#ffffff'], 12, { speed: 2, up: 4, life: 0.5 }); }
     } else if (shape === 'gem') {
       const ox = p.x, oz = p.z;
-      ok = this.blink(fx, fz, [4, 6, 8][lv - 1]);
+      ok = this.blink(fx, fz, [8, 10, 12][lv - 1]);
       if (ok && lv >= 2) this.explode(p.x, p.z, 2.2, 30, '#8ac926', true);
       if (ok && lv === 3) this.later.push({ t: 0.6, fn: () => this.explode(ox, oz, 2.6, 45, '#c7f464') });
     }

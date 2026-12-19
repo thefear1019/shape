@@ -133,6 +133,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .convacts .choice:hover,.convacts .choice:focus-visible{background:light-dark(#fff6d6,#2a4a58)}
 .convacts .choice kbd{display:inline-block;min-width:1.4em;margin-right:6px;padding:0 4px;border-radius:6px;background:var(--field);color:var(--ink);font:700 12px Nunito,sans-serif;text-align:center}
 @media (max-width:600px){.bub{font-size:16px}.convlog{max-height:46vh}}
+/* dialogue box: sits along the bottom of the screen so the world stays in view; only the latest lines show */
+#dialog{align-items:flex-end;background:linear-gradient(to top,rgba(10,20,30,.55),rgba(10,20,30,0) 55%)}
+@keyframes dimIn{from{opacity:0}}
+#dialog .conv{width:min(760px,100%);border-radius:22px;gap:10px;padding:14px 18px 16px;animation:boxUp .25s ease-out}
+@keyframes boxUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#dialog .convhead .face{width:56px;height:56px}
+#dialog .convlog{max-height:min(30vh,220px)}
+#dialog .convlog .bub.old:not(:nth-last-child(-n+3)){display:none}
+#dialog .bub.them{max-width:100%;font-size:18px}
+@media (max-width:600px){#dialog .convlog{max-height:34vh}#dialog .convhead .face{width:44px;height:44px}}
 @media(pointer:coarse){#talkBtn{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 220px)}}
 .mode[data-mode=solo] b{color:var(--coral)}
 .mode.explore b{color:#fff}.mode[data-mode=team] b{color:var(--blue)}.mode[data-mode=race] b{color:#e08a00}
@@ -313,7 +323,15 @@ body.world #game-canvas, body.world canvas{cursor:crosshair}
 #weapons{position:absolute;right:14px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 196px);display:flex;gap:6px;pointer-events:auto}
 #weapons button{border:0;border-radius:10px;padding:5px 9px;background:rgba(16,28,36,.55);color:#fff;font:700 12px Nunito,sans-serif;cursor:pointer}
 #weapons button.on{background:#ffd23f;color:#1b2030}
-#quests{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 112px);width:250px;display:grid;gap:6px;pointer-events:none}
+#quests{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 176px);width:250px;display:grid;gap:6px;pointer-events:none}
+/* where you are, the time and season, and what they do to your shape */
+#where{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 112px);width:250px;background:rgba(16,28,36,.72);color:#fff;border-radius:14px;padding:7px 10px;font-size:13px;pointer-events:auto;cursor:help}
+#where b{display:block;font:600 16px Fredoka,sans-serif}
+#where b::before{content:'📍 '}
+#whereTime{opacity:.85}
+#whereFx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+#whereFx span{font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}
+#whereFx .up{background:#2a9d5c}#whereFx .down{background:#c0392b}
 #quests h4{margin:0;font:600 13px Fredoka,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--sun);text-shadow:0 1px 0 rgba(0,0,0,.4)}
 .quest{background:rgba(16,28,36,.62);backdrop-filter:blur(6px);border-radius:12px;padding:7px 10px;display:grid;gap:3px}
 .quest b{font:600 15px Fredoka,sans-serif}
@@ -344,7 +362,8 @@ body.world #touch .tskill{display:block;right:22px;bottom:calc(max(20px,env(safe
   #cbar .money{font-size:16px;padding:2px 8px}
   #cbar .skill{display:none}
   #weapons{display:none}
-  #quests{top:calc(max(12px,env(safe-area-inset-top)) + 184px);width:200px}
+  #quests{top:calc(max(12px,env(safe-area-inset-top)) + 250px);width:200px}
+  #where{top:calc(max(12px,env(safe-area-inset-top)) + 184px);width:200px}
   #quests .quest:nth-of-type(n+2){display:none}
   .quest b{font-size:13px}.quest span{font-size:11px}
   #shopBtn{bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 184px);left:auto;right:12px;transform:none}

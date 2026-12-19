@@ -1,6 +1,6 @@
 # Shapetown
 
-A 3D open-world adventure where every shape has its own town. Pick your shape (Cube, Ball, Prism, Star, Hex or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Hex Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Supermarket Sweep** at the **Shape Supermarket**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
+A 3D open-world adventure where every shape has its own town. Pick your shape (Cube, Ball, Prism, Star, Penta or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Penta Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Supermarket Sweep** at the **Shape Supermarket**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -22,14 +22,21 @@ That site is static, so it has no Shapetown server, but online play still works 
 A bright voxel world: each level is a floating island of grass-topped dirt blocks with hedge walls, stone paths, trees, distant islands, clouds and butterflies, seen from a high three-quarter camera that follows you.
 
 ## Explore: Shapetown
-One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges over the sky:
+One big open world of twelve areas in a 4 × 3 grid. There are no walls between areas: meadows, trees and rocks fill the land between towns, and three **sinkholes** (deep pits with a gem on a little island) sit where the areas meet. Only the Gem's Blink gets you across.
 
 | | West | | | East |
 |---|---|---|---|---|
-| North | **Star Town** | Whisper Woods | Misty Mountains | **Hex Town** |
+| North | **Star Town** | Whisper Woods | Misty Mountains | **Penta Town** |
 | Middle | **Circle Town** | Shape Race | Shape Supermarket | **Triangle Town** |
 | South | **Square Town** | DIY Workshop | Ember Fields (+ Titan's Ring) | **Gem Town** |
 
+- **Where am I.** The chip under the top bar shows the area you are in, the time of day and the season, and green ▲ / red ▼ badges for the strengths and weaknesses your shape has right now.
+- **Portals.** Every town has a portal next to its Solo games and Multiplayer pads. Step into one to switch it on; from any active portal you can travel to every other active one. Your own town's portal starts on.
+- **Day, night and four seasons.** A day lasts 10 minutes: night, sunrise, morning, noon, afternoon, sunset. Every 2 days the season changes: spring (pink petals), summer, autumn (orange trees, falling leaves) and winter (snow, white ground, ponds and rivers freeze so you can walk on them). Nights are dark.
+- **Star Town is always night**, and a Star lights up in the dark: it glows and lights the ground around it.
+- **View radius.** You only see so far; the fog lifts as your explorer level goes up, and closes in at night.
+- **Water.** Most shapes wade into ponds half under and can pick up the **pearls** on the bottom ($40 each). The Ball floats on ponds and rivers and rolls along the top, but can't dive for pearls.
+- **Lively villagers.** Townsfolk stroll around their towns, turn to face you when you come close, and chat about the time, the weather and the season. Talk to one (E) and the conversation opens in a dialogue box along the bottom of the screen.
 - **You are your shape.** The shape you pick on the menu is who you are in Shapetown, and you can't change it in the game. You start in your own shape's town.
 - **Every shape has its own save.** Pick another shape on the menu to start (or continue) its story. The shape buttons show the level of each save, and the Play button says *Continue as …* or *Start as …*. *Start the …'s story over* erases only that shape's save (tap twice). A save from the old Shape Isles keeps its money, gear, skills and stats in the shape you were playing.
 - **Every town is laid out differently**, not just built from a different shape. Each has its own ground colour, houses, statue, mayor, villagers, three gems and a chest. Towns are always safe: no enemies.
@@ -37,7 +44,8 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
   - *Circle Town*: two ring roads around a lake, with the statue on an island, dome houses in a circle and round ponds.
   - *Triangle Town*: a stepped pyramid you can climb, diagonal streets, a triangle plaza and an oasis.
   - *Star Town*: a star-shaped plaza with a raised stage, houses tucked into the star's points, an observatory and a vault behind a star door.
-  - *Hex Town*: a honeycomb of hex cells with doors between them, honey ponds and platforms.
+  - *Penta Town*: a honeycomb of cells with doors between them, honey ponds and platforms, inside a pentagon-shaped town wall. Its houses have five walls.
+  - Circle Town's town wall is a circle.
   - *Gem Town*: ringed by mountains, with a diamond road, crystal fields and a mine you walk through.
 - **Shape Race** (talk to Zoom) takes you to a race course of your choice, a world of its own floating in the sky. There are six, each shaped like a shape with its own terrain:
   - *Hedge Circuit* (square): hedge chicanes.
@@ -76,7 +84,7 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
 - **Team up**: Twinkle the Star (Star Town) makes secret passages sparkle and opens star doors; Chip the Prism (Whisper Woods) chops trees and Rocky the Cube (Misty Mountains) smashes rocks for you. Your own shape has a talent too: the Cube smashes rocks, the Prism chops trees, the Ball floats across rivers, the Star sees secrets.
 - **Villagers talk in a pop-up conversation**: their lines appear as chat bubbles and you answer with choices. Walk up to one and press **E** (or tap **Talk**). Press **Enter**, **Space** or **E** for the next line, **1–9** to pick an answer and **Esc** to close.
 - **Errands**: villagers marked **!** have a job for you, and **?** means one is ready to hand in.
-  - *Parcels*: Mayor Bloop's jump seeds to Mayor Orbit in Circle Town, Tinker's toolbox to Mayor Honey in Hex Town, and Ash's letter to Fern in the Whisper Woods.
+  - *Parcels*: Mayor Bloop's jump seeds to Mayor Orbit in Circle Town, Tinker's toolbox to Mayor Honey in Penta Town, and Ash's letter to Fern in the Whisper Woods.
   - *Moss is stuck* in the Whisper Woods: defeat 4 enemies there, then talk to Moss, who moves to Star Town.
   - *Pip is stranded* in the Misty Mountains: Pip follows you, and the errand is done when you both reach Circle Town.
   - *Building supplies* for Mayor Bloop (2 logs, 2 stones) and *Clear the old tunnel* with Rocky.
@@ -90,12 +98,23 @@ Every character has its own **nature**, a built-in strength, shown under the cha
 
 | Character | Nature | Effect |
 |---|---|---|
-| Cube | Sturdy | +30 max health, takes 10% less damage, a little slower |
-| Ball | Nimble | Faster and jumps higher, less health |
-| Prism | Sharp | Hits harder |
-| Star | Lucky | +25% money from enemies, skills recharge 10% faster |
-| Hex | Steady | Tough and heals over time |
-| Gem | Bright mind | Skills recharge much faster |
+| Cube | Sturdy | +30 max health, takes 10% less damage, but slower |
+| Ball | Nimble | 15% faster and jumps higher, but 15 less health |
+| Prism | Sharp | 15% more damage, but 15 less health |
+| Star | Lucky | +25% money, skills recharge 10% faster, but 10 less health |
+| Penta | Steady | +20 health and heals over time, but slower |
+| Gem | Bright mind | Skills recharge 20% faster, jumps higher, but 15 less health |
+
+Every shape also has three strengths and three weaknesses that depend on the **season**, **day or night** and the **land** you are on (shown as ▲ / ▼ badges in the location chip), so each shape has its best and worst times:
+
+| Shape | Strong | Weak |
+|---|---|---|
+| Cube | 15% less damage in winter; +15% damage in the mountains; heals in daylight | 12% slower in summer; slow in water; sees less at night |
+| Ball | 12% faster in summer; glides over water; faster in the meadows | 12% more damage taken in winter; slower in the mountains; less damage at night |
+| Prism | +15% damage in the Ember Fields and Triangle Town; faster skills in autumn; more damage by day | more damage taken in spring; slower in the woods; slow in water |
+| Star | +20% damage and lights the way at night; faster skills in winter; heals in Star Town | less damage by day; slower skills in summer; slow in water |
+| Penta | heals faster in spring; 12% less damage in the woods; less damage by day | slower in autumn; more damage taken in the Ember Fields; slower at night |
+| Gem | +15% damage by day; faster skills in the mountains and Gem Town; faster in winter | less damage at night; slower skills in spring; slow in water |
 
 Each character also has a **skill tree**. Open it with the tree button on the HUD (it glows and shows a number when you have points to spend), press **K**, or open the Bag (I) and pick *Skill tree*. Your character sits at the top, then its active skill (levels 1–3), then two branches of three perks each. A perk needs the one above it. Perks cost 1, 1 and 2 points. You get a point for every explorer level and every skill tome.
 
@@ -106,12 +125,12 @@ Each skill has **three levels**. You get one skill point per explorer level and 
 
 | Shape | Level 1 | Level 2 | Level 3 |
 |---|---|---|---|
-| Cube: **Shove** (in the arenas only the Cube pushes crates) | Shockwave that knocks enemies back | 28 damage and a 1.5 s stun | Quake: a 360° shockwave, 45 damage, 2 s stun |
+| Cube (Square): **Shove** (only the Cube pushes crates) | Shockwave that knocks enemies back | 28 damage and a 1.5 s stun | Quake: a 360° shockwave, 45 damage, 2 s stun |
 | Ball: **Slide** (slides under low bars) | Fast roll | Slide attack, 35 damage | Fire slide: a burning trail that scorches enemies around it |
-| Prism: **Spike burst** (power bolts pierce) | 6 spikes | 10 stronger spikes | 16 spikes that explode at the end |
+| Prism (Triangle): **Spike burst** (power bolts pierce) | 6 spikes | 10 stronger spikes | 16 spikes that explode at the end |
 | Star: **Star spin** (opens star doors) | Spin slash, swats shots away | Longer, wider, harder | Spin, then throw 6 star blades |
-| Hex: **Shield** | Block every hit for 2 s | 3 s, and shots that hit it fly back | 4 s, heal 25, then burst for 40 |
-| Gem: **Blink** | Teleport 2 cells, even over gaps | 3 cells, with a blast where you land | 4 cells, plus an exploding afterimage |
+| Penta: **Shield** (a pentagon wall) | Block every hit for 2 s | 3 s, and shots that hit it fly back | 4 s, heal 25, then burst for 40 |
+| Gem: **Blink** | Teleport 4 cells, even across pits and sinkholes | 5 cells, with a blast where you land | 6 cells, plus an exploding afterimage |
 
 The Cube-only crate rule applies in the arenas too. The skills themselves work in Shapetown.
 
@@ -228,6 +247,7 @@ A round **minimap** in the top right shows the land around you, with north alway
 | Fire power / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
 | Recharge / switch power | R / Z, X | Tap the power |
 | Zoom | Mouse wheel, + / − | Pinch |
+| Mouse lock on / off (3D view) | L | — |
 | Shop (Shape Supermarket) | B | Shop button |
 | Pets (Explore) | P | Bag, then Pets |
 | Restart level (solo) | R | Restart button |
@@ -250,7 +270,7 @@ A round **minimap** in the top right shows the land around you, with north alway
 | Exit portal | The gold ring. Reach it to finish. |
 
 ### Your shape
-Name, character (Cube, Ball, Prism, Star, Hex, Gem), one colour or a mix of two or three (pick Two or Three, then choose a colour for the top, middle and bottom; your shape blends between them), finish (Matte, Glossy, Metal, Neon) and eyes on or off. Saved in your browser and shown to other players.
+Name, character (Cube, Ball, Prism, Star, Penta, Gem), one colour or a mix of two or three (pick Two or Three, then choose a colour for the top, middle and bottom; your shape blends between them), finish (Matte, Glossy, Metal, Neon) and eyes on or off. Saved in your browser and shown to other players.
 
 ### Modes
 - **Explore**: the open world above, alone or alongside everyone online, with the Worlds board and team missions.
