@@ -41,10 +41,10 @@ export const ITEMS = {
   // materials: picked up in the wild, used for bridges and errands
   log:       { kind: 'mat', name: 'Log', price: 0, icon: 'log', color: '#8b5a2b', desc: 'From a chopped tree. Build a bridge with it (E at a river), or craft with it at the DIY Workshop', noShop: true },
   stone:     { kind: 'mat', name: 'Stone', price: 0, icon: 'stone', color: '#8f897e', desc: 'From a broken boulder. Build a bridge with it (E at a river), or craft with it at the DIY Workshop', noShop: true },
-  ammo:      { kind: 'now', name: 'Ammo pack', price: 150, icon: 'ammo', color: '#c9a227', desc: 'Fill every gun you own' },
+  ammo:      { kind: 'now', name: 'Energy pack', price: 150, icon: 'ammo', color: '#c9a227', desc: 'Refill the energy of every power you own' },
 };
 export const SHOP_TABS = {
-  weapons: { label: 'Weapons', ids: ['shotgun', 'rifle', 'sniper', 'ammo'] },
+  weapons: { label: 'Powers', ids: ['shotgun', 'rifle', 'sniper', 'ammo'] },
   gear: { label: 'Equipment', ids: ['leafcap', 'ironhelm', 'sagehood', 'vest', 'plating', 'cloak', 'powerring', 'gauntlet', 'quickgloves', 'swiftboots', 'springboots', 'greaves', 'hunterbelt', 'luckycharm', 'heartstone'] },
   potions: { label: 'Potions', ids: ['potion', 'bigpotion', 'swiftbrew', 'powerbrew', 'ironbrew'] },
   items: { label: 'Items', ids: ['bomb', 'tome'] },
@@ -107,7 +107,7 @@ export const SKILL_LEVELS = {
 export const upgradeCost = (lv) => (lv === 1 ? 1 : lv === 2 ? 2 : Infinity);
 export const spentPoints = (levels) => Object.values(levels).reduce((a, lv) => a + (lv >= 2 ? 1 : 0) + (lv >= 3 ? 2 : 0), 0);
 
-// small inline icons (SVG) for skills, weapons and items
+// small inline icons (SVG) for skills, powers and items
 const svg = (body, color = 'currentColor') => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="${color}" stroke="none">${body}</svg>`;
 export const SKILL_ICONS = {
   cube: svg('<rect x="9" y="9" width="14" height="14" rx="2"/><path d="M2 16h4M26 16h4M16 2v4M16 26v4M5 5l3 3M24 24l3 3M27 5l-3 3M5 27l3-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
@@ -117,12 +117,13 @@ export const SKILL_ICONS = {
   hex: svg('<path d="M16 2l12 7v14l-12 7-12-7V9z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 9l6 3.5v7L16 23l-6-3.5v-7z"/>'),
   gem: svg('<path d="M16 3l7 13-7 13-7-13z"/><path d="M26 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM6 21l.8 2 2 .8-2 .8L6 27l-.8-2.4-2-.8 2-.8z"/>'),
 };
+// powers are shapes, so their icons are too
 export const WEAPON_ICONS = {
-  knife: svg('<path d="M4 26L22 8l4-2-2 4L8 28z"/><rect x="2" y="25" width="7" height="4" rx="1" transform="rotate(-45 5 27)"/>'),
-  pistol: svg('<path d="M4 10h22v6H14l-2 10H7l2-10H4z"/>'),
-  shotgun: svg('<path d="M1 12h26v4H13l-3 3H4l1-3H1z"/><rect x="27" y="12" width="4" height="2"/>'),
-  rifle: svg('<path d="M1 13h24v4h-8l-1 6h-4l1-6H8l-3 4H1z"/><rect x="25" y="14" width="6" height="2"/><rect x="12" y="9" width="7" height="3"/>'),
-  sniper: svg('<path d="M1 15h30v3H12l-2 5H5l2-5H1z"/><rect x="10" y="9" width="10" height="4" rx="2"/><rect x="14" y="12" width="2" height="3"/>'),
+  knife: svg('<path d="M4 25l5-10 5 10z"/><path d="M12 19l5-10 5 10z" opacity=".75"/><path d="M20 13l5-10 5 10z" opacity=".5"/><path d="M3 29a26 26 0 0 1 26-26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>'),
+  pistol: svg('<rect x="15" y="9" width="14" height="14" rx="2.5"/><path d="M2 12h9M4 16h8M2 20h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  shotgun: svg('<path d="M18 4l6 9H12z"/><path d="M22 12l7 8h-11z" opacity=".8"/><path d="M14 20l6 9H8z" opacity=".65"/><path d="M2 16h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  rifle: svg('<path d="M22 6l2.3 4.7 5.2.8-3.8 3.6.9 5.1-4.6-2.4-4.6 2.4.9-5.1-3.8-3.6 5.2-.8z"/><path d="M10 15l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" opacity=".65"/>'),
+  sniper: svg('<path d="M2 16l14-6 14 6-14 6z"/><path d="M16 10v12" stroke="#fff" stroke-opacity=".4" stroke-width="1.5"/>'),
 };
 export const ITEM_ICONS = {
   cap: svg('<path d="M5 20a11 11 0 0 1 22 0z"/><path d="M3 20h26v3H3z"/>'),
@@ -148,7 +149,7 @@ export const ITEM_ICONS = {
   bag: svg('<path d="M11 9a5 5 0 0 1 10 0v2h-2V9a3 3 0 0 0-6 0v2h-2z"/><path d="M6 11h20l-2 17H8z"/>'),
   log: svg('<rect x="4" y="11" width="22" height="10" rx="5"/><ellipse cx="26" cy="16" rx="3.5" ry="5" fill="#d9a66b"/><path d="M26 14.5a1.5 1.5 0 1 1 0 3" stroke="#8b5a2b" stroke-width="1.2" fill="none"/>'),
   stone: svg('<path d="M5 22l3-9 7-4 8 2 4 8-3 6-10 1z"/><path d="M11 13l4 3 6-2" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none"/>'),
-  ammo: svg('<rect x="5" y="12" width="5" height="16" rx="1"/><rect x="13" y="8" width="5" height="20" rx="1"/><rect x="21" y="12" width="5" height="16" rx="1"/><path d="M5 12a2.5 4 0 0 1 5 0M13 8a2.5 4 0 0 1 5 0M21 12a2.5 4 0 0 1 5 0"/>'),
+  ammo: svg('<path d="M18 2L6 18h8l-2 12 12-16h-8z"/>'),
 };
 
 // Pets: little shapes that follow you around and fetch gems. Each one is earned, never bought.

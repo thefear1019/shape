@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CELL, COURSES, MARKET_INSIDE, CLIMB } from './stages.js';
 import { WEAPONS } from './combat.js';
+import { solidGeo } from './fxshapes.js';
 import { fillPiece } from './game.js';
 import { R } from './shapes.js';
 import { sfx } from './audio.js';
@@ -208,11 +209,11 @@ export class MiniGames {
     g.enterMini(CLIMB);
     const look = {
       heart: () => new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), new THREE.MeshStandardMaterial({ color: '#ff4f6d', emissive: '#d6335a', emissiveIntensity: 0.6 })),
-      ammo: () => new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: '#6b8f3a', emissive: '#3c5a1a', emissiveIntensity: 0.4 })),
+      ammo: () => { const m = new THREE.Mesh(solidGeo('star'), new THREE.MeshStandardMaterial({ color: '#ffe066', emissive: '#ffb703', emissiveIntensity: 0.7 })); m.scale.setScalar(0.75); return m; }, // energy star
       potion: () => new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.6, 10), new THREE.MeshStandardMaterial({ color: '#c77dff', emissive: '#9b5de5', emissiveIntensity: 0.6, transparent: true, opacity: 0.9 })),
       coins: () => new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#e0a400', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.3 })),
     };
-    const label = { heart: 'Heart', ammo: 'Ammo', potion: 'Potion', coins: '$60' };
+    const label = { heart: 'Heart', ammo: 'Energy', potion: 'Potion', coins: '$60' };
     const items = CLIMB.pickups.filter((pk) => !g.isVoid(pk.r, pk.c)).map((pk) => {
       const grp = new THREE.Group(), m = look[pk.kind]();
       m.castShadow = true;
@@ -249,7 +250,7 @@ export class MiniGames {
       it.got = true;
       g.world.remove(it.grp);
       if (it.kind === 'heart') { cb.hp = Math.min(cb.maxHp, cb.hp + 40); sfx.heal?.(); g.msg('+40 health', 'good'); }
-      if (it.kind === 'ammo') { for (const w of cb.owned) { const W = WEAPONS[w], a = cb.ammo[w]; if (W.mag && a) a[1] = Math.min(W.reserve * 2, a[1] + W.mag * 2); } sfx.reloaded?.(); g.msg('Ammo for every gun!', 'good'); }
+      if (it.kind === 'ammo') { for (const w of cb.owned) { const W = WEAPONS[w], a = cb.ammo[w]; if (W.mag && a) a[1] = Math.min(W.reserve * 2, a[1] + W.mag * 2); } sfx.reloaded?.(); g.msg('Energy for every power!', 'good'); }
       if (it.kind === 'potion') { cb.bag.potion = (cb.bag.potion || 0) + 1; sfx.coin?.(); g.msg('A health potion! (H to drink)', 'good'); }
       if (it.kind === 'coins') { cb.money += 60; sfx.coin?.(); g.msg('+$60', 'good'); }
       g.sparks(it.grp.position.clone(), ['#ffffff', '#ffd23f'], 16, { speed: 3, up: 3, life: 0.5 });

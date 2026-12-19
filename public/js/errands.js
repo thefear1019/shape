@@ -35,9 +35,9 @@ export const ERRANDS = [
   },
   {
     id: 'rescue_moss', kind: 'clear', title: 'Lost in the woods', npc: 'moss', region: 'Whisper Woods', goal: 4, home: S.starHome, reward: 400,
-    offer: ['Help! I came to pick mushrooms and the Blobs surrounded me!', "I can't get past them. Could you chase some away?"],
+    offer: ['Help! I came to pick mushrooms and the Bouncers surrounded me!', "I can't get past them. Could you chase some away?"],
     accepted: ['You will? Defeat a few of them in the Whisper Woods, then come back to me!'],
-    reminder: ['Please hurry, there are still Blobs around!'],
+    reminder: ['Please hurry, there are still Bouncers around!'],
     done: ['They are gone! You saved me!', "I'm moving to Star Town, it's safer there. Come visit me!"],
     hint: 'Defeat enemies in the Whisper Woods, then talk to Moss again.',
   },

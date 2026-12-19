@@ -300,7 +300,7 @@ const TOWN_FOLK = {
   sphere: [
     ['orbit', 'Mayor Orbit', ["Welcome to Circle Town, where nothing has corners!", "Shape Race is just east of here. Zoom runs it. Can you win a gold cup?", "Star Town is north, Square Town south."]],
     ['bubble', 'Bubble', ["Round and round I go!", "Balls float on rivers. Everyone else gets swept away."]],
-    ['ringo', 'Ringo', ["Have you seen our dome houses? Perfectly round.", "The Whisper Woods are north-east. Full of Blobs, be careful."]],
+    ['ringo', 'Ringo', ["Have you seen our dome houses? Perfectly round.", "The Whisper Woods are north-east. Full of Bouncers, be careful."]],
   ],
   prism: [
     ['tri', 'Mayor Tri', ["Welcome to Triangle Town! Three sides, three times the fun.", "The Shape Supermarket is just west of here. Penny sells everything.", "Hex Town is north, Gem Town south."]],
@@ -325,13 +325,13 @@ const TOWN_FOLK = {
 };
 const AREA_FOLK = {
   'Shape Race': { '2,12': { id: 'zoom', name: 'Zoom', shape: 'sphere', color: '#ff9f1c', lines: ["Welcome to Shape Race! Two laps around the track against three of the fastest shapes in town.", "Hold Shift to run. Finish first for the gold cup!"] } },
-  'Shape Supermarket': { '12,13': { id: 'penny', name: 'Penny', shape: 'cube', color: '#ffd23f', lines: ["Welcome to the Shape Supermarket! Weapons, armour, potions, ammo: we have it all.", "Or try the Supermarket Sweep: grab every product on the list before the timer runs out!"] } },
+  'Shape Supermarket': { '12,13': { id: 'penny', name: 'Penny', shape: 'cube', color: '#ffd23f', lines: ["Welcome to the Shape Supermarket! Shape powers, armour, potions, energy: we have it all.", "Or try the Supermarket Sweep: grab every product on the list before the timer runs out!"] } },
   'DIY Workshop': {
     '12,11': { id: 'tinker', name: 'Tinker', shape: 'hex', color: '#c77dff', lines: ["Welcome to the DIY Workshop! Bring me logs and stones and I'll craft something for you.", "Chop trees and smash boulders out here to get them, or team up with someone who can."] },
     '12,20': { id: 'dabble', name: 'Dabble', shape: 'star', color: '#ff70a6', lines: ["Splish splash! I'm Dabble, the painter.", "Want a new look? I can repaint you any colour, mix colours, and change your finish and eyes."] },
   },
   'Whisper Woods': {
-    '10,10': { id: 'fern', name: 'Fern', lines: ["Shh... the Whisper Woods are full of Blobs.", "There's a chest ringed by spikes in the south-east. Time your steps!"] },
+    '10,10': { id: 'fern', name: 'Fern', lines: ["Shh... the Whisper Woods are full of Bouncers.", "There's a chest ringed by spikes in the south-east. Time your steps!"] },
     '18,20': { id: 'moss', name: 'Moss', lines: ['Thank you again for saving me!'] },
     '9,22': { id: 'chip', name: 'Chip', shape: 'prism', color: '#2fbf71', buddy: true, lines: ["I'm Chip. I chop trees faster than you can say timber!", "Team up with me and I'll cut trees for you. Pick up the logs: they make bridges, and Tinker crafts with them.", "Psst. There's a cracked wall in the south-west corner. Rush or smash it!"] },
   },
@@ -341,7 +341,7 @@ const AREA_FOLK = {
     '10,12': { id: 'pip', name: 'Pip', lines: ['Thanks for walking me home! I\'ll practise my jumps.'] },
   },
   'Ember Fields': {
-    '11,10': { id: 'ash', name: 'Ash', lines: ["Welcome to the Ember Fields. Watch out for the rolling boulders.", "South of here sleeps the Titan, the biggest Cube there ever was. The red gate opens at explorer level 5.", "Bring your best weapon, potions and armour. And keep moving!"] },
+    '11,10': { id: 'ash', name: 'Ash', lines: ["Welcome to the Ember Fields. Watch out for the rolling boulders.", "South of here sleeps the Titan, the biggest Gem there ever was. The red gate opens at explorer level 5.", "Bring your best weapon, potions and armour. And keep moving!"] },
   },
 };
 
@@ -866,7 +866,7 @@ export const SKY_TREASURE = (() => {
     regions: [], tint: '#bfe3c0', cliff: 'mtn' };
 })();
 
-// Blob Rush: a walled arena full of enemies. They don't come back: defeat every last one.
+// Shape Rush: a walled arena full of enemies. They don't come back: defeat every last one.
 export const BLOB_RUSH = (() => {
   const H = 26, W = 26, g = sky(H, W, '.');
   box(g, 0, 0, H - 1, W - 1, '#'); box(g, 1, 1, H - 2, W - 2, '.');
@@ -874,9 +874,9 @@ export const BLOB_RUSH = (() => {
   for (let i = 0; i < 14; i++) { const r = 3 + Math.floor(rand() * (H - 6)), c = 3 + Math.floor(rand() * (W - 6)); if (Math.abs(r - 22) + Math.abs(c - 13) > 5) g[r][c] = rand() < 0.5 ? 'T' : 'r'; }
   box(g, 11, 11, 14, 14, 'v'); // a low hill in the middle
   g[22][13] = 'S';
-  return { id: 'rush', name: 'Blob Rush', seed: 430, map: g.map((r) => r.join('')), npcs: {}, mini: 'rush', combat: true, noRespawn: true, chestValue: 0,
-    regions: [{ name: 'Blob Rush', r0: 1, c0: 1, r1: H - 2, c1: W - 2, kind: 'wild', tint: '#d9c9a3' }],
-    spawns: { 'Blob Rush': { blob: 10, spiker: 4, brute: 2 } }, tint: '#d9c9a3' };
+  return { id: 'rush', name: 'Shape Rush', seed: 430, map: g.map((r) => r.join('')), npcs: {}, mini: 'rush', combat: true, noRespawn: true, chestValue: 0,
+    regions: [{ name: 'Shape Rush', r0: 1, c0: 1, r1: H - 2, c1: W - 2, kind: 'wild', tint: '#d9c9a3' }],
+    spawns: { 'Shape Rush': { blob: 10, spiker: 4, brute: 2 } }, tint: '#d9c9a3' };
 })();
 
 // Team missions: they need several players, of the right shapes, together.

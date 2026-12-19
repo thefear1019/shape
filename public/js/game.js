@@ -16,6 +16,7 @@ import { ERRANDS } from './errands.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
 import { Combat, buildGun } from './combat.js';
+import { FX_SHAPES, solidGeo, ringGeo } from './fxshapes.js';
 import { is } from './controls.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 import { PET } from './items.js';
@@ -263,8 +264,8 @@ export class Game {
     this.mode = 'idle';
     this.pop = 0; this.shake = 0;
     this.combo = 0; this.comboAt = -99; this.gt = 0;
-    this.sparkGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
-    this.sparkGeo.userData.keep = true;
+    // sparks are tiny shapes of every kind
+    this.sparkGeos = FX_SHAPES.map((sh) => solidGeo(sh));
     this.sparkMats = new Map();
 
     this.bindKeys();
@@ -1649,10 +1650,10 @@ export class Game {
       const col = colors[i % colors.length];
       let mat = this.sparkMats.get(col);
       if (!mat) { mat = new THREE.MeshBasicMaterial({ color: col, transparent: true }); mat.userData.keep = true; this.sparkMats.set(col, mat); }
-      const m = new THREE.Mesh(this.sparkGeo, mat);
+      const m = new THREE.Mesh(this.sparkGeos[i % this.sparkGeos.length], mat);
       const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.6);
       m.position.copy(pos);
-      m.scale.setScalar(size * (0.6 + Math.random() * 0.8));
+      m.scale.setScalar(0.2 * size * (0.6 + Math.random() * 0.8));
       m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
       this.world.add(m);
       this.fx.push({ m, spark: true, life: life * (0.7 + Math.random() * 0.5), max: life, g: gravity,
@@ -1668,10 +1669,12 @@ export class Game {
     return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
-  burst(pos, color = '#ffffff') {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 32), new THREE.MeshBasicMaterial({ color, transparent: true }));
+  // a flat shape outline that grows and fades (your shape unless told otherwise)
+  burst(pos, color = '#ffffff', shape = this.shape || 'star') {
+    const m = new THREE.Mesh(ringGeo(shape), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    m.scale.setScalar(0.5);
     m.position.copy(pos);
-    m.rotation.x = Math.PI / 2;
+    m.rotation.x = -Math.PI / 2;
     this.world.add(m);
     this.fx.push({ m, life: 0.5 });
   }

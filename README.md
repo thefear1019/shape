@@ -51,8 +51,8 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
 - **Shape Supermarket** (talk to Penny, or press B inside): the shop, plus the **Supermarket Sweep**, which takes you inside the store: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
 - **Shape Peak** (talk to Peak in the Misty Mountains): a mountain world you climb. One path spirals up around it through five areas: Base Camp, Windy Ledges, Spike Ridge, Cloud Steps and The Summit. The ground changes from grass to rock to snow as you climb.
   - Hazards: stairs, double-height steps (double jump), gaps, stepping stones, spike bands and rolling boulders.
-  - Enemies on every ledge: Blobs, Spikers and Brutes. Your weapons, gear and potions come with you.
-  - Pickups: hearts, ammo for every gun, potions, coin bags, and gems worth $25. Floating islands off the edge hold chests (a double jump across).
+  - Enemies on every ledge: Bouncers, Spiky Stars and Block Brutes. Your shape powers, gear and potions come with you.
+  - Pickups: hearts, energy stars for every power, potions, coin bags, and gems worth $25. Floating islands off the edge hold chests (a double jump across).
   - Flags at the start of every stretch: fall off and you go back to the last one.
   - Reach the golden star on top: $1000 the first time, $300 after that, plus a pet. Esc or Quit takes you home, keeping what you picked up.
 - **Pets**: little shapes that follow you around, hop along and fetch gems near you. You can't buy them: you earn them.
@@ -108,7 +108,7 @@ Each skill has **three levels**. You get one skill point per explorer level and 
 |---|---|---|---|
 | Cube: **Shove** (in the arenas only the Cube pushes crates) | Shockwave that knocks enemies back | 28 damage and a 1.5 s stun | Quake: a 360° shockwave, 45 damage, 2 s stun |
 | Ball: **Slide** (slides under low bars) | Fast roll | Slide attack, 35 damage | Fire slide: a burning trail that scorches enemies around it |
-| Prism: **Spike burst** (bullets pierce) | 6 spikes | 10 stronger spikes | 16 spikes that explode at the end |
+| Prism: **Spike burst** (power bolts pierce) | 6 spikes | 10 stronger spikes | 16 spikes that explode at the end |
 | Star: **Star spin** (opens star doors) | Spin slash, swats shots away | Longer, wider, harder | Spin, then throw 6 star blades |
 | Hex: **Shield** | Block every hit for 2 s | 3 s, and shots that hit it fly back | 4 s, heal 25, then burst for 40 |
 | Gem: **Blink** | Teleport 2 cells, even over gaps | 3 cells, with a blast where you land | 4 cells, plus an exploding afterimage |
@@ -136,32 +136,32 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Ponds** in Shapetown can be waded into: you sink to half height and move slower. Enemies won't follow you in.
 - **Graphics** (Auto, Low, Medium or High). Lower it if the game feels laggy: Low drops shadows, renders at a lower resolution and uses fewer effects. Auto picks Medium on phones and High on computers, then steps down by itself if the frame rate stays below 40.
 
-**Tooltips**: point the mouse at a shape on the shape bar or the profile, the Skill button, or a weapon. You'll see what it does, its key and cooldown, and where to learn a locked shape.
+**Tooltips**: point the mouse at a shape on the shape bar or the profile, the Skill button, or a power. You'll see what it does, its key and cooldown, and where to learn a locked shape.
 
 **Enemy health**: every enemy has a name tag and a health bar that changes colour as it loses health. The enemy you last hit also gets a bar at the top of the screen.
 
 ## Combat (Shapetown)
-- **Enemies** roam outside the village. *Blobs* chase you, *Spikers* (purple turrets) shoot slow orbs, and *Brutes* are big and tough; they wind up and **charge** when you keep your distance. They drop coins, sometimes a heart, and come back after a while.
-- **The Titan** sleeps in **Titan's Ring** in the Ember Fields (south, middle-right), behind the red gate that opens at explorer level 5. It has three phases. It fires rings of orbs, leaps and slams out **shockwaves you have to jump over**, charges, and from phase 2 calls Blobs for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** (head) and a skill tome. If you're knocked out or leave the ring, it heals back to full.
+- **Enemies** roam outside the village. Every enemy is a shape with a face. *Bouncers* (green balls) chase you, *Spiky Stars* (purple spinning turrets) throw little stars, and *Block Brutes* (big red blocks with prism horns) are tough; they wind up and **charge** when you keep your distance. They drop coins, sometimes a heart, and come back after a while.
+- **The Titan** sleeps in **Titan's Ring** in the Ember Fields (south, middle-right), behind the red gate that opens at explorer level 5. It has three phases. The Titan is a giant gold gem wearing a crown of stars. It throws rings of gem shards, leaps and slams out hexagon **shockwaves you have to jump over**, charges, and from phase 2 calls Bouncers for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** (head) and a skill tome. If you're knocked out or leave the ring, it heals back to full.
 - **Bigger islands**: every area is about twice as big as before. Gates, doors and jump gaps keep their size, and older saves carry over to the same spots.
-- **Weapons** work like a classic tactical shooter. You start with a knife and the P9 Pistol. Buy the Scatter-8 shotgun, the AR-Spark rifle and the Longshot sniper at the shop. Guns have magazines, reloads and spread that grows as you keep firing. Your weapons sit on a **half-circle wheel** above the health bar that turns when you switch (Z / X, or click a weapon on it). Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
-- **Controls**: aim with the mouse and click to shoot (or J, which auto-aims), right click (or F) for your skill, R to reload, Z / X to switch weapons, the mouse wheel to zoom, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
+- **Shape powers** replace guns: every attack is a shape. You start with **Prism Edge** (a close sweep of prisms that never runs out) and **Cube Shot** (quick cube bolts). Buy **Prism Burst** (a spray of prisms), **Star Stream** (hold to stream stars) and **Gem Lance** (a long gem that pierces everything) at the shop. Powers use energy: each charge holds a few blasts, R recharges, and Energy packs refill them. Bolts fly as spinning shapes and pop as shape outlines; skills, bombs, sparks and the Titan's attacks are all shapes too. Your powers sit on a **half-circle wheel** above the health bar that turns when you switch (Z / X, or click a power on it). Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
+- **Controls**: aim with the mouse and click to fire your power (or J, which auto-aims), right click (or F) for your skill, R to recharge, Z / X to switch powers, the mouse wheel to zoom, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
 - **Health**: 100 HP (more with equipment) that regenerates slowly once you're out of combat. Spikes and boulders hurt instead of sending you back. At 0 HP you're knocked out, go back to your flag and drop a little money.
 - **Treasure**: chests worth $500 each are hidden around the isles, behind the star door and the low bar in the Cube Maze, and out in the south.
 
 ## Shop, inventory and equipment
-- **Shop** (B, only in the Shape Supermarket) has four tabs: Weapons (plus ammo), Equipment, Potions and Items. Ammo can't be bought when every gun is already full, so you're never charged for nothing.
+- **Shop** (B, only in the Shape Supermarket) has four tabs: Powers (plus Energy packs), Equipment, Potions and Items. Energy can't be bought when every power is already full, so you're never charged for nothing.
 - **Equipment**: one item each for head, body, hand, foot and belt. The shop and bag tag every item with the part it's worn on, and what you wear shows on your shape: hats and helmets, vests, armour and capes, gloves, boots and belts. Items add max health, cut the damage you take, or make you faster, jump higher, hit harder, recharge skills sooner, heal over time or earn more money.
 - **Potions**: health potions, a big potion, and brews that make you faster, stronger or tougher for 30 seconds (timers show above the HUD).
 - **Items**: bombs (a 70-damage blast) and skill tomes.
-- **Bag** (I): wear or take off equipment, use items, hold a weapon, level up skills, and see all your stats.
+- **Bag** (I): wear or take off equipment, use items, hold a power, level up skills, and see all your stats.
 
 ## Worlds
 Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team, Solo, Races and Friends.
 
 - **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
 - **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.
-- **Blob Rush**: a walled arena of 16 enemies that stay down. Clear it: $600 the first time, $150 after.
+- **Shape Rush**: a walled arena of 16 enemies that stay down. Clear it: $600 the first time, $150 after.
 - **Shape Peak**, the **Supermarket Sweep** and the **six race courses** are on the board too.
 
 ### Team missions
@@ -187,7 +187,7 @@ The **Friends** tab on the Worlds board has your **friend code** (6 letters and 
 - The list is saved on your device, with no account. Remove takes a friend off it.
 
 ## Online play
-Online play is on by default (Settings: Online play). Other players in the same place show up exactly as they look on their own screen (colours, worn gear, weapon in hand and pet) with name tags; you only see the players in your own world or mission.
+Online play is on by default (Settings: Online play). Other players in the same place show up exactly as they look on their own screen (colours, worn gear, power in hand and pet) with name tags; you only see the players in your own world or mission.
 
 - **With our server** (`npm start`): everyone connects to it over a WebSocket.
 - **Anywhere else** (the GitHub Pages site, the Android app): players meet on the free public [PeerJS](https://peerjs.com) broker and connect **peer to peer** (WebRTC). The first player in a public world becomes its host: their browser runs the same hub code as the server (`public/js/hub.js`) and the others connect to them. If the host leaves, the next player to reconnect takes over (about 15 seconds). A public world holds 16 players; when it's full you go to the next one.
@@ -219,8 +219,8 @@ A round **minimap** in the top right shows the land around you, with north alway
 | Morph | 1–6, or Q / E to cycle | Shape bar |
 | Talk to a villager (Explore) | E | Talk button |
 | Shape skill (Explore) | F | Skill button |
-| Shoot / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
-| Reload / switch weapon | R / Z, X | Tap the weapon |
+| Fire power / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
+| Recharge / switch power | R / Z, X | Tap the power |
 | Zoom | Mouse wheel, + / − | Pinch |
 | Shop (Shape Supermarket) | B | Shop button |
 | Pets (Explore) | P | Bag, then Pets |
@@ -286,7 +286,8 @@ public/js/game.js    Three.js scene, free movement + collisions, level objects a
 public/js/world.js   Voxel floating-island scenery built from a level map: blocks, trees, clouds, butterflies, and the shape-built towns
 public/js/shapes.js  The 6 shapes: one outline drives piece, wall hole and icon
 public/js/stages.js  The arena level maps, the Shapetown world generator + parser (shared with the server)
-public/js/combat.js  Weapons, skills and skill levels, enemies, the Titan, shop purchases
+public/js/combat.js  Shape powers, skills and skill levels, shape enemies, the Titan, shop purchases
+public/js/fxshapes.js  Shared shape geometry for bolts, bursts, rings and sparks
 public/js/items.js   Equipment, potions and items, natures, skill trees, inline icons
 public/js/errands.js Villager errands: parcels and rescues
 public/js/minigames.js Shape Race (six course worlds) and the Supermarket Sweep

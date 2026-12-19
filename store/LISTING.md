@@ -37,7 +37,7 @@ Everything the Play Console asks for, in the order it asks.
 > Climb Shape Peak: a spiral mountain path with enemies on every ledge, gaps, spikes, rolling boulders and treasure on floating islands.
 >
 > WORLDS
-> Open the Worlds board to jump into more maps: Lava Leap (an obstacle course over lava), Sky Treasure (a gem hunt on floating islands), Blob Rush (an arena battle), Shape Peak, the Supermarket Sweep and all six race courses.
+> Open the Worlds board to jump into more maps: Lava Leap (an obstacle course over lava), Sky Treasure (a gem hunt on floating islands), Shape Rush (an arena battle), Shape Peak, the Supermarket Sweep and all six race courses.
 >
 > PLAY TOGETHER
 > See and chat with other players in Shapetown, and take on team missions that need the right mix of shapes: one Circle and one Square, two Circles and a Star, a Gem, a Square and a Triangle, or one of every shape. Each player opens the way for another, then everyone stands on their pads at once to open the golden gate.
@@ -48,7 +48,7 @@ Everything the Play Console asks for, in the order it asks.
 > The Whisper Woods, the Misty Mountains and the Ember Fields hide gems, chests, secret passages, rivers to bridge and boulders to smash. Team up with friendly shapes who help you along, run errands for villagers, and take on the mighty Titan.
 >
 > GROW AND GEAR UP
-> Level up to learn new moves: double jump, slide, high jump, rush, break rocks and chop trees. Battle blobs, spikers and brutes with a wheel of weapons, and see your hats, armour and boots on your character.
+> Level up to learn new moves: double jump, slide, high jump, rush, break rocks and chop trees. Battle shape enemies (Bouncers, Spiky Stars and Block Brutes) with shape powers: cube bolts, prism bursts, star streams and gem lances, and see your hats, armour and boots on your character.
 >
 > PLAY YOUR WAY
 > Third-person or top-down view, zoom, easy/normal/hard difficulty, graphics settings for smooth play and fully customisable controls. Touch controls are built for phones.
@@ -69,7 +69,7 @@ Everything the Play Console asks for, in the order it asks.
 - **Ads:** No, the app does not contain ads.
 - **App access:** All functionality is available without special access.
 - **Content rating** (IARC questionnaire, category *Game*):
-  - Violence: yes, cartoon or fantasy violence against non-human characters (shapes and blobs). No blood.
+  - Violence: yes, cartoon or fantasy violence against non-human characters (shapes fighting shapes). No blood.
   - Fear, sexuality, language, controlled substances, gambling: No.
   - Users can interact or exchange information: **Yes**. Players see each other's chosen names and shapes, play together and chat (plain text, rate limited, players can mute each other). Online play can be switched off in Settings. No personal information is asked for.
   - Shares location: No. Digital purchases: No.
@@ -89,7 +89,7 @@ Everything the Play Console asks for, in the order it asks.
 2. Testing > **Closed testing** (or Internal testing for a quick try) > Create track > Create new release.
 3. Accept **Play App Signing** (Google keeps the app signing key; your file is only the *upload* key).
 4. Upload `shape-release.aab`, signed with `shape-upload-key.jks`.
-5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "New: online play with other players, and the Worlds board with more maps (Lava Leap, Sky Treasure, Blob Rush). Team missions need the right shapes together, like one Circle and one Square. Two new pets."
+5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "New: enemies are now shapes, and guns are replaced by shape powers. Every attack, from cube bolts to star streams and gem lances, flies as a shape. Also: online play, the Worlds board (Lava Leap, Sky Treasure, Shape Rush) and team missions."
 6. Save, Review release, Start rollout.
 
 New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before Google allows a production release. Invite testers by email list or Google Group, ask them to opt in from the test link, then apply for production under Dashboard.

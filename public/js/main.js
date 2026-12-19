@@ -641,7 +641,7 @@ const BADGES = [
   { id: 'cups3', title: 'Cup collector', desc: 'Win 3 different race courses', goal: 3, p: (s) => Object.values(s.stats.courses || {}).filter((c) => c.won).length, reward: 600, hint: 'Zoom at the Shape Race has six courses, each shaped like a shape. Every win also earns that course\'s pet.' },
   { id: 'summit', title: 'King of the hill', desc: 'Climb to the top of Shape Peak', goal: 1, p: (s) => s.stats.summits || 0, reward: 500, hint: 'Talk to Peak in the Misty Mountains. Follow the path as it spirals up; flags keep your place. Double jump onto the floating islands for treasure.' },
   { id: 'team1', title: 'Better together', desc: 'Complete a team mission with friends', goal: 1, p: (s) => s.stats.missions || 0, reward: 500, hint: 'Open Worlds (the 🌐 button, or O). Team missions need friends of the right shapes, online at the same time.' },
-  { id: 'hopper', title: 'World hopper', desc: 'Beat 3 different worlds from the Worlds board', goal: 3, p: (s) => Object.keys(s.stats.worlds || {}).length, reward: 400, hint: 'Open Worlds (the 🌐 button, or O): Lava Leap, Sky Treasure, Blob Rush and the team missions all count.' },
+  { id: 'hopper', title: 'World hopper', desc: 'Beat 3 different worlds from the Worlds board', goal: 3, p: (s) => Object.keys(s.stats.worlds || {}).length, reward: 400, hint: 'Open Worlds (the 🌐 button, or O): Lava Leap, Sky Treasure, Shape Rush and the team missions all count.' },
   { id: 'pet', title: 'Best friends', desc: 'Earn a pet', goal: 1, p: (s) => (s.stats.pets || []).length, reward: 200, hint: 'Win a race course, finish 3 Supermarket Sweeps or visit all six towns. Pets are in your Bag (P).' },
   { id: 'sweep', name: 'Super shopper', desc: 'Finish a Supermarket Sweep', w: (s) => (s.stats?.sweeps || 0) >= 1 },
   { id: 'craft', name: 'Handy', desc: 'Craft something at the DIY Workshop', w: (s) => (s.stats?.crafts || 0) >= 1 },
@@ -732,11 +732,11 @@ const QUESTS = [
   { id: 'bounce', title: 'Bounce house', desc: 'Stomp 3 enemies by landing on them', goal: 3, p: (s) => s.stats.stomps || 0, reward: 200, hint: 'Jump, then fall onto an enemy from above. Double jump to get extra height.' },
   { id: 'leap', title: 'Leap of faith', desc: 'Run and jump for a long jump, then double jump in the air (level 2)', goal: 2, p: (s) => Math.min(1, s.stats.longjumps || 0) + Math.min(1, s.stats.djumps || 0), reward: 150, hint: 'Hold Run, then jump while moving. Press jump again in the air for the double jump.' },
   { id: 'crusher', title: 'Crusher', desc: 'Hit 5 enemies with a slide crush or a ground pound (level 3)', goal: 5, p: (s) => (s.stats.crushHits || 0) + (s.stats.poundHits || 0), reward: 250, hint: 'Press crouch while running to slide crush, or crouch in the air to ground pound.' },
-  { id: 'turret', title: 'Turret trouble', desc: 'Destroy 3 Spikers (the purple turrets)', goal: 3, p: (s) => s.stats.kills.spiker || 0, reward: 300, hint: 'Spikers are the purple turrets. Shoot from behind cover, or rush in and use a skill.' },
+  { id: 'turret', title: 'Turret trouble', desc: 'Pop 3 Spiky Stars (the purple turrets)', goal: 3, p: (s) => s.stats.kills.spiker || 0, reward: 300, hint: 'Spiky Stars are the purple spinning turrets that throw stars. Fire from behind cover, or rush in and use a skill.' },
   { id: 'gems', title: 'Collector', desc: 'Collect 10 gems', goal: 10, p: (s) => s.gems.length, reward: 300, hint: 'Every town has gems in its corners. They show as light blue dots on the minimap. Press Tab for the whole map.' },
   { id: 'skilled', title: 'Signature move', desc: "Use your character's skill 15 times", goal: 15, p: (s) => s.stats.skills || 0, reward: 250, hint: 'Press {skill} (or right click in the 2D view). Each character has its own skill.' },
   { id: 'tree', title: 'Branching out', desc: 'Unlock 3 perks in your skill tree', goal: 3, p: (s) => (s.perks || []).length, reward: 300, hint: 'Open the Bag (I), go to Skills. Each branch unlocks from the top down.' },
-  { id: 'brute', title: 'Brute force', desc: 'Defeat 2 Brutes', goal: 2, p: (s) => s.stats.kills.brute || 0, reward: 400, hint: 'Brutes are red and tough, and they charge when you keep away. They live in the Misty Mountains and the Ember Fields.' },
+  { id: 'brute', title: 'Brute force', desc: 'Defeat 2 Block Brutes', goal: 2, p: (s) => s.stats.kills.brute || 0, reward: 400, hint: 'Block Brutes are big red blocks, and they charge when you keep away. They live in the Misty Mountains and the Ember Fields.' },
   { id: 'treasure', title: 'Treasure hunter', desc: 'Open 3 treasure chests', goal: 3, p: (s) => s.stats.chests, reward: 300, hint: 'Every town hides a chest in a corner, and the wild areas hide more behind spikes, cracked walls and secret passages.' },
   { id: 'buddy', title: 'Team up', desc: 'Team up with a friend: Twinkle, Rocky or Chip', goal: 1, p: (s) => (s.buddy || (s.stats.teamwork || 0) > 0 ? 1 : 0), reward: 150, hint: 'Twinkle the Star lives in Star Town, Chip the Prism in the Whisper Woods and Rocky the Cube in the Misty Mountains. Ask them to team up.' },
   { id: 'timber', title: 'Timber!', desc: 'Chop 3 trees and pick up the logs', goal: 3, p: (s) => s.stats.trees || 0, reward: 200, hint: 'Team up with Chip, play the Prism, or reach explorer level 7. Stand by a tree and press E.' },
@@ -817,16 +817,16 @@ function onCombat(h) {
   $('cWName').textContent = h.reloading ? 'Reloading…' : h.name;
   $('cAmmo').innerHTML = h.mag == null ? '∞' : `${h.mag}<small>/${h.reserve}</small>`;
   $('cWpn').classList.toggle('low', h.mag != null && h.mag <= Math.ceil((WEAPONS[h.weapon].mag || 1) * 0.25));
-  // reloading: a bar in the middle of the screen, the ammo counter flashes and the Fire button says so
+  // recharging: a bar in the middle of the screen, the energy counter flashes and the Fire button says so
   const empty = h.mag === 0 && h.reserve === 0;
   $('reload').hidden = !h.reloading && !empty;
   $('reload').classList.toggle('out', empty && !h.reloading);
-  $('reloadTxt').textContent = h.reloading ? 'Reloading…' : 'Out of ammo! Buy more at the shop';
+  $('reloadTxt').textContent = h.reloading ? 'Recharging…' : 'Out of energy! Get an Energy pack at the shop';
   $('reloadFill').style.width = (h.reloading ? h.reloadPct * 100 : 0) + '%';
   $('cWpn').classList.toggle('reloading', h.reloading);
   $('cAmmo').classList.toggle('reloading', h.reloading);
   const fb = document.querySelector('#touch .fire');
-  if (fb) { fb.textContent = h.reloading ? 'Reload' : empty ? 'Empty' : 'Fire'; fb.classList.toggle('reloading', h.reloading || empty); fb.style.setProperty('--rp', h.reloading ? h.reloadPct : 0); }
+  if (fb) { fb.textContent = h.reloading ? 'Charge' : empty ? 'Empty' : 'Fire'; fb.classList.toggle('reloading', h.reloading || empty); fb.style.setProperty('--rp', h.reloading ? h.reloadPct : 0); }
   $('cMoney').textContent = '$' + h.money;
   // skill: icon, level and cooldown bar
   const sk = h.shape + h.level;
@@ -957,9 +957,9 @@ function skillLevelTip(shape) {
 }
 function weaponTip(w) {
   const W = WEAPONS[w];
-  if (W.melee) return `<b>${W.name}</b><span>${W.dmg} damage up close · never needs ammo.</span>`;
-  return `<b>${W.name}</b><span>${W.pellets ? W.pellets + ' × ' : ''}${W.dmg} damage · ${W.mag}-round magazine · ${(1 / W.rate).toFixed(1)} shots/s${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}</span>
-    <span class="dim">${kbd(keyLabel('reload'))} reload · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or click one to switch</span>`;
+  if (W.melee) return `<b>${W.name}</b><span>${W.dmg} damage up close · never runs out of energy.</span>`;
+  return `<b>${W.name}</b><span>${W.pellets ? W.pellets + ' × ' : ''}${W.dmg} damage · ${W.mag} energy per charge · ${(1 / W.rate).toFixed(1)} blasts/s${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}</span>
+    <span class="dim">${kbd(keyLabel('reload'))} recharge · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or click one to switch</span>`;
 }
 function showTip(html, el) {
   const t = $('tip');
@@ -1044,7 +1044,7 @@ $('viewSet').addEventListener('click', (e) => {
   game.setView(b.dataset.v); renderView();
   toast(game.view === 'third' ? 'Third-person view' : '2D view', 'info');
 });
-// aiming reticle (third person with a mouse): shows where you will shoot, red when it locks onto an enemy
+// aiming reticle (third person with a mouse): shows where your power will fly, red when it locks onto an enemy
 function updateReticle() {
   const r = $('reticle'), cb = game.combat;
   const on = game.third && cb && game.mode === 'play' && !game.paused && cb.mouse.on && !phone && state.screen === 'game';
@@ -1153,7 +1153,7 @@ function renderShop() {
   $('shopList').innerHTML = (gearTab ? `<div class="dress shopdress"><div class="dview"></div><p class="dnote" id="tryNote"></p></div>` : '') + SHOP_TABS[shopTab].ids.map((id) => {
     const W = WEAPONS[id], it = ITEMS[id], price = cb.priceOf(id);
     const name = W ? W.name : it.name;
-    let desc = W ? `${W.pellets ? W.pellets + '×' : ''}${W.dmg} damage · ${W.mag} rounds${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}${id === 'sniper' ? ' · aim to look far' : ''}` : fillKeys(it.desc);
+    let desc = W ? `${W.pellets ? W.pellets + '×' : ''}${W.dmg} damage · ${W.mag} energy${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}${id === 'sniper' ? ' · aim to look far' : ''}` : fillKeys(it.desc);
     let label = `Buy $${price}`, owned = false, disabled = false;
     if (W && cb.owned.has(id)) { owned = true; label = cb.weapon === id ? 'In hand' : 'Equip'; disabled = cb.weapon === id; }
     else if (it?.kind === 'gear' && cb.gear.has(id)) { owned = true; label = cb.equip[it.slot] === id ? 'Wearing' : 'Wear'; disabled = cb.equip[it.slot] === id; }
@@ -1253,7 +1253,7 @@ function renderInv() {
         ${it.kind === 'mat' ? '' : `<button class="btn small" data-use="${id}">${id === 'bomb' ? 'Throw' : id === 'tome' ? 'Read' : 'Use'}</button>`}</div>`;
     }).join('') : '<p class="empty">Your bag is empty. Potions and bombs are sold at the Shape Supermarket.</p>';
     const ws = WEAPON_ORDER.filter((w) => cb.owned.has(w));
-    html += `<h3>Weapons</h3>` + ws.map((w) => `<div class="item ${cb.weapon === w ? 'owned' : ''}"><span class="ic" style="--c:#3c4a5c">${WEAPON_ICONS[w]}</span><b>${WEAPONS[w].name}</b><span>${cb.ammo[w] ? `${cb.ammo[w][0]} / ${cb.ammo[w][1]} rounds` : 'No ammo needed'}</span><button class="btn small ${cb.weapon === w ? 'alt' : ''}" data-wp="${w}">${cb.weapon === w ? 'In hand' : 'Hold'}</button></div>`).join('');
+    html += `<h3>Powers</h3>` + ws.map((w) => `<div class="item ${cb.weapon === w ? 'owned' : ''}"><span class="ic" style="--c:#3c4a5c">${WEAPON_ICONS[w]}</span><b>${WEAPONS[w].name}</b><span>${cb.ammo[w] ? `${cb.ammo[w][0]} / ${cb.ammo[w][1]} energy` : 'No energy needed'}</span><button class="btn small ${cb.weapon === w ? 'alt' : ''}" data-wp="${w}">${cb.weapon === w ? 'In hand' : 'Hold'}</button></div>`).join('');
   } else if (invTab === 'skills') {
     // your character's skill tree: its own skill, then two branches of perks
     const sh = game.shape, lv = cb.skillLv[sh], cost = upgradeCost(lv), nat = NATURES[sh];
@@ -1463,7 +1463,7 @@ const WORLDS = [
   ...MISSIONS.map((m) => ({ id: m.world.id, kind: 'team', name: m.name, desc: m.desc, def: m.world, need: m.need, reward: m.reward, go: () => mini.startTrial(m.world) })),
   { id: 'lava', kind: 'solo', name: 'Lava Leap', desc: 'An obstacle course of floating platforms over lava. Flags save your place.', def: LAVA_LEAP, tag: 'Obby', go: () => mini.startTrial(LAVA_LEAP) },
   { id: 'sky', kind: 'solo', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
-  { id: 'rush', kind: 'solo', name: 'Blob Rush', desc: 'A walled arena full of enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
+  { id: 'rush', kind: 'solo', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
   { id: 'peak', kind: 'solo', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
   { id: 'sweep', kind: 'solo', name: 'Supermarket Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
   ...COURSES.map((c) => ({ id: 'race-' + c.id, kind: 'race', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
@@ -1676,7 +1676,7 @@ function onTrialEnd({ def, win, time, gems, total }) {
     pay = first ? def.reward : Math.round(def.reward / 3);
     title = first ? `Mission complete: ${def.name}!` : `${def.name} again!`;
   } else if (def.mini === 'gems') { pay = gems >= total ? 300 : 0; title = gems >= total ? 'Every gem in the sky!' : `Sky Treasure: ${gems}/${total} gems`; }
-  else if (def.mini === 'rush') { pay = first ? 600 : 150; title = 'Blob Rush cleared!'; }
+  else if (def.mini === 'rush') { pay = first ? 600 : 150; title = 'Shape Rush cleared!'; }
   else { pay = first ? 800 : 200; title = `${def.name} complete!`; }
   cb.money += pay; bumpMoney();
   banner(title, def.mini === 'gems' ? `${gems} gems · +$${gems * 25 + pay}` : `${mmss} · +$${pay}`, 'quest');
@@ -1834,7 +1834,7 @@ function startExplore() {
       'The outskirts have fun things to do: race other shapes at Shape Race, craft and repaint yourself at the DIY Workshop, and shop (or try the Supermarket Sweep) at the Shape Supermarket.',
       `Your skill is ${SKILLS[profile.shape].name}: press ${keyLabel('skill')} (or the Skill button). Grow it in your skill tree (Bag, Skills).`,
       `You start with the basics: ${keyLabel('jump')} to jump, hold ${keyLabel('run')} to run. As your explorer level goes up you learn more: double jump (level 2), slide and ground pound with ${keyLabel('crouch')} (3), high jump (4), rush (5), breaking rocks (6) and cutting trees (7).`,
-      `Towns are safe, but Blobs, Spikers and Brutes roam the Whisper Woods, the Misty Mountains and the Ember Fields. Click to shoot (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} reloads. The Titan waits behind the red gate.`,
+      `Towns are safe, but Bouncers, Spiky Stars and Block Brutes roam the Whisper Woods, the Misty Mountains and the Ember Fields. Click to fire your shape power (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} recharges. The Titan waits behind the red gate.`,
       'You are a ' + SHAPE_INFO[profile.shape].label + ' for good, and this story is saved for this shape. Pick another shape in the menu to start (or continue) its own story.']);
   }
   saveNow();

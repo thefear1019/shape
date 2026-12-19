@@ -1,37 +1,41 @@
-// Combat for Shapetown: weapons, shape skills, enemies, coins and chests.
+// Combat for Shapetown: shape powers, shape skills, shape enemies, coins and chests.
+// Every attack and effect is drawn as a shape (see fxshapes.js).
 // One Combat lives inside the Game while you are in the open world.
 import * as THREE from 'three';
 import { CELL, SOLID, rng } from './stages.js';
 import { sfx } from './audio.js';
+import { solidGeo, ringGeo, randomShape } from './fxshapes.js';
 import { ITEMS, SKILL_LEVELS, upgradeCost, NATURES, TREES, PERKS } from './items.js';
 
 const idx = (v) => Math.floor(v / CELL + 0.5);
 const key = (r, c) => r + ',' + c;
 const GATE_CH = new Set(['c', 'o', 'p', 's', 'h', 'g', 'D', 'H', 'Y', '=']);
 
+// Powers: what you attack with. Ids stay the same as old saves (knife, pistol, ...).
+// mag = energy per charge, reserve = spare energy, reload = seconds to recharge.
 export const WEAPONS = {
-  knife:   { name: 'Knife', price: 0, dmg: 34, rate: 0.38, melee: true, range: 2.1 },
-  pistol:  { name: 'P9 Pistol', price: 0, dmg: 24, rate: 0.2, mag: 12, reserve: 60, reload: 1.1, spread: 0.025, kick: 0.04, range: 18 },
-  shotgun: { name: 'Scatter-8', price: 450, dmg: 13, pellets: 7, rate: 0.75, mag: 6, reserve: 30, reload: 2.0, spread: 0.17, kick: 0, range: 10 },
-  rifle:   { name: 'AR-Spark', price: 750, dmg: 19, rate: 0.1, mag: 30, reserve: 90, reload: 2.2, spread: 0.02, kick: 0.022, range: 22, auto: true },
-  sniper:  { name: 'Longshot', price: 1100, dmg: 110, rate: 1.2, mag: 5, reserve: 20, reload: 2.6, spread: 0, kick: 0, range: 34, pierce: true },
+  knife:   { name: 'Prism Edge', shape: 'prism', color: '#ffffff', desc: 'Close-range sweep of sharp prisms', price: 0, dmg: 34, rate: 0.38, melee: true, range: 2.1 },
+  pistol:  { name: 'Cube Shot', shape: 'cube', color: '#4cc9f0', desc: 'Quick cube bolts', speed: 60, price: 0, dmg: 24, rate: 0.2, mag: 12, reserve: 60, reload: 1.1, spread: 0.025, kick: 0.04, range: 18 },
+  shotgun: { name: 'Prism Burst', shape: 'prism', color: '#ffb703', desc: 'A close spray of prisms', speed: 45, price: 450, dmg: 13, pellets: 7, rate: 0.75, mag: 6, reserve: 30, reload: 2.0, spread: 0.17, kick: 0, range: 10 },
+  rifle:   { name: 'Star Stream', shape: 'star', color: '#ff4fa3', desc: 'Hold to stream stars', speed: 65, price: 750, dmg: 19, rate: 0.1, mag: 30, reserve: 90, reload: 2.2, spread: 0.02, kick: 0.022, range: 22, auto: true },
+  sniper:  { name: 'Gem Lance', shape: 'gem', color: '#7bdff2', desc: 'A long gem that pierces everything', speed: 110, price: 1100, dmg: 110, rate: 1.2, mag: 5, reserve: 20, reload: 2.6, spread: 0, kick: 0, range: 34, pierce: true },
 };
 export const WEAPON_ORDER = ['knife', 'pistol', 'shotgun', 'rifle', 'sniper'];
 
 export const SKILLS = {
   cube:   { name: 'Shove', cd: 2, desc: 'Only the Cube can shove crates. {skill}: shockwave that knocks enemies back.' },
   sphere: { name: 'Slide', cd: 1.1, desc: '{skill}: roll at top speed. Only a sliding Ball fits under low bars.' },
-  prism:  { name: 'Spike burst', cd: 3, desc: '{skill}: fire spikes in every direction. Passive: your bullets pierce.' },
+  prism:  { name: 'Spike burst', cd: 3, desc: '{skill}: fire spikes in every direction. Passive: your power bolts pierce.' },
   star:   { name: 'Star spin', cd: 2.2, desc: 'Only the Star opens star doors. {skill}: spin and slash all around you.' },
   hex:    { name: 'Shield', cd: 6, desc: '{skill}: a hex shield that blocks every hit for 3 seconds.' },
   gem:    { name: 'Blink', cd: 2.5, desc: '{skill}: teleport up to 3 cells ahead, even across gaps.' },
 };
 
 export const ENEMIES = {
-  blob:   { name: 'Blob', hp: 40, speed: 3.3, dmg: 12, reward: 40, r: 0.6, color: '#8ac926', aggro: 9 },
-  spiker: { name: 'Spiker', hp: 60, speed: 0, dmg: 14, reward: 80, r: 0.65, color: '#9d4edd', aggro: 11, fire: 1.7 },
-  brute:  { name: 'Brute', hp: 260, speed: 2.5, dmg: 30, reward: 220, r: 0.9, color: '#e63946', aggro: 10, charge: true },
-  titan:  { name: 'Titan', hp: 3000, speed: 2.8, dmg: 34, reward: 2500, r: 2.0, color: '#ffb703', aggro: 40, boss: true },
+  blob:   { name: 'Bouncer', shape: 'sphere', shot: 'sphere', hp: 40, speed: 3.3, dmg: 12, reward: 40, r: 0.6, color: '#8ac926', aggro: 9 },
+  spiker: { name: 'Spiky Star', shape: 'star', shot: 'star', hp: 60, speed: 0, dmg: 14, reward: 80, r: 0.65, color: '#9d4edd', aggro: 11, fire: 1.7 },
+  brute:  { name: 'Block Brute', shape: 'cube', shot: 'cube', hp: 260, speed: 2.5, dmg: 30, reward: 220, r: 0.9, color: '#e63946', aggro: 10, charge: true },
+  titan:  { name: 'Titan', shape: 'gem', shot: 'gem', hp: 3000, speed: 2.8, dmg: 34, reward: 2500, r: 2.0, color: '#ffb703', aggro: 40, boss: true },
 };
 const SPAWNS = {
   'Whisper Woods': { blob: 9, spiker: 3, brute: 1 }, 'Misty Mountains': { blob: 6, spiker: 4, brute: 2 },
@@ -81,16 +85,15 @@ function nameTex(text, color) {
 }
 const flat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, flatShading: true });
 
-// the held weapon's model (also drawn in other players' hands)
+// the power held in your hand: a glowing shape with a ring around it (also drawn for other players)
 export function buildGun(gun, w) {
   gun.clear();
-  const dark = flat('#2b2f3a'), metal = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.8, roughness: 0.3 });
-  const box = (x0, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x0, h, d), m); b.position.set(x, y, z); b.castShadow = true; gun.add(b); };
-  if (w === 'knife') { box(0.06, 0.12, 0.55, metal, 0, 0, -0.3); box(0.09, 0.14, 0.2, dark, 0, 0, 0.05); }
-  else if (w === 'pistol') { box(0.14, 0.16, 0.5, dark, 0, 0, -0.2); box(0.12, 0.26, 0.12, dark, 0, -0.16, 0); }
-  else if (w === 'shotgun') { box(0.16, 0.16, 1.0, flat('#7a4a28'), 0, 0, -0.35); box(0.1, 0.1, 0.9, metal, 0, 0.11, -0.5); }
-  else if (w === 'rifle') { box(0.14, 0.2, 1.05, dark, 0, 0, -0.4); box(0.1, 0.3, 0.14, flat('#ff8f3f'), 0, -0.2, -0.3); box(0.06, 0.06, 0.4, metal, 0, 0.02, -1.0); }
-  else if (w === 'sniper') { box(0.12, 0.16, 1.4, flat('#4a5a3a'), 0, 0, -0.55); box(0.1, 0.1, 0.35, metal, 0, 0.16, -0.3); box(0.05, 0.05, 0.4, metal, 0, 0.02, -1.35); }
+  const W = WEAPONS[w] || WEAPONS.pistol;
+  const core = new THREE.Mesh(solidGeo(W.shape), new THREE.MeshStandardMaterial({ color: W.color, emissive: W.color, emissiveIntensity: 0.7, roughness: 0.3 }));
+  core.scale.setScalar(w === 'knife' ? 0.3 : 0.34); core.position.set(0, 0.05, -0.28); core.name = 'core';
+  const halo = new THREE.Mesh(ringGeo(W.shape), new THREE.MeshBasicMaterial({ color: W.color, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  halo.scale.setScalar(0.3); halo.position.copy(core.position); halo.name = 'halo';
+  gun.add(core, halo);
   return gun;
 }
 
@@ -120,8 +123,8 @@ export class Combat {
     this.gun = new THREE.Group();
     game.playerGroup.add(this.gun);
     this.setGun();
-    this.shieldMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 1),
-      new THREE.MeshBasicMaterial({ color: '#7fb8ff', transparent: true, opacity: 0.28, wireframe: false, depthWrite: false }));
+    this.shieldMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 2.2, 6, 1, true), // a hexagon wall
+      new THREE.MeshBasicMaterial({ color: '#7fb8ff', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }));
     this.shieldMesh.visible = false;
     game.playerGroup.add(this.shieldMesh);
     this.laser = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]),
@@ -281,7 +284,7 @@ export class Combat {
   makeEnemy(type, cell) {
     const def = ENEMIES[type], g = new THREE.Group(), body = new THREE.Group();
     const eyeW = new THREE.MeshBasicMaterial({ color: '#ffffff' }), eyeB = new THREE.MeshBasicMaterial({ color: '#1b2030' });
-    const mat = flat(def.color);
+    const mat = flat(def.color), mats = [mat];
     const eyes = (y, z, s, angry) => {
       for (const sx of [-1, 1]) {
         const w = new THREE.Mesh(new THREE.BoxGeometry(0.2 * s, 0.2 * s, 0.05), eyeW);
@@ -292,33 +295,31 @@ export class Combat {
         if (angry) { const br = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 0.06 * s, 0.06), eyeB); br.position.set(sx * 0.2 * s, y + 0.16 * s, z + 0.01); br.rotation.z = sx * 0.4; body.add(br); }
       }
     };
+    // every enemy is a shape with a face
+    const part = (shape, m, sx, sy, sz, x, y, z) => { const o = new THREE.Mesh(solidGeo(shape), m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); return o; };
     if (type === 'blob') {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.1), mat); m.position.y = 0.43; body.add(m);
-      eyes(0.55, 0.56, 1, false);
+      // Bouncer: a bouncy ball
+      const smooth = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.4 });
+      mats[0] = smooth;
+      body.add(part('sphere', smooth, 1.1, 1.1, 1.1, 0, 0.55, 0));
+      eyes(0.62, 0.56, 1, false);
     } else if (type === 'spiker') {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 0.6, 8), flat('#5a4a6a')); post.position.y = 0.3; g.add(post);
-      const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), mat); ball.position.y = 1.05; body.add(ball);
-      const spikeGeo = new THREE.ConeGeometry(0.12, 0.45, 5);
-      for (let i = 0; i < 8; i++) {
-        const s = new THREE.Mesh(spikeGeo, flat('#e0d4ff'));
-        const a = (i / 8) * Math.PI * 2, y = i % 2 ? 0.25 : -0.15;
-        s.position.set(Math.sin(a) * 0.6, 1.05 + y, Math.cos(a) * 0.6);
-        s.lookAt(Math.sin(a) * 2, 1.05 + y * 2, Math.cos(a) * 2); s.rotateX(Math.PI / 2);
-        body.add(s);
-      }
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 8), flat('#3c2f4a'));
-      barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 1.05, 0.6); body.add(barrel);
-      eyes(1.2, 0.5, 0.9, true);
+      // Spiky Star: a spinning star on a hex post that throws little stars
+      g.add(part('hex', flat('#5a4a6a'), 0.7, 0.7, 0.7, 0, 0.3, 0).rotateX(-Math.PI / 2));
+      const spinner = part('star', mat, 1.5, 1.5, 1.1, 0, 1.15, 0); spinner.name = 'spinner'; body.add(spinner);
+      const tip = part('prism', flat('#e0d4ff'), 0.32, 0.32, 0.32, 0, 1.15, 0.5); tip.rotation.x = Math.PI / 2; body.add(tip);
+      eyes(1.15, 0.43, 0.8, true);
     } else if (type === 'titan') {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, 3.2), mat); m.position.y = 1.5; body.add(m);
+      // Titan: a giant gem with a crown of stars and cube fists
+      body.add(part('gem', mat, 4.6, 3.6, 4.4, 0, 2.05, 0));
       const gold = flat('#ffd23f');
-      for (let i = 0; i < 5; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 5), gold); c.position.set(-1.2 + i * 0.6, 3.4, 0); body.add(c); }
-      const band = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.35, 0.6), gold); band.position.set(0, 3.1, 0); body.add(band);
-      for (const sx of [-1, 1]) { const fist = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.9), flat('#e0a400')); fist.position.set(sx * 2.2, 1.2, 0.4); body.add(fist); }
-      eyes(2.0, 1.61, 3, true);
+      for (let i = 0; i < 5; i++) body.add(part('star', gold, 0.7, 0.7, 0.5, -1.0 + i * 0.5, 4.25 + (i % 2 ? 0 : 0.15), 0));
+      for (const sx of [-1, 1]) body.add(part('cube', flat('#e0a400'), 0.9, 0.9, 0.9, sx * 2.1, 1.3, 0.4));
+      eyes(2.3, 1.62, 2.6, true);
     } else {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.5, 1.4), mat); m.position.y = 0.75; body.add(m);
-      for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), flat('#fff3dc')); h.position.set(sx * 0.6, 1.7, 0); h.rotation.z = -sx * 0.4; body.add(h); }
+      // Block Brute: a big rounded block with prism horns
+      body.add(part('cube', mat, 1.6, 1.5, 1.4, 0, 0.75, 0));
+      for (const sx of [-1, 1]) { const h = part('prism', flat('#fff3dc'), 0.38, 0.5, 0.3, sx * 0.55, 1.68, 0); h.rotation.z = -sx * 0.35; body.add(h); }
       eyes(1.0, 0.71, 1.4, true);
     }
     g.add(body);
@@ -338,7 +339,7 @@ export class Combat {
     label.scale.set(2.2, 0.55, 1); label.position.y = bar.position.y + 0.4; label.renderOrder = 12;
     g.add(label);
     const max = Math.round(def.hp * D().hp);
-    return { type, def, hp: max, max, label, alive: true, x: p.x, z: p.z, hx: p.x, hz: p.z, g, body, bar, fg, mats: [mat],
+    return { type, def, hp: max, max, label, alive: true, x: p.x, z: p.z, hx: p.x, hz: p.z, g, body, bar, fg, mats, spinner: body.getObjectByName('spinner'),
       kx: 0, kz: 0, flash: 0, fireT: 1 + Math.random(), respawn: 0, los: false, losT: 0, hop: Math.random() * 6, slideHit: -1, spinHit: -1,
       stun: 0, atkT: 3, state: null, stateT: 0, chargeT: 2 + Math.random() * 3, y: 0, base };
   }
@@ -446,7 +447,7 @@ export class Combat {
     if (this.cool > 0 || this.reloading > 0) return;
     const a = this.ammo[this.weapon];
     if (W.mag && a[0] <= 0) {
-      if (a[1] > 0) this.reload(); else if (!this.latch) { sfx.dry?.(); this.g.msg('Out of ammo! Buy more at the Shape Supermarket', 'bad'); }
+      if (a[1] > 0) this.reload(); else if (!this.latch) { sfx.dry?.(); this.g.msg('Out of energy! Get an Energy pack at the Shape Supermarket', 'bad'); }
       this.cool = 0.3;
       return;
     }
@@ -456,7 +457,7 @@ export class Combat {
     this.cool = W.rate;
     if (W.melee) {
       sfx.slash?.();
-      this.slashFx(dx, dz);
+      this.slashFx(dx, dz, W.color);
       for (const e of this.enemies) {
         if (!e.alive) continue;
         const ex = e.x - p.x, ez = e.z - p.z, d = Math.hypot(ex, ez);
@@ -474,14 +475,15 @@ export class Combat {
     for (let i = 0; i < (W.pellets || 1); i++) {
       const ang = (Math.random() - 0.5) * 2 * spread;
       const cx = dx * Math.cos(ang) - dz * Math.sin(ang), cz = dx * Math.sin(ang) + dz * Math.cos(ang);
-      this.hitscan(ox, oz, cx, cz, W.range, W.dmg, pierce, this.weapon === 'sniper' ? '#fff3a0' : '#ffe9a8');
+      this.hitscan(ox, oz, cx, cz, W.range, W.dmg, pierce, W.color, W.shape, W.speed);
     }
-    this.flashFx(ox, oz);
+    this.flashFx(ox, oz, W.shape, W.color);
     this.g.shake = Math.max(this.g.shake, this.weapon === 'shotgun' || this.weapon === 'sniper' ? 0.18 : 0.06);
     if (a[0] === 0 && a[1] > 0) setTimeout(() => this.reload(), 150);
   }
 
-  hitscan(ox, oz, dx, dz, range, dmg, pierce, color) {
+  // an instant line test; the shape bolt flies along it and the hits land when it arrives
+  hitscan(ox, oz, dx, dz, range, dmg, pierce, color, shape = this.g.shape, speed = 50) {
     const wall = this.wallDist(ox, oz, dx, dz, range);
     const hits = [];
     for (const e of this.enemies) {
@@ -492,9 +494,11 @@ export class Combat {
     }
     hits.sort((a, b) => a[0] - b[0]);
     let end = wall;
-    for (const [t, e] of pierce ? hits : hits.slice(0, 1)) { this.damage(e, dmg, dx * 3, dz * 3); if (!pierce) end = t; }
-    this.tracer(ox, oz, ox + dx * end, oz + dz * end, color);
-    if (end === wall && wall < range) this.g.sparks(new THREE.Vector3(ox + dx * end, 0.8, oz + dz * end), ['#c9ced6', '#ffffff'], 4, { speed: 2, up: 2, life: 0.3 });
+    for (const [t, e] of pierce ? hits : hits.slice(0, 1)) {
+      this.later.push({ t: t / speed, fn: () => this.damage(e, dmg, dx * 3, dz * 3) });
+      if (!pierce) end = t;
+    }
+    this.bolt(ox, oz, ox + dx * end, oz + dz * end, color, shape, speed, end === wall && wall < range);
     return { x: ox + dx * Math.max(0, end - 0.3), z: oz + dz * Math.max(0, end - 0.3) };
   }
 
@@ -517,7 +521,7 @@ export class Combat {
       this.g.ui.onKill?.(e);
       const pos = new THREE.Vector3(e.x, 0.8, e.z);
       this.g.sparks(pos, [e.def.color, '#ffffff', '#1b2030'], e.type === 'brute' ? 50 : 30, { speed: 5, up: 6, life: 0.9 });
-      this.g.burst(pos, e.def.color);
+      this.g.burst(pos, e.def.color, e.def.shape);
       const reward = e.def.reward * D().money * (1 + this.mod.money) * (e.minion ? 0.3 : 1), n = Math.min(40, Math.max(2, Math.round(reward / 20)));
       for (let i = 0; i < n; i++) this.dropCoin(e.x, e.z, reward / n);
       if (Math.random() < 0.25) this.dropCoin(e.x, e.z, 0, true);
@@ -580,7 +584,7 @@ export class Combat {
     if (shape === 'cube') {
       sfx.shove?.(); g.shake = 0.2 + lv * 0.08;
       const R = [3.2, 3.6, 4.6][lv - 1], dmg = [12, 28, 45][lv - 1], stun = [0, 1.5, 2][lv - 1];
-      g.burst(new THREE.Vector3(p.x + fx, 0.5, p.z + fz), '#ffffff');
+      g.burst(new THREE.Vector3(p.x + fx, 0.5, p.z + fz), '#ffffff', 'cube');
       if (lv === 3) this.ringFx(p.x, p.z, R, '#ffd23f');
       g.sparks(new THREE.Vector3(p.x + fx * 1.2, 0.4, p.z + fz * 1.2), ['#ffffff', '#ffd23f'], 20 + lv * 10, { speed: 6, up: 2, life: 0.4 });
       for (const e of this.enemies) {
@@ -606,8 +610,8 @@ export class Combat {
       const n = [6, 10, 16][lv - 1], dmg = [18, 28, 34][lv - 1], range = [7, 8, 10][lv - 1];
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2;
-        const end = this.hitscan(p.x, p.z, Math.cos(a), Math.sin(a), range, dmg, true, '#ffb703');
-        if (lv === 3) this.later.push({ t: 0.08, fn: () => this.explode(end.x, end.z, 1.5, 14, '#ffb703', true) });
+        const end = this.hitscan(p.x, p.z, Math.cos(a), Math.sin(a), range, dmg, true, '#ffb703', 'prism', 40);
+        if (lv === 3) this.later.push({ t: range / 40, fn: () => this.explode(end.x, end.z, 1.5, 14, '#ffb703', true, 'prism') });
       }
     } else if (shape === 'star') {
       this.spin = [0.55, 0.8, 0.8][lv - 1]; this.spinId = (this.spinId || 0) + 1;
@@ -662,7 +666,7 @@ export class Combat {
       this.stats.blocks++;
       if (this.skillLv.hex >= 2 && fromX != null) this.reflectFrom = [fromX, fromZ];
       sfx.block?.();
-      g.burst(new THREE.Vector3(p.x, 0.9, p.z), '#7fb8ff');
+      g.burst(new THREE.Vector3(p.x, 0.9, p.z), '#7fb8ff', 'hex');
       g.ui.onSave?.();
       return false;
     }
@@ -738,13 +742,14 @@ export class Combat {
     // level 3 slide: leave a burning trail
     if (p.slide > 0 && this.skillLv.sphere >= 3 && g.shape === 'sphere' && (this.fireDrop = (this.fireDrop || 0) - dt) <= 0) {
       this.fireDrop = 0.06;
-      const m = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.9, 6), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff8f3f' : '#ffd23f', transparent: true, opacity: 0.85 }));
-      m.position.set(p.x, 0.4, p.z); this.group.add(m);
+      // flames are little prisms pointing up
+      const m = new THREE.Mesh(solidGeo('prism'), new THREE.MeshBasicMaterial({ color: Math.random() < 0.5 ? '#ff8f3f' : '#ffd23f', transparent: true, opacity: 0.85 }));
+      m.position.set(p.x, 0.45, p.z); m.rotation.y = Math.random() * Math.PI; this.group.add(m);
       this.fires.push({ m, x: p.x, z: p.z, t: 2.5, tick: 0 });
     }
     this.fires = this.fires.filter((f) => {
       f.t -= dt; f.tick -= dt;
-      f.m.scale.setScalar(0.7 + Math.sin(this.t * 20 + f.x) * 0.15 + Math.min(1, f.t) * 0.3);
+      f.m.scale.setScalar(0.6 * (0.7 + Math.sin(this.t * 20 + f.x) * 0.15 + Math.min(1, f.t) * 0.3));
       f.m.material.opacity = Math.min(0.85, f.t);
       if (f.tick <= 0) {
         f.tick = 0.4;
@@ -756,7 +761,7 @@ export class Combat {
     // your thrown blades, reflected orbs
     this.shots = this.shots.filter((o) => {
       o.life -= dt;
-      o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt; o.m.rotation.y += dt * 18;
+      o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt; o.m.rotation.z += dt * 18;
       const x = o.m.position.x, z = o.m.position.z;
       let dead = o.life <= 0 || this.bulletStops(idx(z), idx(x));
       for (const e of this.enemies) {
@@ -866,11 +871,11 @@ export class Combat {
     // enemy shots
     this.orbs = this.orbs.filter((o) => {
       o.life -= dt;
-      o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt;
+      o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt; o.m.rotation.z += dt * 12;
       const x = o.m.position.x, z = o.m.position.z;
       let dead = o.life <= 0 || this.bulletStops(idx(z), idx(x)) || this.g.heightAt(idx(z), idx(x)) > (o.base || 0) + 1;
       if (!dead && this.spin > 0 && Math.hypot(x - p.x, z - p.z) < 2.6) { dead = true; this.stats.blocks++; }
-      if (!dead && Math.hypot(x - p.x, z - p.z) < (o.big ? 1 : 0.7) && p.y - (o.base || 0) < 1.5 && p.y > (o.base || 0) - 1) { dead = true; this.hurt(o.dmg, x - o.vx, z - o.vz, o.from || 'Spiker'); }
+      if (!dead && Math.hypot(x - p.x, z - p.z) < (o.big ? 1 : 0.7) && p.y - (o.base || 0) < 1.5 && p.y > (o.base || 0) - 1) { dead = true; this.hurt(o.dmg, x - o.vx, z - o.vz, o.from || 'Spiky Star'); }
       if (dead) { this.group.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); g.sparks(o.m.position, ['#c77dff', '#ffffff'], 6, { speed: 2, up: 2, life: 0.3 }); }
       return !dead;
     });
@@ -932,7 +937,7 @@ export class Combat {
       const k = 1 - e.stateT / 0.9; e.y = Math.sin(Math.min(1, k) * Math.PI) * 4;
       if (e.stateT <= 0) {
         e.y = 0; e.state = null; e.atkT = (2.4 - ph * 0.35) / fast;
-        g.shake = 0.6; sfx.pound?.(); g.burst(new THREE.Vector3(e.x, 0.3, e.z), '#ffd23f');
+        g.shake = 0.6; sfx.pound?.(); g.burst(new THREE.Vector3(e.x, 0.3, e.z), '#ffd23f', 'gem');
         const n = ph === 3 ? 3 : ph === 2 ? 2 : 1;
         for (let i = 0; i < n; i++) this.later.push({ t: i * 0.55, fn: () => this.ringWave(e.x, e.z, 7 + ph, 15, e.def.dmg * 0.8) });
         if (d < 3) this.hurt(e.def.dmg, e.x, e.z, 'Titan');
@@ -1007,24 +1012,25 @@ export class Combat {
     g.msg('You beat the Titan!' + gift + ' +1 skill point', 'good');
   }
   ringWave(x, z, max, speed, dmg) {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 6, 48), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9 }));
+    // a hexagon shockwave (close enough to a circle that the dodge feels fair)
+    const m = new THREE.Mesh(ringGeo('hex'), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.25, z); this.group.add(m);
     this.rings.push({ m, x, z, r: 0.5, max: max * 2.2, speed, dmg, t: 3, hit: false });
   }
 
   // ---------- skill effects ----------
-  ringFx(x, z, R, color) {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.12, 6, 40), new THREE.MeshBasicMaterial({ color, transparent: true }));
+  ringFx(x, z, R, color, shape = this.g.shape) {
+    const m = new THREE.Mesh(ringGeo(shape), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
     m.rotation.x = -Math.PI / 2; m.position.set(x, 0.3, z); m.scale.setScalar(0.3);
     this.group.add(m);
     this.fx.push({ m, life: 0.35, max: 0.35, grow: R * 2.6 });
   }
-  explode(x, z, r, dmg, color, small = false) {
+  explode(x, z, r, dmg, color, small = false, shape = this.g.shape) {
     const g = this.g, pos = new THREE.Vector3(x, 0.6, z);
-    g.burst(pos, color);
+    g.burst(pos, color, shape);
     g.sparks(pos, [color, '#ffffff', '#ffd23f'], small ? 12 : 26, { speed: small ? 3 : 6, up: 4, life: 0.5 });
     if (!small) { g.shake = Math.max(g.shake, 0.25); sfx.pound?.(); }
-    if (r > 0) this.ringFx(x, z, r, color);
+    if (r > 0) this.ringFx(x, z, r, color, shape);
     if (!dmg) return;
     for (const e of this.enemies) {
       if (!e.alive) continue;
@@ -1033,9 +1039,9 @@ export class Combat {
     }
   }
   shoot(x, z, dx, dz, speed, dmg, color, kind) {
-    const geo = kind === 'star' ? new THREE.OctahedronGeometry(0.3, 0) : new THREE.SphereGeometry(0.24, 10, 8);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color }));
-    m.position.set(x + dx * 0.6, 0.9, z + dz * 0.6); if (kind === 'star') m.scale.set(1.4, 0.4, 1.4);
+    // thrown stars spin flat like a disc; reflected shots come back as hexagons
+    const m = new THREE.Mesh(solidGeo(kind === 'star' ? 'star' : 'hex'), new THREE.MeshBasicMaterial({ color }));
+    m.position.set(x + dx * 0.6, 0.9, z + dz * 0.6); m.scale.set(0.6, 0.6, 0.3); m.rotation.x = -Math.PI / 2;
     this.group.add(m);
     this.shots.push({ m, vx: dx * speed, vz: dz * speed, life: 1.6, dmg, color, kind, hit: new Set() });
   }
@@ -1070,7 +1076,11 @@ export class Combat {
   }
 
   shootOrb(e, dx, dz, o = {}) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(o.big ? 0.36 : 0.22, 12, 8), new THREE.MeshBasicMaterial({ color: o.color || '#c77dff' }));
+    // enemies throw their own shape: stars from Spiky Stars, gem shards from the Titan
+    const shape = o.shape || e.def.shot || 'sphere';
+    const m = new THREE.Mesh(solidGeo(shape), new THREE.MeshBasicMaterial({ color: o.color || '#c77dff' }));
+    m.scale.setScalar(o.big ? 0.75 : 0.48);
+    if (shape === 'star') m.rotation.x = -Math.PI / 2; else m.rotation.y = Math.atan2(dx, dz);
     const off = e.def.r * 0.8 + 0.3;
     m.position.set(e.x + dx * off, (o.big ? 1.2 : 1.05) + (e.base || 0), e.z + dz * off);
     this.group.add(m);
@@ -1080,37 +1090,52 @@ export class Combat {
   }
 
   // ---------- visuals ----------
-  tracer(x1, z1, x2, z2, color) {
-    const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1, 0.85, z1), new THREE.Vector3(x2, 0.85, z2)]);
-    const m = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+  // a glowing shape that flies from (x1,z1) to (x2,z2), spinning, then pops
+  bolt(x1, z1, x2, z2, color, shape, speed, wall) {
+    const m = new THREE.Mesh(solidGeo(shape), new THREE.MeshBasicMaterial({ color, transparent: true }));
+    const big = shape === 'gem' ? 0.55 : shape === 'star' ? 0.42 : 0.34;
+    m.scale.setScalar(big); m.position.set(x1, 0.85, z1);
+    m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(x2 - x1, z2 - z1);
+    if (shape === 'gem') m.rotation.x = Math.PI / 2; // the lance points where it flies
     this.group.add(m);
-    this.fx.push({ m, life: 0.08, max: 0.08 });
+    const d = Math.hypot(x2 - x1, z2 - z1);
+    const dur = d / speed + 0.001;
+    this.fx.push({ m, life: dur, max: 1, bolt: { x1, z1, x2, z2, dur, color, shape, wall, spin: shape === 'gem' ? 0 : 16 } });
   }
-  flashFx(x, z) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true }));
-    m.position.set(x, 0.85, z);
+  // a shape outline that pops at a point (the muzzle, a hit)
+  popFx(x, y, z, shape, color, size = 0.3, life = 0.18, grow = 5) {
+    const m = new THREE.Mesh(ringGeo(shape), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+    m.position.set(x, y, z); m.scale.setScalar(size);
+    m.lookAt(this.g.camera.position);
     this.group.add(m);
-    this.fx.push({ m, life: 0.06, max: 0.06, grow: 6 });
+    this.fx.push({ m, life, max: life, grow });
   }
-  slashFx(dx, dz) {
-    const p = this.g.p;
-    const m = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.07, 6, 20, Math.PI * 0.8), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true }));
-    m.position.set(p.x, 0.8, p.z);
-    m.rotation.x = -Math.PI / 2;
-    m.rotation.z = Math.atan2(-dz, dx) - Math.PI * 0.4;
-    this.group.add(m);
-    this.fx.push({ m, life: 0.15, max: 0.15 });
+  flashFx(x, z, shape, color) { this.popFx(x, 0.85, z, shape, color, 0.18, 0.1, 6); }
+  // melee: a fan of prisms sweeping in front of you
+  slashFx(dx, dz, color = '#ffffff') {
+    const p = this.g.p, base = Math.atan2(dz, dx);
+    for (let i = 0; i < 5; i++) {
+      const a = base + (i - 2) * 0.32;
+      const m = new THREE.Mesh(solidGeo('prism'), new THREE.MeshBasicMaterial({ color, transparent: true }));
+      m.scale.set(0.32, 0.32, 0.18);
+      m.position.set(p.x + Math.cos(a) * 0.7, 0.8, p.z + Math.sin(a) * 0.7);
+      m.rotation.order = 'YXZ'; m.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)); m.rotation.x = -Math.PI / 2;
+      this.group.add(m);
+      this.fx.push({ m, life: 0.16 + i * 0.015, max: 0.2, fly: { vx: Math.cos(a) * 9, vz: Math.sin(a) * 9 } });
+    }
   }
 
   animate(dt, now) {
     const g = this.g, p = g.p;
     // gun follows the piece; point it at the aim while shooting
     this.gun.position.set(0.55, -0.05, 0);
+    const core = this.gun.getObjectByName('core'), halo = this.gun.getObjectByName('halo');
+    if (core) { core.rotation.z += dt * (this.reloading > 0 ? 9 : 2); core.position.y = 0.05 + Math.sin(now * 3) * 0.03; }
+    if (halo) { halo.rotation.z -= dt * 1.5; halo.scale.setScalar(this.reloading > 0 ? 0.3 * (1 - this.reloading / (WEAPONS[this.weapon].reload || 1)) : 0.3); }
     this.gun.rotation.y = g.pieceGroup.rotation.y;
     this.gun.position.applyAxisAngle(new THREE.Vector3(0, 1, 0), g.pieceGroup.rotation.y);
     this.gun.visible = g.mode === 'play';
-    if (this.reloading > 0) this.gun.rotation.x = Math.sin((this.reloading / WEAPONS[this.weapon].reload) * Math.PI) * 0.8;
-    else this.gun.rotation.x *= 0.8;
+    this.gun.rotation.x *= 0.8;
     this.shieldMesh.visible = this.shield > 0;
     if (this.shield > 0) { this.shieldMesh.rotation.y += dt * 2; this.shieldMesh.material.opacity = 0.2 + Math.sin(now * 12) * 0.06 + (this.shield < 0.8 ? Math.sin(now * 40) * 0.1 : 0); }
     if (this.spin > 0) g.pieceGroup.rotation.y += dt * 30;
@@ -1137,6 +1162,7 @@ export class Combat {
       else if (e.type === 'brute') { e.body.position.y = Math.abs(Math.sin(e.hop * 0.7)) * 0.12; e.body.scale.setScalar(e.state === 'wind' ? 1.12 : 1); }
       else if (e.type === 'titan') { e.body.position.y = Math.abs(Math.sin(e.hop * 0.4)) * 0.2; e.body.scale.setScalar(e.state === 'wind' ? 1.08 : 1); }
       else e.body.position.y = Math.sin(now * 2) * 0.05;
+      if (e.spinner) e.spinner.rotation.z += dt * (e.aggro ? 6 : 1.5);
       if (e.face != null) {
         let dr = e.face - e.body.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
         e.body.rotation.y += dr * Math.min(1, dt * 8);
@@ -1156,6 +1182,17 @@ export class Combat {
       f.life -= dt;
       f.m.material.opacity = Math.max(0, f.life / f.max);
       if (f.grow) f.m.scale.addScalar(dt * f.grow);
+      if (f.fly) { f.m.position.x += f.fly.vx * dt; f.m.position.z += f.fly.vz * dt; }
+      if (f.bolt) {
+        const b = f.bolt, q = 1 - Math.max(0, f.life) / b.dur;
+        f.m.position.set(b.x1 + (b.x2 - b.x1) * q, 0.85, b.z1 + (b.z2 - b.z1) * q);
+        f.m.rotation.z += dt * b.spin;
+        f.m.material.opacity = 1;
+        if (f.life <= 0) {
+          this.popFx(b.x2, 0.85, b.z2, b.shape, b.color, 0.25, 0.2, 5);
+          if (b.wall) this.g.sparks(f.m.position, [b.color, '#ffffff'], 4, { speed: 2, up: 2, life: 0.3 });
+        }
+      }
       if (f.life <= 0) { this.group.remove(f.m); f.m.geometry.dispose(); f.m.material.dispose(); return false; }
       return true;
     });
@@ -1180,7 +1217,7 @@ export class Combat {
     const price = this.priceOf(id);
     if (W && this.owned.has(id)) { this.select(id); return 'Equipped'; }
     if (it?.kind === 'gear' && this.gear.has(id)) { return this.equip[it.slot] === id ? 'Already wearing it' : (this.equipItem(id), 'Equipped'); }
-    if (id === 'ammo' && this.ammoFull()) return 'Ammo is already full';
+    if (id === 'ammo' && this.ammoFull()) return 'Energy is already full';
     if (this.money < price) return 'Not enough money';
     this.money -= price; this.stats.buys++;
     if (W) { this.owned.add(id); this.ammo[id] = [W.mag, W.reserve]; this.select(id); }
