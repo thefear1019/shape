@@ -35,6 +35,16 @@ export class Net extends EventTarget {
     this.connecting = null;
   }
 
+  // this player's friend code, made once and kept on the device
+  get fid() {
+    let f = null; try { f = localStorage.getItem('shape.fid'); } catch {}
+    if (!/^[A-Z0-9]{6}$/.test(f || '')) {
+      const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      f = Array.from({ length: 6 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+      try { localStorage.setItem('shape.fid', f); } catch {}
+    }
+    return f;
+  }
   // the player can switch online play off in Settings (peer to peer shares your connection with other players)
   get allowed() { try { return localStorage.getItem('shape.online') !== 'off'; } catch { return true; } }
   // the page comes from our own server: use its WebSocket
@@ -141,7 +151,7 @@ export class Net extends EventTarget {
         };
         conn.on('data', (m) => { this.heard = Date.now(); firstMsg(m); this.receive(m); });
         conn.on('close', () => { if (this.conn === conn) this.lost(); else finish('none'); });
-        conn.send({ t: 'hello', profile: this.profile });
+        conn.send({ t: 'hello', profile: { ...this.profile, fid: this.fid } });
         setTimeout(() => { if (!welcomed) { try { conn.close(); } catch {} finish('none'); } }, 6000);
       });
     });
@@ -174,7 +184,7 @@ export class Net extends EventTarget {
     this.local = hub.open((m) => queueMicrotask(() => this.receive(m)));
     this.online = true; this.mode = 'host'; this.server = n;
     this.watch();
-    hub.message(this.local, { t: 'hello', profile: this.profile });
+    hub.message(this.local, { t: 'hello', profile: { ...this.profile, fid: this.fid } });
     return 'ok';
   }
   // heartbeats both ways, so a player (or host) who vanished is noticed quickly
@@ -222,6 +232,7 @@ export class Net extends EventTarget {
 
   send(t, data = {}) {
     const m = { t, ...data };
+    if (m.profile) m.profile = { ...m.profile, fid: this.fid };
     if (this.mode === 'ws') { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
     else if (this.mode === 'peer') { if (this.conn?.open) this.conn.send(m); }
     else if (this.mode === 'host' && this.local) this.hostState?.hub.message(this.local, JSON.parse(JSON.stringify(m)));

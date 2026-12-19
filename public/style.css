@@ -723,3 +723,28 @@ body.inmini #worldsBtn{display:none!important}
 .wtags .wtag.team{background:#fff3c4;color:#8a5a00}.wtags .wtag.live{background:#dff7e8;color:#1c8a4c}.wtags .wtag.done{background:#e8e2ff;color:#5b3fb3}
 .wbody .btn[disabled]{opacity:.55;filter:grayscale(.6);cursor:not-allowed}
 @media(max-width:600px){#worldsList{grid-template-columns:1fr 1fr;gap:8px}.wcard img{height:84px}.wbody small{display:none}.wbody{padding:8px}}
+/* pop-ups cover the HUD: the Chat button stays out of their way */
+body:has(.overlay:not([hidden])) #chatBtn{display:none}
+#worlds .seg button{white-space:nowrap}
+@media(max-width:600px){
+  #worlds .bar{flex-wrap:wrap}#worlds .bar h2{font-size:26px}
+  #worlds .bar .sub{order:3;flex-basis:100%;text-align:left;font-size:13px}
+  #worldsTabs{overflow-x:auto;scrollbar-width:none}#worldsTabs button{padding-left:10px;padding-right:10px;font-size:14px}
+}
+/* friends */
+#worldsList.friends{display:block}
+.fbox h3{margin:16px 0 6px}.fbox h3 small{color:#8a90a0}
+.mycode{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700;color:#3d4a5c}
+.mycode b{font:700 24px Fredoka,sans-serif;letter-spacing:.12em;color:#1b2030;background:#fff3c4;padding:2px 12px;border-radius:10px}
+.addcode{display:flex;gap:8px;margin-top:10px}
+.addcode input{flex:1;max-width:220px;font:700 18px Fredoka,sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:6px 12px;border-radius:12px;border:2px solid #e6ebf3}
+.flist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.flist li{display:flex;align-items:center;gap:10px;background:#f6f8fc;border-radius:14px;padding:8px 10px}
+.flist li.on{background:#e9f9ef}.flist li.none{color:#8a90a0;justify-content:center}
+.fav svg{width:30px;height:30px;display:block}
+.fname{flex:1;text-align:left;display:flex;flex-direction:column;line-height:1.2}.fname small{color:#5b6575}.flist li.on .fname small{color:#1c8a4c}
+.flist .btn[disabled]{opacity:.55}
+.wtags .wtag.friend{background:#ffe4ec;color:#c2185b}
+#freq{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 110px);transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;background:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 10px 30px rgba(10,40,60,.3);max-width:94vw}
+#freq[hidden]{display:none}
+#freqTxt{display:flex;align-items:center;gap:8px;font-weight:600}

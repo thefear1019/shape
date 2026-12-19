@@ -157,7 +157,7 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Bag** (I): wear or take off equipment, use items, hold a weapon, level up skills, and see all your stats.
 
 ## Worlds
-Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team missions, Adventures, Races.
+Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team, Solo, Races and Friends.
 
 - **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
 - **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.
@@ -177,6 +177,14 @@ They need several players together, of the right shapes:
 | Full House | one of every shape | $1500 |
 
 Every player has a lane behind a gate only their shape fits through. A button in each lane opens the door in **another player's** lane, so nobody gets through alone. At the top, everyone stands on a glowing pad of their own shape **at the same time** and the golden team gate opens to the portal. The top bar shows which shapes are there (⚪✓ ⬛…). Buttons and the gate are shared, and a player who joins late catches up. Repeat runs pay a third of the reward. The Worlds board only lets you start missions your shape can help with.
+
+### Friends
+The **Friends** tab on the Worlds board has your **friend code** (6 letters and numbers, made once on your device; tap Copy to share it).
+
+- Add a friend from **Playing now** (+ Add friend), or type their code. They get an Accept / No card, so nobody becomes your friend without saying yes.
+- Your friends list shows who's online and which world they're in. **Join** takes you there and drops you next to them (team missions only if your shape fits).
+- Friends have a ★ before their name tag, and the Worlds board shows which worlds your friends are in.
+- The list is saved on your device, with no account. Remove takes a friend off it.
 
 ## Online play
 Online play is on by default (Settings: Online play). Other players in the same place show up as see-through ghosts with name tags; you only see the players in your own world or mission.

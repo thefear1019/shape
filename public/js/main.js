@@ -433,13 +433,15 @@ net.on('reconnected', () => {
 });
 net.on('wroster', (m) => {
   placeCounts = m.counts || {};
+  everyone = (m.everyone || []).filter((o) => o.id !== state.myId);
+  refreshFriends();
   if (!$('worlds').hidden) renderWorlds();
   if (!state.inWorld || (m.place && m.place !== myPlace)) return;
   const ids = new Set();
   for (const p of m.players) {
     if (p.id === state.myId) continue;
     ids.add(p.id);
-    if (!game.remotes.has(p.id)) game.addRemote(p.id, p);
+    if (!game.remotes.has(p.id)) game.addRemote(p.id, isFriend(p.profile?.fid) ? { ...p, name: '★ ' + p.name } : p);
   }
   for (const id of [...game.remotes.keys()]) if (!ids.has(id)) game.removeRemote(id);
 });
@@ -473,6 +475,15 @@ net.on('act', (m) => game.applyAct(m));
 net.on('states', (m) => {
   state.states = m.p;
   for (const [id, p] of Object.entries(m.p)) if (+id !== state.myId) game.updateRemote(+id, p);
+  // just arrived to join a friend: hop next to them
+  if (joining && Date.now() < joining.until) {
+    const rm = game.remotes.get(joining.id);
+    if (rm?.has && game.p && game.mode === 'play') {
+      game.p.x = rm.target.x + 1.6; game.p.z = rm.target.z + 1.2; game.p.y = rm.target.y; game.p.vy = 0;
+      toast(`You joined ${joining.name}!`, 'good', 1800);
+      joining = null;
+    }
+  }
 });
 
 net.on('results', (m) => {
@@ -1478,6 +1489,8 @@ function thumb(def) {
 function renderWorlds() {
   const cb = game.combat, done = cb?.stats.worlds || {};
   for (const b of $('worldsTabs').children) b.classList.toggle('on', b.dataset.t === worldsTab);
+  if (worldsTab === 'friends') return renderFriends();
+  $('worldsList').classList.remove('friends');
   const n = (id) => placeCounts[id] || 0;
   const online = net.online, me = profile.shape;
   $('worldsNet').innerHTML = online ? `<b class="ok">● Online</b> · ${Object.values(placeCounts).reduce((a, b) => a + b, 0)} playing` : '<b class="off">● Offline</b> · team missions need friends online';
@@ -1487,6 +1500,7 @@ function renderWorlds() {
     const needTxt = w.kind === 'team' ? w.need.map((s) => SHAPE_EMOJI[s]).join(' + ') : '';
     const tags = [w.kind === 'team' ? `<span class="wtag team">👥 ${w.need.length} players: ${needTxt}</span>` : `<span class="wtag">${w.tag}</span>`,
       n(w.id) ? `<span class="wtag live">● ${n(w.id)} here now</span>` : '',
+      ...everyone.filter((o) => o.place === w.id && isFriend(o.fid)).map((o) => `<span class="wtag friend">★ ${esc(o.name)}</span>`),
       done[w.id] ? `<span class="wtag done">✓ ${done[w.id]}×</span>` : '',
       w.kind === 'team' ? `<span class="wtag">$${w.reward}</span>` : ''].join('');
     return `<div class="wcard ${w.kind}"><img alt="" src="${thumb(w.def)}"><div class="wbody"><b>${w.name}</b><small>${w.desc}</small><div class="wtags">${tags}</div>
@@ -1518,6 +1532,113 @@ $('worldsList').addEventListener('click', (e) => {
   w.go();
   if (w.kind === 'team') toast(net.online ? `Team mission! You need ${w.need.map((s) => SHAPE_EMOJI[s]).join(' + ')}. Invite friends to Worlds → ${w.name}` : 'You are offline: friends can\'t join you right now', net.online ? 'info' : 'bad', 3500);
 });
+// ---------- friends: no accounts, just friend codes kept on each device ----------
+// A request goes to a player you can see online (or by their code); they have to accept it.
+let everyone = [], joining = null;
+const sent = new Set();
+const loadFriends = () => { try { return JSON.parse(localStorage.getItem('shape.friends')) || []; } catch { return []; } };
+let friends = loadFriends();
+const saveFriends = () => { try { localStorage.setItem('shape.friends', JSON.stringify(friends)); } catch {} };
+const isFriend = (fid) => !!fid && friends.some((f) => f.fid === fid);
+const placeName = (id) => id === 'world' ? 'Shapetown' : WORLDS.find((w) => w.id === id)?.name || 'a world';
+function addFriend(o) {
+  if (!o.fid || isFriend(o.fid) || o.fid === net.fid) return false;
+  friends.push({ fid: o.fid, name: String(o.name).slice(0, 16), shape: SHAPES.includes(o.shape) ? o.shape : 'cube', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#3a86ff', since: Date.now() });
+  saveFriends();
+  // their ghost gets a star
+  const r = everyone.find((x) => x.fid === o.fid);
+  if (r && game.remotes.has(r.id)) { const rm = game.remotes.get(r.id); game.addRemote(r.id, { name: '★ ' + r.name, profile: rm.profile }); }
+  return true;
+}
+// the friends list follows renames and new looks of friends who are online
+function refreshFriends() {
+  let changed = false;
+  for (const f of friends) { const o = everyone.find((x) => x.fid === f.fid); if (o && (o.name !== f.name || o.color !== f.color)) { f.name = o.name; f.color = o.color; changed = true; } }
+  if (changed) saveFriends();
+}
+function renderFriends() {
+  const L = $('worldsList');
+  L.classList.add('friends');
+  const online = net.online;
+  $('worldsNet').innerHTML = online ? `<b class="ok">● Online</b> · ${everyone.length + 1} playing` : '<b class="off">● Offline</b> · friends show up when you are online';
+  const who = (o, extra = '') => `<span class="fav">${iconSVG(o.shape, o.color)}</span><span class="fname"><b>${esc(o.name)}</b>${extra}</span>`;
+  const mine = friends.map((f) => {
+    const o = everyone.find((x) => x.fid === f.fid);
+    const w = o && WORLDS.find((x) => x.id === o.place), fits = !w || w.kind !== 'team' || w.need.includes(profile.shape) || w.need.includes('any');
+    return `<li class="${o ? 'on' : ''}">${who(o || f, o ? `<small>● in ${esc(placeName(o.place))}</small>` : '<small>offline</small>')}
+      ${o ? `<button class="btn small" data-join="${f.fid}" ${fits ? '' : 'disabled title="Your shape can\'t join that mission"'}>Join</button>` : ''}
+      <button class="linkbtn" data-unfriend="${f.fid}" aria-label="Remove ${esc(f.name)}">Remove</button></li>`;
+  }).join('');
+  const others = everyone.filter((o) => o.fid && !isFriend(o.fid)).map((o) => `<li>${who(o, `<small>in ${esc(placeName(o.place))}</small>`)}
+      <button class="btn small alt" data-ask="${o.id}" ${sent.has(o.fid) ? 'disabled' : ''}>${sent.has(o.fid) ? 'Request sent' : '+ Add friend'}</button></li>`).join('');
+  L.innerHTML = `<div class="fbox">
+    <div class="mycode">Your friend code <b>${net.fid}</b> <button class="btn small alt" id="copyCode">Copy</button></div>
+    <form class="addcode" id="addCode"><input id="codeIn" maxlength="6" placeholder="Friend's code" autocomplete="off" aria-label="Friend's code"><button class="btn small">Add</button></form>
+    <h3>Your friends <small>${friends.length}</small></h3>
+    <ul class="flist">${mine || '<li class="none">No friends yet. Add someone below, or swap codes with a friend.</li>'}</ul>
+    <h3>Playing now</h3>
+    <ul class="flist">${others || `<li class="none">${online ? 'Nobody else is online right now.' : 'You are offline.'}</li>`}</ul>
+  </div>`;
+}
+$('worldsList').addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.id === 'copyCode') { navigator.clipboard?.writeText(net.fid).then(() => toast('Friend code copied', 'good'), () => toast(net.fid, 'info', 2500)); return; }
+  const ask = t.closest('[data-ask]'), join = t.closest('[data-join]'), un = t.closest('[data-unfriend]');
+  if (ask) {
+    const o = everyone.find((x) => x.id === +ask.dataset.ask);
+    if (!o) return;
+    net.send('friend', { to: o.id }); sent.add(o.fid); renderFriends();
+  }
+  if (un) { friends = friends.filter((f) => f.fid !== un.dataset.unfriend); saveFriends(); renderFriends(); }
+  if (join) {
+    const o = everyone.find((x) => x.fid === join.dataset.join);
+    if (!o) return;
+    closeWorlds();
+    joining = { id: o.id, name: o.name, until: Date.now() + 20_000 };
+    if (o.place === myPlace) return; // same place: hop over on the next position update
+    const go = () => { if (o.place !== 'world') WORLDS.find((w) => w.id === o.place)?.go(); };
+    if (game.inMini) { mini.quit(); setTimeout(go, 400); } else go();
+  }
+});
+$('worldsList').addEventListener('submit', (e) => {
+  if (e.target.id !== 'addCode') return;
+  e.preventDefault();
+  const code = $('codeIn').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(code)) { toast('A friend code has 6 letters and numbers', 'bad', 1800); return; }
+  if (code === net.fid) { toast("That's your own code!", 'info', 1600); return; }
+  if (isFriend(code)) { toast('Already friends', 'info', 1400); return; }
+  if (!net.online) { toast('You need to be online to add a friend', 'bad', 1800); return; }
+  net.send('friend', { code });
+  $('codeIn').value = '';
+});
+// incoming requests wait in a little card with Accept / No
+const asks = [];
+function showAsk() {
+  const a = asks[0], box = $('freq');
+  box.hidden = !a;
+  if (!a) return;
+  $('freqTxt').innerHTML = `<span class="fav">${iconSVG(a.shape, a.color)}</span><span><b>${esc(a.name)}</b> wants to be friends</span>`;
+}
+net.on('freq', (m) => {
+  if (!m.fid || isFriend(m.fid)) { if (m.fid) net.send('friendok', { to: m.from }); return; }
+  if (asks.some((a) => a.fid === m.fid)) return;
+  asks.push(m); showAsk(); sfx.coin?.();
+});
+net.on('friendok', (m) => {
+  if (!sent.has(m.fid) && !isFriend(m.fid)) return; // only answers to our own requests
+  if (addFriend(m)) { toast(`${m.name} is now your friend!`, 'good', 2200); sfx.fanfare?.(); }
+  sent.delete(m.fid);
+  if (!$('worlds').hidden && worldsTab === 'friends') renderFriends();
+});
+net.on('freqsent', (m) => { toast(`Friend request sent to ${m.name}`, 'info', 1800); });
+$('freqYes').addEventListener('click', () => {
+  const a = asks.shift();
+  if (a) { addFriend(a); net.send('friendok', { to: a.from }); toast(`${a.name} is now your friend!`, 'good', 2000); }
+  showAsk();
+  if (!$('worlds').hidden && worldsTab === 'friends') renderFriends();
+});
+$('freqNo').addEventListener('click', () => { asks.shift(); showAsk(); });
+
 // which world you are in, so you see (and only see) the players there
 function setPlace(id) {
   myPlace = id;

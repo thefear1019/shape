@@ -24,6 +24,8 @@ export function cleanProfile(p = {}) {
     mix: [1, 2, 3].includes(p.mix) ? p.mix : 1,
     color2: /^#[0-9a-f]{6}$/i.test(p.color2) ? p.color2.toLowerCase() : '#3a86ff',
     color3: /^#[0-9a-f]{6}$/i.test(p.color3) ? p.color3.toLowerCase() : '#ffd23f',
+    // friend code: lets friends find each other (no accounts)
+    fid: /^[A-Z0-9]{6}$/.test(p.fid) ? p.fid : '',
   };
 }
 
@@ -44,7 +46,7 @@ export class Hub {
 
   // a new connection. out(msg) delivers a message object to it.
   open(out) {
-    const c = { id: this.nextId++, out, profile: cleanProfile(), room: null, team: null, state: null, place: 'world', chatTimes: [] };
+    const c = { id: this.nextId++, out, profile: cleanProfile(), room: null, team: null, state: null, place: 'world', chatTimes: [], askTimes: [] };
     this.clients.set(c.id, c);
     return c;
   }
@@ -89,9 +91,11 @@ export class Hub {
   pushWorld() {
     const ws = this.world(), counts = {};
     for (const c of ws) counts[c.place] = (counts[c.place] || 0) + 1;
+    // everyone online and where they are (for the friends list and adding friends)
+    const everyone = ws.slice(0, 200).map((o) => ({ id: o.id, name: o.profile.name, fid: o.profile.fid, shape: o.profile.shape, color: o.profile.color, place: o.place }));
     for (const c of ws) {
       const players = ws.filter((o) => o.place === c.place).map((o) => ({ id: o.id, name: o.profile.name, profile: o.profile }));
-      this.send(c, { t: 'wroster', place: c.place, players, counts });
+      this.send(c, { t: 'wroster', place: c.place, players, counts, everyone });
     }
   }
   setPlace(c, id) {
@@ -280,6 +284,20 @@ export class Hub {
         if (!room.race.firstAt) room.race.firstAt = Date.now();
         this.sysChat(room, `${c.profile.name} finished in ${time.toFixed(2)}s!`);
         this.checkRaceEnd(room);
+        break;
+      }
+      // friend requests: to a player by id, or by friend code. The other player has to accept.
+      case 'friend':
+      case 'friendok': {
+        const now = Date.now();
+        c.askTimes = c.askTimes.filter((t) => now - t < 30_000);
+        if (c.askTimes.length >= 8) { this.send(c, { t: 'error', text: 'Slow down a little with friend requests.' }); break; }
+        c.askTimes.push(now);
+        const code = clean(m.code, 6).toUpperCase();
+        const to = Number.isInteger(m.to) ? this.clients.get(m.to) : code ? [...this.clients.values()].find((o) => o.profile.fid === code) : null;
+        if (!to || to === c) { if (m.t === 'friend') this.send(c, { t: 'error', text: code ? 'Nobody with that friend code is online right now.' : 'That player is not online any more.' }); break; }
+        this.send(to, { t: m.t === 'friend' ? 'freq' : 'friendok', from: c.id, name: c.profile.name, fid: c.profile.fid, shape: c.profile.shape, color: c.profile.color });
+        if (m.t === 'friend') this.send(c, { t: 'freqsent', name: to.profile.name });
         break;
       }
       case 'chat': {
