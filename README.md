@@ -188,7 +188,7 @@ Press **O** or the **🌐 Worlds** button for a board of every world, each with 
 
 The board also has a Solo / Multiplayer switch at the top.
 
-- **Palm Island** (Easy): a little island village in a turquoise lagoon, in a soft low-poly look: a sandy beach with a grassy corner, swaying palm trees, a wooden hut on stilts with steps, warm stone boulders and a sea arch, a raft with a sail bobbing by the shore, and a crackling campfire. Meet Sandy, Coco and Shelly, find the three shells with gems, and wade in the shallow lagoon (the Ball floats). Quit takes you home.
+- **Palm Island** (Easy): a little island village in a turquoise lagoon, in a soft low-poly look: a sandy beach with a grassy corner, swaying palm trees, a wooden hut on stilts with steps, warm stone boulders and a sea arch, a raft with a sail bobbing by the shore, and a crackling campfire. Meet Sandy, Coco and Shelly, find the three shells with gems, and wade in the shallow lagoon (the Ball floats). Get there by raft: walk onto the wooden pier on the lake round Circle Town's statue and press E to sail (or use Worlds). To get home, press E by the raft on the beach (or Quit).
 - **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
 - **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.
 - **Shape Rush**: a walled arena of 16 enemies that stay down. Clear it: $600 the first time, $150 after.

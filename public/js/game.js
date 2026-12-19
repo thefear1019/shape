@@ -187,6 +187,18 @@ function labelSprite(text, color) {
   return s;
 }
 
+// a log raft with a curved sail (Palm Island's beach and the dock in Circle Town)
+function makeRaft() {
+  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, ...o });
+  const raft = new THREE.Group(), logM = M('#b8814a');
+  for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.2, 7).rotateZ(Math.PI / 2), logM); l.position.z = (i - 2.5) * 0.44; l.castShadow = true; raft.add(l); }
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.2, 6), M('#8a5a2e')); mast.position.set(0.3, 1.7, 0); raft.add(mast);
+  const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.9, 4, 1), M('#f1e3c2', { side: THREE.DoubleSide }));
+  sail.geometry.attributes.position.array.forEach((v, i, a) => { if (i % 3 === 2) a[i] = Math.sin(((a[i - 2] + 0.8) / 1.6) * Math.PI) * 0.3; });
+  sail.geometry.computeVertexNormals(); sail.rotation.y = Math.PI / 2; sail.position.set(0.3, 2.1, 0); raft.add(sail);
+  return raft;
+}
+
 // a speech bubble: the words wrap onto as many lines as they need, with a little tail pointing down at the speaker
 function speechSprite(text, color = '#ffd23f') {
   const W = 512, font = '600 30px Fredoka, Nunito, sans-serif', meas = document.createElement('canvas').getContext('2d');
@@ -655,6 +667,7 @@ export class Game {
     this.buildPads();
     this.buildDoors();
     this.buildFlowers();
+    this.buildDock();
     this.buildPearls(sv.pearls || []);
     this.markFlag();
     this.combat.restore(sv);
@@ -1178,6 +1191,8 @@ export class Game {
       }
       best = { ...a, r, c, score };
     }
+    if (this.isWorld && this.dock && Math.hypot(this.dock.x - p.x, this.dock.z - p.z) < 2.2) return { kind: 'dock', ok: true, label: 'Sail to Palm Island ⛵', score: 0 };
+    if (this.inMini?.mini === 'island' && this.homeRaft && Math.hypot(this.homeRaft.x - p.x, this.homeRaft.z - p.z) < 2.6) return { kind: 'sailhome', ok: true, label: 'Sail home ⛵', score: 0 };
     if (this.isWorld) for (const d of this.doors || []) {
       const dist = Math.hypot(d.x - p.x, d.z - p.z);
       if (dist < 1.7 && (!best || dist < best.score)) best = { kind: 'house', ok: true, label: 'Go inside', door: d, score: dist };
@@ -1203,6 +1218,28 @@ export class Game {
       lamp.position.set(cx + Math.sin(a) * (D[shape] + 0.1) + Math.cos(a) * 0.6, 1.75, cz + Math.cos(a) * (D[shape] + 0.1) - Math.sin(a) * 0.6);
       this.world.add(mat, lamp);
     }
+  }
+  // a wooden pier on the lake round Circle Town's statue, with a raft that sails to Palm Island
+  buildDock() {
+    const st = this.stage, reg = (st.def.regions || []).find((g) => g.name === 'Circle Town');
+    this.dock = null;
+    if (!reg) return;
+    let zr = -1, zc = -1;
+    for (let r = reg.r0; r <= reg.r1; r++) for (let c = reg.c0; c <= reg.c1; c++) if (st.at(r, c) === 'Z') { if (zr < 0) zc = c; zr = r; }
+    if (zr < 0) return;
+    let r = zr + 1;
+    while (st.at(r, zc) === '~' && r < reg.r1) r++;
+    if (r - zr < 2) return;
+    const x = zc * CELL, shoreZ = r * CELL - CELL / 2, wood = new THREE.MeshStandardMaterial({ color: '#b8814a', roughness: 0.85, flatShading: true });
+    const dark = new THREE.MeshStandardMaterial({ color: '#8a5a2e', roughness: 0.9, flatShading: true });
+    const len = (r - zr - 1) * CELL - 0.6, grp = new THREE.Group();
+    for (let i = 0; i < Math.floor(len / 0.5); i++) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.12, 0.42), wood); p.position.set(0, 0.12, -0.3 - i * 0.5); p.castShadow = p.receiveShadow = true; grp.add(p); }
+    for (const dz of [-0.4, -len + 0.2]) for (const dx of [-0.75, 0.75]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 1.3, 6), dark); post.position.set(dx, -0.2, dz); grp.add(post); }
+    const sign = labelSprite('⛵ Palm Island', '#1fb5a8'); sign.position.set(-1.1, 2, -0.4); sign.scale.set(2.4, 0.6, 1); grp.add(sign);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.7, 6), dark); pole.position.set(-1.1, 0.85, -0.4); grp.add(pole);
+    grp.position.set(x, 0, shoreZ); this.world.add(grp);
+    const raft = makeRaft(); raft.position.set(x + 1.9, 0, shoreZ - len + 0.6); raft.rotation.y = Math.PI / 2; raft.scale.setScalar(0.8); this.world.add(raft);
+    this.dock = { x, z: shoreZ + 0.6, raft };
   }
   // spring flowers in every town, their heads in the town's own shape (a square, a circle, a star...)
   buildFlowers() {
@@ -1304,14 +1341,10 @@ export class Game {
     arch.rotation.y = -0.5; arch.castShadow = true; add(arch, 35 * CELL, -0.3, 11 * CELL);
     // a raft with a sail, bobbing by the beach
     {
-      const raft = new THREE.Group(), logM = M('#b8814a');
-      for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.2, 7).rotateZ(Math.PI / 2), logM); l.position.z = (i - 2.5) * 0.44; l.castShadow = true; raft.add(l); }
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.2, 6), M('#8a5a2e')); mast.position.set(0.3, 1.7, 0); raft.add(mast);
-      const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.9, 4, 1), M('#f1e3c2', { side: THREE.DoubleSide }));
-      sail.geometry.attributes.position.array.forEach((v, i, a) => { if (i % 3 === 2) a[i] = Math.sin(((a[i - 2] + 0.8) / 1.6) * Math.PI) * 0.3; });
-      sail.geometry.computeVertexNormals(); sail.rotation.y = Math.PI / 2; sail.position.set(0.3, 2.1, 0); raft.add(sail);
-      raft.position.set(4 * CELL, 0, 15 * CELL); raft.rotation.y = 0.2; W.add(raft);
+      const raft = makeRaft();
+      raft.position.set(5.6 * CELL, 0, 15 * CELL); raft.rotation.y = 0.2; W.add(raft);
       anim.raft = raft;
+      this.homeRaft = { x: 7 * CELL, z: 15 * CELL }; // stand by it on the beach to sail home
     }
     // the campfire: a ring of stones, crossed logs, flames and a warm flickering light
     {
@@ -1352,6 +1385,7 @@ export class Game {
   }
   updateHouse() {
     this.tickIsland(this.dt || 0.016, performance.now() / 1000);
+    if (this.isWorld && this.dock?.raft) { const t = performance.now() / 1000; this.dock.raft.position.y = -0.05 + Math.sin(t * 1.3) * 0.07; this.dock.raft.rotation.x = Math.sin(t * 1.1) * 0.04; }
     if (this.flowers) this.flowers.visible = this.isWorld && this.sky.clock?.season?.id === 'spring';
     if (this.inMini?.mini !== 'house' || this.leaving) return;
     if (idx(this.p.z) >= this.stage.H - 1) { this.leaving = true; this.ui.onHouseExit?.(); }
@@ -1359,6 +1393,8 @@ export class Game {
   doAction(a) {
     if (!a.ok) { this.msg(a.why, 'bad'); sfx.dry?.(); return; }
     if (a.kind === 'house') { this.ui.onHouse?.(a.door); return; }
+    if (a.kind === 'dock') { this.ui.onDock?.(); return; }
+    if (a.kind === 'sailhome') { this.ui.onHouseExit?.(); return; }
     if (a.kind === 'bridge') {
       const cb = this.combat, kind = cb.bag.log ? 'log' : 'stone';
       if (!this.addBridge(a.r, a.c)) return;
@@ -1835,7 +1871,7 @@ export class Game {
       this.msg('Checkpoint!', 'good');
       this.ui.onSave?.();
     }
-    if (this.isWorld) {
+    if (this.isWorld || ['house', 'island'].includes(this.inMini?.mini)) { // (houses and Palm Island have people to talk to too)
       const sh = st.shrines.find((q) => q.r === r0 && q.c === c0);
       if (sh && !lv.shrines.has(sh.id) && p.y < 1) this.claimShrine(sh);
       // secret passages open as you walk into them; a Star (you or a friend) sees them sparkle
