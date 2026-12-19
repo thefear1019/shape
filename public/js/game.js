@@ -207,7 +207,7 @@ function speechSprite(text, color = '#ffd23f') {
   let cur = '';
   for (const w of String(text).split(/\s+/)) { const t = cur ? cur + ' ' + w : w; if (meas.measureText(t).width > 430 && cur) { lines.push(cur); cur = w; } else cur = t; }
   if (cur) lines.push(cur);
-  const shown = lines.slice(0, 5), lw = Math.min(470, Math.max(...shown.map((l) => meas.measureText(l).width)) + 56), H = shown.length * 38 + 46;
+  const shown = lines.slice(0, 6), lw = Math.min(470, Math.max(...shown.map((l) => meas.measureText(l).width)) + 56), H = shown.length * 38 + 46;
   const tex = canvasTex(W, H, (g) => {
     const x = (W - lw) / 2;
     g.fillStyle = 'rgba(16,24,32,.82)';
@@ -1626,11 +1626,11 @@ export class Game {
     }
   }
   // speech over someone's head: a villager (n), or you (null). Talking puts the words here, like the chatter.
-  say(n, text, secs = 4) {
+  say(n, text, secs = 4, color = null) {
     const g = n ? n.obj : this.playerGroup, ud = n ? g?.userData : (this.playerSay ||= {});
     if (!g || !ud) return;
     if (ud.chat) { (ud.chatOn || g).remove(ud.chat); ud.chat.material.map.dispose(); ud.chat.material.dispose(); }
-    const sp = speechSprite(text, n ? n.look?.color || '#ffd23f' : this.profile?.color || '#3a86ff');
+    const sp = speechSprite(text, color || (n ? n.look?.color || '#ffd23f' : this.profile?.color || '#3a86ff'));
     sp.position.y = n ? 2.3 : 2.1;
     g.add(sp); ud.chat = sp; ud.chatOn = g; ud.chatT = secs;
     if (n) { ud.bubble.visible = false; ud.chatIn = Math.max(ud.chatIn || 0, 8); }

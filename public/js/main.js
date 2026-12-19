@@ -2063,16 +2063,31 @@ function convOpen(who, face = INFO_FACE, passive = null) {
   setModal(false);
   $('dialog').classList.toggle('greet', !!passive);
   $('dialog').classList.remove('npc'); $('dialog').querySelector('.conv').style.cssText = '';
+  // out in the game everything talks in speech bubbles: stories, portals and shrines speak over your own head
+  dlg.self = !!(state.inWorld && state.screen === 'game' && game.playerGroup);
+  if (dlg.self) $('dialog').classList.add('npc');
   $('dlgWho').textContent = who;
   $('dlgFace').innerHTML = face;
   $('dlgLog').innerHTML = '';
   $('dialog').hidden = false;
 }
 // queue lines for the other speaker; { sys: 'text' } shows a small note (item received, errand done)
-function convSay(lines) { if (!dlg) return; dlg.queue.push(...lines); convPump(); }
+function convSay(lines) { if (!dlg) return; dlg.queue.push(...(dlg.npc || dlg.self ? lines.flatMap(bubbleSized) : lines)); convPump(); }
+// a long paragraph becomes a few short bubbles, a sentence or two each
+function bubbleSized(line) {
+  if (typeof line !== 'string' || line.length <= 140) return [line];
+  const out = [];
+  let cur = '';
+  for (const sn of line.match(/[^.!?]+[.!?]+(\s|$)|[^.!?]+$/g) || [line]) {
+    if (cur && (cur + sn).length > 140) { out.push(cur.trim()); cur = ''; }
+    cur += sn;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
 function convAsk(choices) { if (!dlg) return; dlg.choices = choices; convPump(); }
 function bubble(text, cls) {
-  if (dlg?.npc && cls === 'sys') toast(text, 'good', 2600); // talking face to face: notes pop up as a toast
+  if ((dlg?.npc || dlg?.self) && cls === 'sys') toast(text, 'good', 2600); // talking face to face: notes pop up as a toast
   const el = document.createElement('div');
   el.className = 'bub ' + cls;
   el.textContent = text;
@@ -2085,7 +2100,7 @@ function convPump() {
   const line = dlg.queue.shift();
   if (line == null) return convActs();
   if (typeof line === 'object') { bubble(line.sys, 'sys'); return convPump(); }
-  if (dlg.npc) game.say(dlg.npc, line, 600); // stays up until the next line
+  if (dlg.npc || dlg.self) game.say(dlg.npc || null, line, 600, dlg.npc ? null : '#ffd23f'); // stays up until the next line
   // type the line out; a press finishes it at once
   const el = bubble('', 'them'), t = { el, text: line, i: 0 };
   dlg.typing = t;
@@ -2128,7 +2143,7 @@ function convChoose(i) {
   if (!c || dlg.typing || dlg.queue.length) return;
   dlg.choices = null;
   bubble(c.label, 'me');
-  if (dlg.npc) game.say(null, c.label, 3);
+  if (dlg.npc || dlg.self) game.say(null, c.label, 3);
   sfx.click?.();
   c.go?.();
   convActs();
@@ -2137,7 +2152,7 @@ function convStop() { if (dlg?.typing) clearInterval(dlg.typing.timer); }
 function openDialog(who, lines) { convOpen(who); convSay(lines); }
 function closeDialog() {
   convStop();
-  if (dlg?.npc) { const ud = dlg.npc.obj?.userData; if (ud?.chat) ud.chatT = Math.min(ud.chatT, 2.5); } // their last words fade away
+  if (dlg?.npc || dlg?.self) { const ud = dlg.npc ? dlg.npc.obj?.userData : game.playerSay; if (ud?.chat) ud.chatT = Math.min(ud.chatT, dlg.npc ? 2.5 : 0.6); } // their last words fade away
   dlg = null;
   $('dialog').hidden = true;
   setModal(false);
@@ -2170,8 +2185,8 @@ const nearPos = (n) => {
     b.classList.toggle('float', !!q);
     if (q) { b.style.left = q.x + 'px'; b.style.top = q.y + 'px'; } else b.style.left = b.style.top = '';
   }
-  if (dlg?.npc && !$('dialog').hidden) {
-    const c = $('dialog').querySelector('.conv'), q = nearPos(dlg.npc);
+  if ((dlg?.npc || dlg?.self) && !$('dialog').hidden) {
+    const c = $('dialog').querySelector('.conv'), q = nearPos(dlg.npc || null);
     if (q) { c.style.left = q.x + 'px'; c.style.top = q.y + 'px'; }
     else { c.style.left = '50%'; c.style.top = '60%'; }
   }
@@ -2243,7 +2258,7 @@ function greetNear() {
 }
 function talkTo(n) {
   convOpen(n.name, iconSVG(n.look?.shape || 'cube', n.look?.color || '#ffb703'));
-  dlg.npc = n; $('dialog').classList.add('npc');
+  dlg.npc = n; dlg.self = false; $('dialog').classList.add('npc');
   // a villager stuck out in the wild: the whole conversation is about their trouble
   const stuck = ERRANDS.find((e) => e.npc === n.id && e.kind !== 'team' && errandState(e.id).s < 3);
   if (stuck) {
