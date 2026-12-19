@@ -187,6 +187,30 @@ function labelSprite(text, color) {
   return s;
 }
 
+// a speech bubble: the words wrap onto as many lines as they need, with a little tail pointing down at the speaker
+function speechSprite(text, color = '#ffd23f') {
+  const W = 512, font = '600 30px Fredoka, Nunito, sans-serif', meas = document.createElement('canvas').getContext('2d');
+  meas.font = font;
+  const lines = [];
+  let cur = '';
+  for (const w of String(text).split(/\s+/)) { const t = cur ? cur + ' ' + w : w; if (meas.measureText(t).width > 430 && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  const shown = lines.slice(0, 5), lw = Math.min(470, Math.max(...shown.map((l) => meas.measureText(l).width)) + 56), H = shown.length * 38 + 46;
+  const tex = canvasTex(W, H, (g) => {
+    const x = (W - lw) / 2;
+    g.fillStyle = 'rgba(16,24,32,.82)';
+    g.beginPath(); g.roundRect(x, 4, lw, H - 22, 22); g.fill();
+    g.beginPath(); g.moveTo(W / 2 - 12, H - 19); g.lineTo(W / 2, H - 4); g.lineTo(W / 2 + 12, H - 19); g.fill(); // the tail
+    g.fillStyle = color; g.beginPath(); g.arc(x + 20, 26, 7, 0, Math.PI * 2); g.fill();
+    g.font = font; g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
+    shown.forEach((l, i) => g.fillText(l, W / 2 + 6, 24 + i * 38, lw - 50));
+  });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  const k = 3.4 / W; s.scale.set(W * k, H * k, 1); s.center.set(0.5, 0);
+  s.renderOrder = 11;
+  return s;
+}
+
 // marks over villagers: a yellow '!' (errand), a green '?' (finish it), or the '…' speech bubble
 const markTexs = {};
 function markTex(mark) {
@@ -419,12 +443,12 @@ export class Game {
     };
     const playing = () => (this.mode === 'play' || this.mode === 'countdown') && !this.paused && this.stage;
     const locked = () => document.pointerLockElement === cv;
-    this.mouseLook = (() => { try { return localStorage.getItem('shape.mouselook') !== '0'; } catch { return true; } })();
+    this.mouseLook = false; // the mouse starts free: point and click at anything; L locks it to the camera
     // third person: moving the mouse turns the camera; right click locks the mouse for full turns (right click or Esc frees it)
     cv.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
         setMouse(e);
-        if (this.third && playing() && (e.movementX || e.movementY) && (locked() || this.mouseLook || (e.buttons & 2))) this.turn(e.movementX, e.movementY);
+        if (this.third && playing() && (e.movementX || e.movementY) && (locked() || (e.buttons & 2))) this.turn(e.movementX, e.movementY);
         // 2D view: hold the right button and move to turn the view around you
         else if (!this.third && this.rdrag && playing() && (e.buttons & 2)) {
           this.rdrag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
@@ -452,15 +476,14 @@ export class Game {
     const endDrag = (e) => { touches.delete(e.pointerId); if (touches.size < 2) this.pinch = 0; if (this.drag?.id === e.pointerId) this.drag = null; };
     addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
     document.addEventListener('pointerlockchange', () => {
-      if (!locked()) this.unlockedAt = performance.now();
+      if (!locked()) { this.unlockedAt = performance.now(); this.mouseLook = false; }
       else if (!this.third) document.exitPointerLock(); // the 2D view never holds the mouse
     });
     cv.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'mouse') return;
-      if (this.third && playing() && e.button === 2) {
+      if (this.third && playing() && e.button === 2) { // hold the right button and drag to turn the camera
         e.preventDefault();
-        if (locked()) document.exitPointerLock();
-        else { try { cv.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here */ } }
+        try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ }
         return;
       }
       if (!this.combat) return;
@@ -631,6 +654,7 @@ export class Game {
     else if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
     this.buildPads();
     this.buildDoors();
+    this.buildFlowers();
     this.buildPearls(sv.pearls || []);
     this.markFlag();
     this.combat.restore(sv);
@@ -1179,7 +1203,38 @@ export class Game {
       this.world.add(mat, lamp);
     }
   }
+  // spring flowers in every town, their heads in the town's own shape (a square, a circle, a star...)
+  buildFlowers() {
+    const st = this.stage, dummy = new THREE.Object3D(), col = new THREE.Color();
+    const stems = [], heads = {};
+    for (const g of st.def.regions || []) {
+      if (g.kind !== 'town') continue;
+      const tone = ['#ff8fc8', '#ffffff', '#ffd23f', '#c77dff', '#ff6b8b', TOWNS[g.shape].color];
+      for (let r = g.r0; r <= g.r1; r++) for (let c = g.c0; c <= g.c1; c++) {
+        if (st.at(r, c) !== '.' || this.heightAt(r, c) > 0.1) continue;
+        for (let k = 0; k < 2; k++) {
+          const h = hash(r, c, 31 + k);
+          if (h > 0.26) continue;
+          const x = c * CELL + (hash(r, c, 41 + k) - 0.5) * 1.6, z = r * CELL + (hash(r, c, 51 + k) - 0.5) * 1.6, y = 0.25 + h * 0.6;
+          stems.push({ x, z, y });
+          (heads[g.shape] ||= []).push({ x, z, y, ry: h * 40, c: tone[Math.floor(hash(r, c, 61 + k) * tone.length)] });
+        }
+      }
+    }
+    this.flowers = new THREE.Group();
+    const stemM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.025, 0.03, 1, 5).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: '#3f8f3a' }), stems.length);
+    stems.forEach((s, i) => { dummy.position.set(s.x, 0, s.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, s.y, 1); dummy.updateMatrix(); stemM.setMatrixAt(i, dummy.matrix); });
+    this.flowers.add(stemM);
+    for (const [shape, list] of Object.entries(heads)) {
+      const m = new THREE.InstancedMesh(solidGeo(shape), new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.08 }), list.length);
+      list.forEach((f, i) => { dummy.position.set(f.x, f.y + 0.08, f.z); dummy.rotation.set(-0.6, f.ry, 0, 'YXZ'); dummy.scale.setScalar(0.4); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); m.setColorAt(i, col.set(f.c)); });
+      this.flowers.add(m);
+    }
+    this.flowers.visible = false;
+    this.world.add(this.flowers);
+  }
   updateHouse() {
+    if (this.flowers) this.flowers.visible = this.isWorld && this.sky.clock?.season?.id === 'spring';
     if (this.inMini?.mini !== 'house' || this.leaving) return;
     if (idx(this.p.z) >= this.stage.H - 1) { this.leaving = true; this.ui.onHouseExit?.(); }
   }
@@ -1370,15 +1425,15 @@ export class Game {
   // ---------- villagers (errands) ----------
   npc(id) { return this.stage?.npcs.find((n) => n.id === id); }
   // lock the mouse to the game (it turns the camera) or free it again
-  // L: on = the mouse is locked to the game and turns the camera; off = a free cursor that leaves the camera alone
+  // L: on = the mouse is locked to the game and turns the camera; off (the start) = a free cursor for quests, maps and buttons.
+  // With the cursor free, hold the right button and drag to turn the camera.
   toggleMouseLock() {
     const cv = this.renderer.domElement;
     if (!this.third) { this.msg('Mouse lock works in the 3D view (V switches view)', 'info'); return; }
-    this.mouseLook = !this.mouseLook;
-    try { localStorage.setItem('shape.mouselook', this.mouseLook ? '1' : '0'); } catch { /* no storage */ }
-    if (!this.mouseLook) { if (document.pointerLockElement === cv) document.exitPointerLock(); this.msg('Mouse lock OFF: free cursor, the camera stays still (L turns it on)', 'info'); return; }
+    if (document.pointerLockElement === cv) { document.exitPointerLock(); this.mouseLook = false; this.msg('Mouse free: point at quests and buttons. Right-drag turns the camera (L locks again)', 'info'); return; }
+    this.mouseLook = true;
     try { cv.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here */ }
-    this.msg('Mouse lock ON: move the mouse to look around (L turns it off)', 'info');
+    this.msg('Mouse locked: move it to look around. Press L (or Esc) to free it and click on things', 'info');
   }
   moveNpc(id, [r, c]) {
     const n = this.npc(id);
@@ -1410,13 +1465,26 @@ export class Game {
       if (ud.walk) ud.body.position.y = R + Math.abs(Math.sin(now * 9 + n.c)) * 0.18;
     }
     // chatter: a short line over their head (only when you are close enough to read it)
-    if (ud.chat) { ud.chatT -= dt; ud.chat.material.opacity = Math.min(1, ud.chatT); if (ud.chatT <= 0) { g.remove(ud.chat); ud.chat.material.map.dispose(); ud.chat.material.dispose(); ud.chat = null; } }
+    if (ud.chat) this.tickSay(ud, dt);
     else if (dist < 16 && dist > 3 && (ud.chatIn = (ud.chatIn ?? 4 + Math.random() * 10) - dt) <= 0) {
       ud.chatIn = 10 + Math.random() * 14;
-      const line = this.chatter(n), sp = labelSprite(line, '#ffffff');
-      sp.material.transparent = true; sp.position.y = 2.55; sp.scale.set(2.8, 0.7, 1);
-      g.add(sp); ud.chat = sp; ud.chatT = 3.5;
+      this.say(n, this.chatter(n), 3.5);
     }
+  }
+  // speech over someone's head: a villager (n), or you (null). Talking puts the words here, like the chatter.
+  say(n, text, secs = 4) {
+    const g = n ? n.obj : this.playerGroup, ud = n ? g?.userData : (this.playerSay ||= {});
+    if (!g || !ud) return;
+    if (ud.chat) { (ud.chatOn || g).remove(ud.chat); ud.chat.material.map.dispose(); ud.chat.material.dispose(); }
+    const sp = speechSprite(text, n ? n.look?.color || '#ffd23f' : this.profile?.color || '#3a86ff');
+    sp.position.y = n ? 2.3 : 2.1;
+    g.add(sp); ud.chat = sp; ud.chatOn = g; ud.chatT = secs;
+    if (n) { ud.bubble.visible = false; ud.chatIn = Math.max(ud.chatIn || 0, 8); }
+  }
+  tickSay(ud, dt) {
+    ud.chatT -= dt;
+    ud.chat.material.opacity = Math.min(1, ud.chatT * 2);
+    if (ud.chatT <= 0) { ud.chatOn.remove(ud.chat); ud.chat.material.map.dispose(); ud.chat.material.dispose(); ud.chat = null; }
   }
   chatter(n) {
     const sk = this.sky, ck = sk?.clock, region = this.stage.regionAt?.(n.r, n.c) || '';
@@ -1914,6 +1982,7 @@ export class Game {
   setGuides(list) { this.guides = list; }
   updateGuides(dt, now) {
     this.updateHouse();
+    if (this.playerSay?.chat) this.tickSay(this.playerSay, dt);
     const list = this.isWorld ? this.guides || [] : [];
     this.guideObjs ||= [];
     while (this.guideObjs.length < list.length) {
@@ -2071,10 +2140,11 @@ export class Game {
         if (mark) { bubble.material.map = markTex(mark); bubble.material.needsUpdate = true; }
         bubble.scale.set(mark === '…' ? 1.2 : 0.75, mark === '…' ? 0.3 : 0.75, 1);
       }
-      bubble.visible = !!mark;
+      bubble.visible = !!mark && !g.userData.chat;
       bubble.position.y = 2 + (mark && mark !== '…' ? Math.sin(now * 4) * 0.12 + 0.2 : 0);
       if (g.userData.hop > 0) { g.userData.hop -= dt * 2.5; body.position.y += Math.sin(Math.max(0, g.userData.hop) * Math.PI) * 1.2; }
       if (this.follower !== n.id && this.buddy !== n.id) this.wander(g, n, dt, now, Math.hypot(dx, dz));
+      else if (g.userData.chat) this.tickSay(g.userData, dt);
       // a villager you are escorting (or a friend you teamed up with) follows a step behind you
       if (this.follower === n.id || this.buddy === n.id) {
         const p = this.p, fa = p.face + (this.buddy === n.id ? -0.8 : 0.8), bx = p.x + Math.sin(fa) * 1.9, bz = p.z + Math.cos(fa) * 1.9, k = Math.min(1, dt * 4);

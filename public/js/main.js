@@ -1019,7 +1019,7 @@ function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
 function renderView() {
   $('viewSet').innerHTML = [['third', 'Third person'], ['top', '2D view']].map(([k, l]) => `<button data-v="${k}" class="${game.view === k ? 'on' : ''}">${l}</button>`).join('');
   $('viewDesc').textContent = game.view === 'third'
-    ? (phone ? 'Behind your shape. Drag on the open screen to turn, pinch to zoom.' : `Behind your shape. Move the mouse to turn. Right click locks the mouse for full turns; right click or Esc frees it. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or the mouse wheel zoom.`)
+    ? (phone ? 'Behind your shape. Drag on the open screen to turn, pinch to zoom.' : `Behind your shape. Hold the right mouse button and drag to turn, or press ${keyLabel('mouse')} to lock the mouse to the camera (${keyLabel('mouse')} or Esc frees it to click on quests and buttons). ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or the mouse wheel zoom.`)
     : (phone ? 'A flat view from above, like a board game. Pinch to zoom.' : `A flat view from above, like a board game. The mouse stays free: aim with the pointer. Hold the right button and move the mouse to turn the view; a quick right click uses your skill. ${keyLabel('view')} switches view; ${keyLabel('zoomIn')} / ${keyLabel('zoomOut')} or the mouse wheel zoom.`);
   $('hudView').textContent = game.view === 'third' ? 'View: 3D' : 'View: 2D';
 }
@@ -1985,7 +1985,7 @@ function startExplore() {
     openDialog('Shapetown', [`Welcome to Shapetown, ${profile.name}! You are a ${SHAPE_INFO[profile.shape].label}, a ${NATURES[profile.shape].name.toLowerCase()} character: ${NATURES[profile.shape].desc.split(': ')[1]}. Your story starts at home, in ${town}.`,
       'Every shape has its own town, built entirely from that shape: Square Town, Circle Town, Triangle Town, Star Town, Penta Town and Gem Town. Walk over the bridges to visit them all.',
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
-        : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, scroll the mouse wheel to zoom). Talk to villagers with E.',
+        : 'Walk with WASD or the arrow keys and hold the right mouse button and drag to turn the camera (L locks the mouse to the camera, L or Esc frees it; V switches to a 2D view, scroll the mouse wheel to zoom). Talk to villagers with E.',
       'The outskirts have fun things to do: race other shapes at Shape Race, craft and repaint yourself at the DIY Workshop, and shop (or try the Mart Sweep) at the Shape Mart.',
       `Your skill is ${SKILLS[profile.shape].name}: press ${keyLabel('skill')} (or the Skill button). Grow it in your skill tree (Bag, Skills).`,
       `You start with the basics: ${keyLabel('jump')} to jump, hold ${keyLabel('run')} to run. As your explorer level goes up you learn more: double jump (level 2), slide and ground pound with ${keyLabel('crouch')} (3), high jump (4), rush (5), breaking rocks (6) and cutting trees (7).`,
@@ -2042,6 +2042,7 @@ function convOpen(who, face = INFO_FACE, passive = null) {
   dlg = { queue: [], choices: null, typing: null, passive };
   setModal(false);
   $('dialog').classList.toggle('greet', !!passive);
+  $('dialog').classList.remove('npc');
   $('dlgWho').textContent = who;
   $('dlgFace').innerHTML = face;
   $('dlgLog').innerHTML = '';
@@ -2063,6 +2064,7 @@ function convPump() {
   const line = dlg.queue.shift();
   if (line == null) return convActs();
   if (typeof line === 'object') { bubble(line.sys, 'sys'); return convPump(); }
+  if (dlg.npc) game.say(dlg.npc, line, 600); // stays up until the next line
   // type the line out; a press finishes it at once
   const el = bubble('', 'them'), t = { el, text: line, i: 0 };
   dlg.typing = t;
@@ -2105,6 +2107,7 @@ function convChoose(i) {
   if (!c || dlg.typing || dlg.queue.length) return;
   dlg.choices = null;
   bubble(c.label, 'me');
+  if (dlg.npc) game.say(null, c.label, 3);
   sfx.click?.();
   c.go?.();
   convActs();
@@ -2113,6 +2116,7 @@ function convStop() { if (dlg?.typing) clearInterval(dlg.typing.timer); }
 function openDialog(who, lines) { convOpen(who); convSay(lines); }
 function closeDialog() {
   convStop();
+  if (dlg?.npc) { const ud = dlg.npc.obj?.userData; if (ud?.chat) ud.chatT = Math.min(ud.chatT, 2.5); } // their last words fade away
   dlg = null;
   $('dialog').hidden = true;
   setModal(false);
@@ -2186,18 +2190,17 @@ function acceptErrand(e) {
 const greeted = new Map();
 function greetNear() {
   const n = game.lv?.near;
-  if (dlg?.passive && dlg.passive !== n) closeDialog();
-  if (!n || dlg || !state.inWorld || game.paused || $('dialog').hidden === false) return;
+  if (!n || dlg || !state.inWorld || game.paused) return;
   if (performance.now() - (greeted.get(n.id) || -1e9) < 45000) return;
   greeted.set(n.id, performance.now());
   const first = !game.lv.talked.has(n.r + ',' + n.c), stuck = ERRANDS.find((e) => e.npc === n.id && e.kind !== 'team' && errandState(e.id).s < 3);
   const ck = game.sky?.clock, hi = { night: 'Evening', sunrise: 'Good morning', morning: 'Good morning', noon: 'Good day', afternoon: 'Good afternoon', sunset: 'Good evening' }[ck?.phase] || 'Hello';
   const line = stuck ? 'Oh! Please, can you help me?' : first ? `${hi}! I'm ${n.name}. Come and talk to me!` : [`${hi}, ${profile.name || 'friend'}!`, 'Oh, hi there!', 'Nice to see you again!'][Math.floor(Math.random() * 3)];
-  convOpen(n.name, iconSVG(n.look?.shape || 'cube', n.look?.color || '#ffb703'), n);
-  convSay([line]);
+  game.say(n, line, 4.5);
 }
 function talkTo(n) {
   convOpen(n.name, iconSVG(n.look?.shape || 'cube', n.look?.color || '#ffb703'));
+  dlg.npc = n; $('dialog').classList.add('npc');
   // a villager stuck out in the wild: the whole conversation is about their trouble
   const stuck = ERRANDS.find((e) => e.npc === n.id && e.kind !== 'team' && errandState(e.id).s < 3);
   if (stuck) {

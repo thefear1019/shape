@@ -793,3 +793,13 @@ body:has(.overlay:not([hidden])) #chatBtn{display:none}
 @media(max-width:600px){#timebar{top:calc(max(12px,env(safe-area-inset-top)) + 146px)}}
 @media(pointer:coarse),(max-width:600px){#timebar{left:10px;transform:none;top:calc(max(10px,env(safe-area-inset-top)) + 104px);gap:6px;font-size:10.5px;padding:2px 8px}#timebar b{font-size:12px}}
 body.inmini #timebar{display:none!important}
+/* a game, not a page: clicks and double clicks never highlight text (typing fields still can) */
+body{user-select:none;-webkit-user-select:none}
+input,textarea,[contenteditable],.selectable{user-select:text;-webkit-user-select:text}
+button:focus:not(:focus-visible){outline:none}
+#dialog .x:focus,#dialog .x:active{background:var(--field);color:var(--ink)}
+/* talking to a villager: their words and yours float over your heads; the box keeps the name, notes and the replies */
+#dialog.npc .bub.them,#dialog.npc .bub.me{display:none}
+#dialog.npc .convlog:not(:has(.bub.sys)){display:none}
+#dialog.npc .conv{width:min(620px,100%);gap:8px;padding:10px 14px 12px}
+#dialog.npc .convhead .face{width:40px;height:40px}

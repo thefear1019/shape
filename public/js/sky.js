@@ -3,6 +3,7 @@
 // One day lasts DAY_SECONDS; each season lasts DAYS_PER_SEASON days.
 import * as THREE from 'three';
 import { mats } from './world.js';
+import { outlinePoints } from './shapes.js';
 
 export const DAY_SECONDS = 600;
 export const DAYS_PER_SEASON = 2;
@@ -21,10 +22,10 @@ const PHASES = [
 export const WEATHER = {
   clear: { name: 'Clear', icon: '☀️', night: '✨' },
   cloudy: { name: 'Cloudy', icon: '☁️', dim: 0.3 },
-  rain: { name: 'Rain', icon: '🌧️', dim: 0.45, fx: { n: 500, color: '#d8e6ff', size: 0.16, fall: 16, sway: 0.1 } },
-  snow: { name: 'Snow', icon: '🌨️', dim: 0.2, fx: { n: 500, color: '#ffffff', size: 0.16, fall: 2.4, sway: 0.6 } },
-  petals: { name: 'Blossom breeze', icon: '🌸', fx: { n: 160, color: '#ffc2de', size: 0.22, fall: 1.2, sway: 1.4 } },
-  leaves: { name: 'Windy', icon: '🍂', dim: 0.1, fx: { n: 160, color: '#e87a2a', size: 0.28, fall: 1.6, sway: 1.8 } },
+  rain: { name: 'Rain', icon: '🌧️', dim: 0.45, fx: { n: 500, color: '#d8e6ff', size: 0.16, fall: 16, sway: 0.1, plain: true } },
+  snow: { name: 'Snow', icon: '🌨️', dim: 0.2, fx: { n: 500, color: '#ffffff', size: 0.3, fall: 2.4, sway: 0.6 } },
+  petals: { name: 'Blossom breeze', icon: '🌸', fx: { n: 200, color: '#ffc2de', size: 0.36, fall: 1.2, sway: 1.4 } },
+  leaves: { name: 'Windy', icon: '🍂', dim: 0.1, fx: { n: 200, color: '#e87a2a', size: 0.38, fall: 1.6, sway: 1.8 } },
 };
 const WEATHER_ODDS = {
   spring: [['clear', 0.35], ['petals', 0.35], ['rain', 0.3]],
@@ -64,6 +65,20 @@ const SEASON_LOOK = {
   autumn: { leaf: ['#ffa040', '#b54a00', 0.45], grass: ['#f2dca4', '#000000', 0], weather: { n: 120, color: '#e87a2a', size: 0.28, fall: 1.6, sway: 1.8 } },
   winter: { leaf: ['#ffffff', '#ffffff', 0.55], grass: ['#ffffff', '#ffffff', 0.5], weather: { n: 500, color: '#ffffff', size: 0.16, fall: 2.4, sway: 0.6 } },
 };
+
+// snowflakes, petals and leaves take the shape of the town you are in (round ones out in the wild)
+const flakeTexs = {};
+function flakeTex(shape) {
+  if (flakeTexs[shape]) return flakeTexs[shape];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), pts = outlinePoints(shape, shape === 'cube' ? 20 : 24);
+  g.translate(32, 32); g.scale(1, -1);
+  g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath();
+  g.shadowColor = 'rgba(255,255,255,.9)'; g.shadowBlur = 4;
+  g.fillStyle = '#ffffff'; g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.userData.keep = true;
+  return (flakeTexs[shape] = t);
+}
 
 export function discTex(inner, outer) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -129,7 +144,7 @@ export class Sky {
   // rain, snow, petals or leaves round you
   applyWeather(id) {
     if (this.weatherOn === id) return;
-    this.weatherOn = id;
+    this.weatherOn = id; this.flakeOn = null;
     const W = WEATHER[id]?.fx;
     this.weatherLook = W || null;
     if (W) { const m = this.weather.material; m.color.set(W.color); m.size = W.size; this.weather.geometry.setDrawRange(0, Math.round(W.n * (this.g.fxScale ?? 1))); }
@@ -142,7 +157,13 @@ export class Sky {
     this.applyWeather(open ? ck.weather?.id : 'clear');
     this.dim += ((open ? ck.weather?.dim || 0 : 0) - this.dim) * Math.min(1, dt * 0.5); // clouds come and go slowly
     // Star Town: always night
-    const inStar = open && g.stage?.regionAt?.(Math.round(g.p.z / 2), Math.round(g.p.x / 2)) === 'Star Town';
+    const reg = open ? g.stage?.regionInfo?.(Math.round(g.p.z / 2), Math.round(g.p.x / 2)) : null, inStar = reg?.name === 'Star Town';
+    const flake = this.weatherLook?.plain ? 'none' : reg?.kind === 'town' ? reg.shape : 'sphere';
+    if (flake !== this.flakeOn) {
+      this.flakeOn = flake;
+      const m = this.weather.material;
+      m.map = flake === 'none' ? null : flakeTex(flake); m.alphaTest = flake === 'none' ? 0 : 0.35; m.needsUpdate = true;
+    }
     this.dark += ((inStar ? 1 : 0) - this.dark) * Math.min(1, dt * 1.2);
     const e = ck.elev, dayK = smooth(0.02, 0.35, e), nightK = Math.max(smooth(0.02, -0.25, e), this.dark);
     const duskK = Math.max(0, 1 - dayK - smooth(0.02, -0.25, e)) * (1 - this.dark);
