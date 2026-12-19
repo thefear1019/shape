@@ -1616,7 +1616,7 @@ game.ui.onEnv = ({ region, clock, on, diff }) => {
   $('whereTime').hidden = region !== 'Star Town';
   updateTimebar();
   const good = (t) => Object.values(t.mods).reduce((a, v) => a + v, 0) > 0;
-  $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${good(t) ? '▲' : '▼'}<em> ${esc(t.text.split(':')[0])}</em></span>`).join('');
+  $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${fxIcon(t)}<em> ${esc(t.text.split(':')[0])}</em></span>`).join('');
   $('where').title = on.length ? on.map((t) => t.text).join('\n') : 'Nothing special about this place and time for your shape';
   stackLeft();
 };
@@ -1628,6 +1628,12 @@ $('where').addEventListener('click', () => {
   if (open) whereT = setTimeout(() => { $('where').classList.remove('open'); stackLeft(); }, 5000);
   stackLeft();
 });
+// what causes an effect, as a picture: the season, day or night, or the kind of land (green helps you, red hurts)
+const FX_ICON = { winter: '❄️', summer: '🌻', spring: '🌸', autumn: '🍂', day: '☀️', night: '🌙', mountains: '⛰️', water: '💧', meadow: '🌾', fields: '🔥', woods: '🌲', startown: '⭐' };
+function fxIcon(t) {
+  const w = t.when || {};
+  return FX_ICON[w.season] || FX_ICON[w.land] || (w.day ? FX_ICON.day : w.night ? FX_ICON.night : '✦');
+}
 // keep the chip clear of the time bar, and the quest list just below the chip, whatever the screen size
 function stackLeft() {
   if ($('where').hidden) return;

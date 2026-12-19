@@ -30,7 +30,7 @@ One big open world of twelve areas in a 4 × 3 grid. There are no walls between 
 | Middle | **Circle Town** | Shape Race | Shape Mart | **Triangle Town** |
 | South | **Square Town** | DIY Workshop | Ember Fields (+ Titan's Ring) | **Gem Town** |
 
-- **Where am I.** The chip on the left shows the area you are in, its difficulty, and green ▲ / red ▼ badges for the strengths and weaknesses your shape has right now.
+- **Where am I.** The chip on the left shows the area you are in, its difficulty, and badges for the strengths (green) and weaknesses (red) your shape has right now, each with a picture of its cause: ❄️ 🌻 🌸 🍂 for the season, ☀️ / 🌙 for day or night, ⛰️ 💧 🌾 🔥 🌲 ⭐ for the land. On a phone, tap the chip to read their names.
 - **Time and weather bar.** Under the XP bar: the clock (🕒 09:36), the part of the day, the season and its day, and the weather. The weather changes a few times a day and depends on the season: clear, cloudy, rain, snow, a blossom breeze or windy leaves. Every town has all four seasons in its own shape: in spring its flowers bloom with heads shaped like the town (squares in Square Town, circles in Circle Town, stars in Star Town...), and its snowflakes, petals and leaves fall in the town's shape too.
 - **Pins and arrows.** Press 📌 on a quest to pin it: it moves to the top of the list, a yellow arrow by your feet points the way, a beam of light marks the spot, and the chip shows how far it is. Click anywhere on the big map (Tab) to drop a red pin, which gets its own arrow; click it again to remove it. The mini map shows both, with an arrow on its rim when they are off the edge.
 - **Houses you can go into.** About one house in three has a golden welcome mat and a lamp by the door. Press E there to go inside and meet the shape who lives there; walk back out of the door to leave.
@@ -109,7 +109,7 @@ Every character has its own **nature**, a built-in strength, shown under the cha
 | Penta | Steady | +20 health and heals over time, but slower |
 | Gem | Bright mind | Skills recharge 20% faster, jumps higher, but 15 less health |
 
-Every shape also has three strengths and three weaknesses that depend on the **season**, **day or night** and the **land** you are on (shown as ▲ / ▼ badges in the location chip), so each shape has its best and worst times:
+Every shape also has three strengths and three weaknesses that depend on the **season**, **day or night** and the **land** you are on (shown as green or red badges with a season, sun, moon or land icon in the location chip), so each shape has its best and worst times:
 
 | Shape | Strong | Weak |
 |---|---|---|

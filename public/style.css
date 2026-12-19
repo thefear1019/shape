@@ -831,3 +831,5 @@ button:focus:not(:focus-visible){outline:none}
 #talkBtn.float,#dialog.npc .convacts .btn{background:rgba(255,90,95,.45);box-shadow:0 0 0 2px rgba(255,255,255,.55) inset;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);text-shadow:0 1px 3px rgba(0,0,0,.45)}
 #talkBtn.float:hover,#dialog.npc .convacts .btn:hover{background:rgba(255,90,95,.65)}
 #dialog.npc .convacts .choice{background:rgba(255,255,255,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#whereFx span{display:inline-flex;align-items:center;gap:2px}
+@media(pointer:coarse),(max-width:600px){#whereFx span{font-size:12px;padding:0 4px;line-height:18px}#whereFx em{font-size:10px}}
