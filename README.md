@@ -187,7 +187,7 @@ The **Friends** tab on the Worlds board has your **friend code** (6 letters and 
 - The list is saved on your device, with no account. Remove takes a friend off it.
 
 ## Online play
-Online play is on by default (Settings: Online play). Other players in the same place show up as see-through ghosts with name tags; you only see the players in your own world or mission.
+Online play is on by default (Settings: Online play). Other players in the same place show up exactly as they look on their own screen (colours, worn gear, weapon in hand and pet) with name tags; you only see the players in your own world or mission.
 
 - **With our server** (`npm start`): everyone connects to it over a WebSocket.
 - **Anywhere else** (the GitHub Pages site, the Android app): players meet on the free public [PeerJS](https://peerjs.com) broker and connect **peer to peer** (WebRTC). The first player in a public world becomes its host: their browser runs the same hub code as the server (`public/js/hub.js`) and the others connect to them. If the host leaves, the next player to reconnect takes over (about 15 seconds). A public world holds 16 players; when it's full you go to the next one.

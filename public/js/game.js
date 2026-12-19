@@ -15,7 +15,7 @@ import { buildGear } from './gear3d.js';
 import { ERRANDS } from './errands.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
-import { Combat } from './combat.js';
+import { Combat, buildGun } from './combat.js';
 import { is } from './controls.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
 import { PET } from './items.js';
@@ -136,6 +136,8 @@ function disposeMats(obj) {
 }
 
 // Fills a group with a shape piece (eyes face -Z, its forward direction).
+// what someone wears, holds and has with them, as one string (to tell when it changes)
+export const lookSig = (prof) => JSON.stringify(prof?.look || null) + '|' + (prof?.color || '') + (prof?.color2 || '') + (prof?.color3 || '') + (prof?.mix || '') + (prof?.finish || '') + (prof?.eyes ? 1 : 0);
 export function fillPiece(group, p, shape, ghost = false) {
   disposeMats(group);
   group.clear();
@@ -308,6 +310,11 @@ export class Game {
     const geo = pieceGeo(this.shape);
     if (!geo.boundingBox) geo.computeBoundingBox();
     this.pieceGroup.add(buildGear(eq, this.shape, geo.boundingBox));
+  }
+  // what the others see you wear, hold and have with you
+  look() {
+    const cb = this.combat;
+    return { gear: { ...(cb?.equip || {}) }, wpn: cb?.weapon || null, pet: this.pet || null };
   }
   forward() { return { dx: -Math.sin(this.yaw), dz: -Math.cos(this.yaw) }; }
 
@@ -1671,18 +1678,34 @@ export class Game {
 
   // ---------- remote players ----------
   addRemote(id, info) {
+    const old = this.remotes.get(id);
     this.removeRemote(id);
     const g = new THREE.Group(), piece = new THREE.Group();
     piece.position.y = R;
     g.add(piece);
-    fillPiece(piece, info.profile, info.profile.shape, true);
+    // other players look just like they do on their own screen: solid, with their gear, weapon and pet
+    const ghost = !!info.team; // arena team races keep see-through racers
+    fillPiece(piece, info.profile, info.profile.shape, ghost);
+    this.dressRemote(piece, info.profile, info.profile.shape);
     const color = info.team === 'red' ? '#ff5a5f' : info.team === 'blue' ? '#3a86ff' : info.profile.color;
     const lab = labelSprite(info.name, color);
     lab.position.y = 2.1;
     g.add(lab);
     g.visible = false;
     this.scene.add(g);
-    this.remotes.set(id, { g, piece, profile: info.profile, shape: info.profile.shape, target: new THREE.Vector3(), has: false });
+    const rm = { g, piece, profile: info.profile, shape: info.profile.shape, target: new THREE.Vector3(), has: false, ghost, name: info.name, sig: lookSig(info.profile) };
+    this.remotes.set(id, rm);
+    const pd = info.profile.look?.pet && PET[info.profile.look.pet];
+    if (pd && !ghost) {
+      const pg = new THREE.Group(), body = new THREE.Group();
+      fillPiece(body, { finish: 'gloss', eyes: true, ...pd }, pd.shape);
+      body.scale.setScalar(0.42);
+      pg.add(body); pg.visible = false;
+      this.scene.add(pg);
+      rm.pet = { g: pg, body, hop: 0 };
+    }
+    // rebuilt (a new look): carry on from where they were
+    if (old?.has) { rm.target.copy(old.target); g.position.copy(old.g.position); piece.rotation.y = old.piece.rotation.y; rm.has = true; g.visible = true; if (rm.pet) { rm.pet.g.position.copy(old.pet?.g.position || g.position); rm.pet.g.visible = true; } }
   }
 
   updateRemote(id, [x, z, y, si]) {
@@ -1693,7 +1716,18 @@ export class Game {
     r.target.set(x, y, z);
     if (!r.has) { r.g.position.copy(r.target); r.has = true; r.g.visible = true; }
     const sh = SHAPES[si];
-    if (sh && sh !== r.shape) { r.shape = sh; fillPiece(r.piece, r.profile, sh, true); }
+    if (!r.has && r.pet) { r.pet.g.position.copy(r.target); r.pet.g.visible = true; }
+    if (sh && sh !== r.shape) { r.shape = sh; fillPiece(r.piece, r.profile, sh, r.ghost); this.dressRemote(r.piece, r.profile, sh); }
+  }
+  // gear and the weapon in hand on another player's piece
+  dressRemote(piece, prof, shape) {
+    const look = prof.look;
+    for (const n of ['gear', 'gun']) { const o = piece.getObjectByName(n); if (o) piece.remove(o); }
+    if (!look) return;
+    const geo = pieceGeo(shape);
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    piece.add(buildGear(look.gear || {}, shape, geo.boundingBox));
+    if (look.wpn) { const gun = buildGun(new THREE.Group(), look.wpn); gun.name = 'gun'; gun.position.set(0.55, -0.05, 0); piece.add(gun); }
   }
 
   removeRemote(id) {
@@ -1701,6 +1735,7 @@ export class Game {
     if (!r) return;
     disposeMats(r.g);
     this.scene.remove(r.g);
+    if (r.pet) { disposeMats(r.pet.g); this.scene.remove(r.pet.g); }
     this.remotes.delete(id);
   }
 
@@ -1943,7 +1978,18 @@ export class Game {
       }
     }
 
-    for (const r of this.remotes.values()) r.g.position.lerp(r.target, 1 - Math.exp(-dt * 12));
+    for (const r of this.remotes.values()) {
+      r.g.position.lerp(r.target, 1 - Math.exp(-dt * 12));
+      if (!r.pet || !r.has) continue;
+      // their pet trots along behind them
+      const o = r.pet.g, f = r.piece.rotation.y, p = r.g.position;
+      const tx = p.x + Math.sin(f) * 1.5 + Math.cos(f) * 0.7, tz = p.z + Math.cos(f) * 1.5 - Math.sin(f) * 0.7;
+      const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
+      if (d > 14) o.position.set(tx, p.y, tz);
+      else if (d > 0.05) { const mv = Math.min(d, (3 + d * 2.4) * dt); o.position.x += (dx / d) * mv; o.position.z += (dz / d) * mv; o.rotation.y = Math.atan2(dx, dz); }
+      r.pet.hop += dt * (d > 0.3 ? 11 : 3);
+      o.position.y = p.y + 0.3 + (d > 0.3 ? Math.abs(Math.sin(r.pet.hop)) * 0.45 : Math.sin(r.pet.hop) * 0.05);
+    }
 
     this.gt += dt;
     this.fx = this.fx.filter((f) => {

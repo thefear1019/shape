@@ -81,6 +81,19 @@ function nameTex(text, color) {
 }
 const flat = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.55, flatShading: true });
 
+// the held weapon's model (also drawn in other players' hands)
+export function buildGun(gun, w) {
+  gun.clear();
+  const dark = flat('#2b2f3a'), metal = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.8, roughness: 0.3 });
+  const box = (x0, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x0, h, d), m); b.position.set(x, y, z); b.castShadow = true; gun.add(b); };
+  if (w === 'knife') { box(0.06, 0.12, 0.55, metal, 0, 0, -0.3); box(0.09, 0.14, 0.2, dark, 0, 0, 0.05); }
+  else if (w === 'pistol') { box(0.14, 0.16, 0.5, dark, 0, 0, -0.2); box(0.12, 0.26, 0.12, dark, 0, -0.16, 0); }
+  else if (w === 'shotgun') { box(0.16, 0.16, 1.0, flat('#7a4a28'), 0, 0, -0.35); box(0.1, 0.1, 0.9, metal, 0, 0.11, -0.5); }
+  else if (w === 'rifle') { box(0.14, 0.2, 1.05, dark, 0, 0, -0.4); box(0.1, 0.3, 0.14, flat('#ff8f3f'), 0, -0.2, -0.3); box(0.06, 0.06, 0.4, metal, 0, 0.02, -1.0); }
+  else if (w === 'sniper') { box(0.12, 0.16, 1.4, flat('#4a5a3a'), 0, 0, -0.55); box(0.1, 0.1, 0.35, metal, 0, 0.16, -0.3); box(0.05, 0.05, 0.4, metal, 0, 0.02, -1.35); }
+  return gun;
+}
+
 export class Combat {
   constructor(game) {
     this.g = game;
@@ -371,17 +384,8 @@ export class Combat {
 
   // ---------- weapons ----------
   setGun() {
-    const gun = this.gun;
-    gun.clear();
-    const dark = flat('#2b2f3a'), metal = new THREE.MeshStandardMaterial({ color: '#c9ced6', metalness: 0.8, roughness: 0.3 });
-    const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.castShadow = true; gun.add(b); };
-    const w = this.weapon;
-    if (w === 'knife') { box(0.06, 0.12, 0.55, metal, 0, 0, -0.3); box(0.09, 0.14, 0.2, dark, 0, 0, 0.05); }
-    else if (w === 'pistol') { box(0.14, 0.16, 0.5, dark, 0, 0, -0.2); box(0.12, 0.26, 0.12, dark, 0, -0.16, 0); }
-    else if (w === 'shotgun') { box(0.16, 0.16, 1.0, flat('#7a4a28'), 0, 0, -0.35); box(0.1, 0.1, 0.9, metal, 0, 0.11, -0.5); }
-    else if (w === 'rifle') { box(0.14, 0.2, 1.05, dark, 0, 0, -0.4); box(0.1, 0.3, 0.14, flat('#ff8f3f'), 0, -0.2, -0.3); box(0.06, 0.06, 0.4, metal, 0, 0.02, -1.0); }
-    else { box(0.12, 0.16, 1.4, flat('#4a5a3a'), 0, 0, -0.55); box(0.1, 0.1, 0.35, metal, 0, 0.16, -0.3); box(0.05, 0.05, 0.4, metal, 0, 0.02, -1.35); }
-    this.gunLen = { knife: 0.6, pistol: 0.5, shotgun: 0.95, rifle: 1.2, sniper: 1.55 }[w];
+    buildGun(this.gun, this.weapon);
+    this.gunLen = { knife: 0.6, pistol: 0.5, shotgun: 0.95, rifle: 1.2, sniper: 1.55 }[this.weapon];
   }
   select(w) {
     if (!this.owned.has(w) || w === this.weapon) return;

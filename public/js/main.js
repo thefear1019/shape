@@ -1,4 +1,4 @@
-import { Game, GFX, mixColors, migrateSave } from './game.js';
+import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS } from './stages.js';
@@ -441,7 +441,9 @@ net.on('wroster', (m) => {
   for (const p of m.players) {
     if (p.id === state.myId) continue;
     ids.add(p.id);
-    if (!game.remotes.has(p.id)) game.addRemote(p.id, isFriend(p.profile?.fid) ? { ...p, name: '★ ' + p.name } : p);
+    const rm = game.remotes.get(p.id), info = isFriend(p.profile?.fid) ? { ...p, name: '★ ' + p.name } : p;
+    // new player, or they changed their look (gear, weapon, pet, colours): (re)build them
+    if (!rm || rm.sig !== lookSig(p.profile) || rm.name !== info.name || rm.shape !== p.profile.shape) game.addRemote(p.id, info);
   }
   for (const id of [...game.remotes.keys()]) if (!ids.has(id)) game.removeRemote(id);
 });
@@ -1638,6 +1640,16 @@ $('freqYes').addEventListener('click', () => {
   if (!$('worlds').hidden && worldsTab === 'friends') renderFriends();
 });
 $('freqNo').addEventListener('click', () => { asks.shift(); showAsk(); });
+
+// what you wear, hold and have with you, so the others see you as you are
+let lastLook = '';
+setInterval(() => {
+  if (!state.inWorld || !game.combat) return;
+  const look = game.look(), sig = JSON.stringify(look);
+  if (sig === lastLook) return;
+  lastLook = sig; net.look = look;
+  if (net.online) net.send('profile', { profile });
+}, 800);
 
 // which world you are in, so you see (and only see) the players there
 function setPlace(id) {

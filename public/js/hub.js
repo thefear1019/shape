@@ -26,9 +26,18 @@ export function cleanProfile(p = {}) {
     color3: /^#[0-9a-f]{6}$/i.test(p.color3) ? p.color3.toLowerCase() : '#ffd23f',
     // friend code: lets friends find each other (no accounts)
     fid: /^[A-Z0-9]{6}$/.test(p.fid) ? p.fid : '',
+    look: cleanLook(p.look),
   };
 }
 
+// what a player wears and holds: item ids only (each game draws them itself)
+const idOk = (v) => typeof v === 'string' && /^[a-z0-9_]{1,24}$/i.test(v);
+function cleanLook(l) {
+  if (!l || typeof l !== 'object') return null;
+  const gear = {};
+  if (l.gear && typeof l.gear === 'object') for (const [k, v] of Object.entries(l.gear).slice(0, 8)) if (idOk(k) && idOk(v)) gear[k] = v;
+  return { gear, wpn: idOk(l.wpn) ? l.wpn : null, pet: idOk(l.pet) ? l.pet : null };
+}
 const cellOk = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && Math.abs(n) < 4096);
 
 export class Hub {
