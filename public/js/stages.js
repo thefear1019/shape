@@ -19,7 +19,7 @@ export const SHAPES = ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'];
 export const CELL = 2;
 export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
-export const SOLID = new Set(['#', 'T', 'R', '~', 'n', 'm', 'r', 'x', 'Z', 'L', 'j']); // you can't walk into these (r, x and T can be broken)
+export const SOLID = new Set(['#', 'T', 'R', '~', 'n', 'm', 'r', 'x', 'Z', 'L', 'j', 'k']); // you can't walk into these (r, x and T can be broken)
 // Shapetown terrain: raised ground you jump up onto (height in world units; a cell is 2 wide)
 export const HEIGHT = { v: 0.8, u: 1.6 };
 // Shapetown keys: each shrine holds one, and a key opens the locked gates of its colour.
@@ -242,6 +242,7 @@ export function parseMap(d, index) {
   st.height = (r, c) => hs.get(r * 4096 + c) || 0;
   st.regionInfo = (r, c) => d.regions?.find((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1) || null;
   st.regionAt = (r, c) => st.regionInfo(r, c)?.name || null;
+  st.tintAt = (r, c) => d.tint || st.regionInfo(r, c)?.tint || null; // ground colour of a town or a race course
   st.townShape = (r, c) => { const g = st.regionInfo(r, c); return g?.kind === 'town' ? g.shape : null; };
   return st;
 }
@@ -258,14 +259,14 @@ export function minTime(i) { return STAGES[i].par * 0.12; }
 // Six towns, one for every shape, each built out of its own shape. Between them lie the outskirts
 // (Shape Race, the DIY Workshop, the Shape Supermarket) and three wild areas with enemies.
 // The map is generated from a 4 x 3 grid of areas joined by stone bridges.
-// Extra legend:  Z giant statue of the town's shape (2x2)   L supermarket shelf   j workbench
+// Extra legend:  Z giant statue of the town's shape (2x2)   L supermarket shelf   j workbench   k crystal
 export const TOWNS = {
-  cube:   { name: 'Square Town',   color: '#ff5a5f', mayor: 'bloop' },
-  sphere: { name: 'Circle Town',   color: '#1fb5a8', mayor: 'orbit' },
-  prism:  { name: 'Triangle Town', color: '#ffb703', mayor: 'tri' },
-  star:   { name: 'Star Town',     color: '#ff4fa3', mayor: 'nova' },
-  hex:    { name: 'Hex Town',      color: '#3a86ff', mayor: 'honey' },
-  gem:    { name: 'Gem Town',      color: '#8ac926', mayor: 'jewel' },
+  cube:   { name: 'Square Town',   color: '#ff5a5f', mayor: 'bloop', tint: null,      style: 'A grid city of square blocks, a square fountain, a hedge maze and a crate yard' },
+  sphere: { name: 'Circle Town',   color: '#1fb5a8', mayor: 'orbit', tint: '#a8e6cf', style: 'Ring roads round a lake with the statue on an island, dome houses in a circle' },
+  prism:  { name: 'Triangle Town', color: '#ffb703', mayor: 'tri',   tint: '#f2d48f', style: 'A desert town with a great stepped pyramid, diagonal streets and an oasis' },
+  star:   { name: 'Star Town',     color: '#ff4fa3', mayor: 'nova',  tint: '#cdbdf2', style: 'A giant star-shaped plaza, a star vault and an observatory' },
+  hex:    { name: 'Hex Town',      color: '#3a86ff', mayor: 'honey', tint: '#f3d36b', style: 'A honeycomb of hexagon walls, with honey ponds and hex platforms' },
+  gem:    { name: 'Gem Town',      color: '#8ac926', mayor: 'jewel', tint: '#bcaee6', style: 'A crystal mining town in the mountains: diamond roads, crystal fields and a mine' },
 };
 export const TOWN_OF = Object.fromEntries(Object.entries(TOWNS).map(([s, t]) => [t.name, s])); // town name -> shape
 const SW = 32, SH = 28, GAP = 6;
@@ -331,6 +332,156 @@ const AREA_FOLK = {
   },
 };
 
+
+// ---------- the six towns: each one laid out in its own way ----------
+// An area is 32 x 28 cells (walls on the edge). Bridges arrive in the middle of each side:
+// rows 13-14 on the west and east, columns 15-16 on the north and south.
+const CR = 13.5, CC = 15.5;
+const segDist = (r, c, r1, c1, r2, c2) => {
+  const dr = r2 - r1, dc = c2 - c1, L2 = dr * dr + dc * dc;
+  const t = L2 ? Math.max(0, Math.min(1, ((r - r1) * dr + (c - c1) * dc) / L2)) : 0;
+  return Math.hypot(r - r1 - dr * t, c - c1 - dc * t);
+};
+const house = (A, r, c) => A.rect(r, c, r + 1, c + 1, 'R');
+const wallIn = (A, ch = '.') => { A.rect(0, 0, SH - 1, SW - 1, '#'); A.rect(1, 1, SH - 2, SW - 2, ch); };
+// a star or polygon outline (y up), like the shapes' own outlines
+export function outline(shape, n = 24) {
+  const poly = (k, rad, start, dy = 0) => Array.from({ length: k }, (_, i) => { const a = start + (i / k) * Math.PI * 2; return [Math.cos(a) * rad, Math.sin(a) * rad + dy]; });
+  switch (shape) {
+    case 'cube': return [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    case 'sphere': return poly(n, 1, 0);
+    case 'prism': return poly(3, 1.15, Math.PI / 2, -0.25);
+    case 'hex': return poly(6, 1, 0);
+    case 'gem': return [[0, -1], [0.75, 0], [0, 1], [-0.75, 0]];
+    case 'star': return Array.from({ length: 10 }, (_, i) => { const a = Math.PI / 2 + (i / 10) * Math.PI * 2, rad = i % 2 ? 0.45 : 1; return [Math.cos(a) * rad, Math.sin(a) * rad - 0.05]; });
+  }
+  return [];
+}
+const inPoly = (pts, x, y) => { let inside = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
+
+const TOWN_LAYOUT = {
+  // Square Town: a grid of streets and square blocks
+  cube(A) {
+    wallIn(A);
+    for (const r of [6, 21]) A.rect(r, 1, r, SW - 2, ',');
+    for (const c of [7, 24]) A.rect(1, c, SH - 2, c, ',');
+    A.rect(13, 1, 14, SW - 2, ','); A.rect(1, 15, SH - 2, 16, ',');
+    // blocks of square houses
+    for (const [r0, c0, r1, c1] of [[1, 1, 5, 6], [1, 8, 5, 14], [1, 17, 5, 23], [7, 25, 12, 30], [15, 1, 20, 6], [22, 8, 26, 14], [22, 17, 26, 23], [22, 25, 26, 30]])
+      for (let r = r0; r + 1 <= r1; r += 3) for (let c = c0; c + 1 <= c1; c += 3) house(A, r, c);
+    // square plaza with a square fountain round the statue
+    A.rect(8, 9, 19, 22, ','); A.rect(12, 14, 15, 17, '~'); A.rect(13, 15, 14, 16, 'Z');
+    for (const [r, c] of [[8, 9], [8, 22], [19, 9], [19, 22]]) A.put(r, c, 'T');
+    // hedge maze garden in the north-east corner
+    A.rect(1, 25, 5, 30, '#'); A.rect(2, 26, 4, 29, '.'); A.put(3, 27, '#'); A.put(3, 28, '#'); A.put(5, 26, '.'); A.put(2, 28, '.');
+    // crate yard (anyone can push crates in Shapetown)
+    A.rect(15, 25, 20, 30, '.'); for (const [r, c] of [[16, 26], [17, 28], [19, 27]]) A.put(r, c, 'X');
+    // a park with square trees
+    A.rect(7, 1, 12, 6, '.'); for (const [r, c] of [[8, 2], [8, 5], [11, 2], [11, 5]]) A.put(r, c, 'T'); A.rect(9, 3, 10, 4, '~');
+    return { spawn: [17, 13], home: [17, 18], folk: [[10, 12], [6, 11], [21, 20]], flag: [10, 19], gems: [[3, 28], [12, 3], [18, 29]], chest: [4, 26] };
+  },
+  // Circle Town: ring roads round a round lake, the statue on an island
+  sphere(A) {
+    wallIn(A);
+    const d = (r, c) => Math.hypot((r - CR) * 1.15, c - CC);
+    A.each((r, c) => { const x = d(r, c); return x < 3.6 ? '~' : Math.abs(x - 6.6) < 0.95 || Math.abs(x - 11.6) < 0.95 ? ',' : null; });
+    A.each((r, c, ch) => ((r === 13 || r === 14 || c === 15 || c === 16) && d(r, c) >= 3.6 ? ',' : null));
+    A.rect(13, 15, 14, 16, 'Z');
+    for (let k = 0; k < 8; k++) { // dome houses in a circle between the rings
+      const a = (k + 0.5) * Math.PI / 4, r = Math.round(CR + Math.sin(a) * 9.1 / 1.15 - 0.5), c = Math.round(CC + Math.cos(a) * 9.1 - 0.5);
+      house(A, r, c);
+    }
+    for (const [cr, cc] of [[3.5, 3.5], [3.5, 27.5], [23.5, 3.5], [23.5, 27.5]]) { // round ponds with ball trees in the corners
+      A.each((r, c) => (Math.hypot(r - cr, c - cc) < 1.6 ? '~' : null));
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; A.put(Math.round(cr + Math.sin(a) * 2.6), Math.round(cc + Math.cos(a) * 2.6), 'T'); }
+    }
+    return { spawn: [17, 9], home: [9, 22], folk: [[8, 13], [19, 18], [12, 4]], flag: [10, 9], gems: [[1, 7], [26, 24], [6, 15]], chest: [26, 7] };
+  },
+  // Triangle Town: a desert with a stepped pyramid, diagonal streets and an oasis
+  prism(A) {
+    wallIn(A);
+    A.each((r, c) => { // the pyramid: sand steps, then a high middle
+      if (r < 2 || r > 11) return null;
+      const half = (r - 1) * 1.25, x = Math.abs(c - CC);
+      if (x > half) return null;
+      return r >= 5 && x <= half - 3 ? 'u' : 'v';
+    });
+    A.rect(12, 1, 12, SW - 2, ','); A.rect(13, 1, 14, SW - 2, ',');
+    A.each((r, c) => (segDist(r, c, 25, 2, 15, 13) < 1 || segDist(r, c, 25, 29, 15, 18) < 1 ? ',' : null));
+    A.each((r, c) => (r >= 13 && r <= 20 && Math.abs(c - CC) <= (20 - r) * 1.2 + 1 ? ',' : null)); // triangle plaza
+    A.rect(21, 15, SH - 2, 16, ',');
+    A.rect(15, 15, 16, 16, 'Z');
+    for (const [r, c] of [[16, 3], [19, 6], [22, 9], [16, 8], [24, 4], [19, 11]]) { house(A, r, c); house(A, r, 29 - c); }
+    A.each((r, c) => (Math.hypot(r - 21.5, c - 25) < 1.8 && c > 22 ? '~' : null)); // oasis
+    for (const [r, c] of [[19, 25], [23, 23], [24, 26], [1, 4], [1, 27], [9, 3], [9, 28], [24, 13], [24, 18]]) A.put(r, c, 'T');
+    return { spawn: [18, 14], home: [11, 6], folk: [[14, 12], [18, 25], [21, 20]], flag: [17, 19], gems: [[5, 15], [3, 15], [26, 2]], chest: [7, 16] };
+  },
+  // Star Town: a giant star plaza with five star roads, a star vault and an observatory
+  star(A) {
+    wallIn(A);
+    const pts = outline('star').map(([x, y]) => [x * 12.5, y * 12.5]);
+    A.each((r, c) => (inPoly(pts, c - CC, (CR - r) * 1.08) ? ',' : null));
+    A.rect(13, 1, 14, 6, ','); A.rect(13, 25, 14, SW - 2, ','); A.rect(18, 15, SH - 2, 16, ','); A.rect(1, 15, 3, 16, ',');
+    A.each((r, c) => (Math.hypot((r - CR) * 1.08, c - CC) < 2.8 ? 'v' : null)); // raised star stage
+    A.rect(13, 15, 14, 16, 'Z');
+    for (let k = 0; k < 5; k++) { // houses in the star's pockets
+      const a = Math.PI / 2 + Math.PI / 5 + k * 2 * Math.PI / 5, r = Math.round(CR - Math.sin(a) * 9.5 / 1.08 - 0.5), c = Math.round(CC + Math.cos(a) * 9.5 - 0.5);
+      if (A.get(r, c) === '.' && A.get(r + 1, c + 1) === '.') house(A, r, c);
+    }
+    for (const [r, c] of [[20, 3], [23, 6], [20, 27], [23, 24]]) house(A, r, c);
+    // star vault: only a Star (or Twinkle) opens its door
+    A.rect(1, 1, 6, 7, '#'); A.rect(2, 2, 5, 6, '.'); A.put(6, 4, 'Y'); A.put(7, 4, '.');
+    // observatory on high ground
+    A.rect(1, 24, 6, 30, 'v'); A.rect(2, 26, 5, 29, 'u');
+    for (const [r, c] of [[9, 2], [9, 29], [25, 10], [25, 21]]) A.put(r, c, 'T');
+    return { spawn: [17, 13], home: [9, 6], folk: [[11, 12], [16, 19], [21, 11]], flag: [10, 18], gems: [[3, 27], [3, 5], [26, 29]], chest: [3, 3] };
+  },
+  // Hex Town: a honeycomb of hexagon walls
+  hex(A, rand) {
+    wallIn(A);
+    const centers = [];
+    for (let j = -1; j <= 5; j++) for (let i = -1; i <= 5; i++) centers.push([1.5 + j * 5.5, 1 + i * 7 + (j % 2 ? 3.5 : 0)]);
+    A.each((r, c) => {
+      const ds = centers.map(([cr, cc]) => Math.hypot((r - cr) * 1.25, c - cc)).sort((a, b) => a - b);
+      return ds[1] - ds[0] < 1.15 ? '#' : null;
+    });
+    A.rect(13, 1, 14, SW - 2, ','); A.rect(1, 15, SH - 2, 16, ',');
+    // every hex cell gets a door to the north and the south, and something inside
+    let k = 0;
+    for (const [cr, cc] of centers) {
+      const r = Math.round(cr), c = Math.round(cc);
+      if (r < 1 || r > SH - 2 || c < 1 || c > SW - 2) continue;
+      for (const dir of [-1, 1]) for (let s2 = 1; s2 < 5; s2++) { const rr = r + dir * s2; if (rr < 1 || rr > SH - 2) break; if (A.get(rr, c) === '#') { A.put(rr, c, '.'); if (A.get(rr + dir, c) !== '#') break; } }
+      if (Math.abs(cr - CR) < 3 && Math.abs(cc - CC) < 4) continue;
+      if (r < 3 || r > SH - 4 || c < 3 || c > SW - 4) continue;
+      const what = k++ % 4;
+      if (what === 0 || what === 2) house(A, r - 1, c - 1);
+      else if (what === 1) A.each((rr, cc2) => (Math.hypot((rr - cr) * 1.25, cc2 - cc) < 1.5 ? '~' : null));
+      else A.each((rr, cc2) => (Math.hypot((rr - cr) * 1.25, cc2 - cc) < 2 && A.get(rr, cc2) === '.' ? 'v' : null));
+    }
+    A.each((r, c) => (Math.hypot((r - CR) * 1.25, c - CC) < 3.5 ? ',' : null)); // hive square
+    A.rect(13, 15, 14, 16, 'Z');
+    return { spawn: [16, 13], home: [11, 18], folk: [[11, 13], [16, 18], [13, 4]], flag: [11, 17], gems: [[2, 2], [25, 29], [2, 29]], chest: [9, 9] };
+  },
+  // Gem Town: a crystal mining town in the mountains, with diamond roads
+  gem(A, rand) {
+    A.rect(0, 0, SH - 1, SW - 1, 'm'); A.rect(2, 2, SH - 3, SW - 3, '.');
+    const v = [[1, CC], [CR, SW - 2], [SH - 2, CC], [CR, 1]];
+    A.each((r, c) => (v.some((p, i) => { const q = v[(i + 1) % 4]; return segDist(r, c, p[0], p[1], q[0], q[1]) < 1; }) ? ',' : null));
+    A.each((r, c) => (Math.abs(r - CR) / 5 + Math.abs(c - CC) / 6.5 <= 1 ? ',' : null)); // diamond plaza
+    A.rect(13, 15, 14, 16, 'Z');
+    A.rect(13, 1, 14, 4, ','); A.rect(13, SW - 5, 14, SW - 2, ','); A.rect(1, 15, 4, 16, ','); A.rect(SH - 5, 15, SH - 2, 16, ',');
+    // crystal houses in the corners
+    for (const [r, c] of [[4, 5], [7, 3], [4, 9], [20, 4], [22, 8], [17, 3], [4, 24], [7, 26], [4, 20]]) house(A, r, c);
+    // the mine: a mountain with a tunnel into a crystal cave
+    A.rect(17, 21, 25, 29, 'm'); A.rect(19, 24, 23, 28, '.'); A.rect(21, 21, 21, 23, 't'); A.put(21, 20, '.');
+    // crystal fields
+    A.each((r, c, ch) => (ch === '.' && rand() < 0.07 && Math.abs(r - CR) / 8 + Math.abs(c - CC) / 10 > 1 ? 'k' : null));
+    for (const [r, c] of [[19, 25], [23, 25], [19, 28]]) A.put(r, c, 'k');
+    return { spawn: [16, 13], home: [10, 21], folk: [[11, 13], [16, 18], [22, 13]], flag: [11, 18], gems: [[20, 27], [22, 26], [3, 3]], chest: [21, 27] };
+  },
+};
+
 function makeWorld() {
   const H = 2 + 3 * SH + 2 * GAP, W = 2 + 4 * SW + 3 * GAP;
   const g = Array.from({ length: H }, () => Array(W).fill(' '));
@@ -342,6 +493,8 @@ function makeWorld() {
     get: (r, c) => g[r0 + r][c0 + c],
     rect: (a, b, c2, d, ch) => { for (let r = a; r <= c2; r++) for (let c = b; c <= d; c++) g[r0 + r][c0 + c] = ch; },
     abs: (r, c) => [r0 + r, c0 + c],
+    // fill interior cells where fn(r, c, current) returns a character
+    each: (fn) => { for (let r = 1; r <= SH - 2; r++) for (let c = 1; c <= SW - 2; c++) { const v = fn(r, c, g[r0 + r][c0 + c]); if (v) g[r0 + r][c0 + c] = v; } },
   });
   const npc = (A, r, c, info) => { A.put(r, c, 'n'); npcs[(A.r0 + r) + ',' + (A.c0 + c)] = info; };
   const base = (A, floor = '.') => { A.rect(0, 0, SH - 1, SW - 1, '#'); A.rect(1, 1, SH - 2, SW - 2, floor); };
@@ -350,18 +503,14 @@ function makeWorld() {
 
   const builders = {
     town(A, s) {
-      base(A); roads(A);
-      A.rect(10, 12, 17, 19, ',');     // plaza
-      A.rect(13, 15, 14, 16, 'Z');     // statue of the town's shape
-      for (const hr of [3, 7, 19, 23]) for (const hc of [3, 7, 11, 19, 23, 27]) A.rect(hr, hc, hr + 1, hc + 1, 'R');
-      for (const [r, c] of [[11, 4], [11, 8], [16, 4], [16, 8], [11, 23], [11, 27], [16, 23], [16, 27], [1, 14], [1, 17], [26, 14], [26, 17]]) A.put(r, c, 'T');
-      for (const [r, c] of [[2, 2], [2, 29], [25, 29]]) A.put(r, c, '*');
-      A.put(25, 2, '$');
-      A.put(11, 18, 'C');
-      spawns[s] = A.abs(16, 14);
-      spots[s + 'Home'] = A.abs(18, 10);
+      const L = TOWN_LAYOUT[s](A, rand);
+      for (const [r, c] of L.gems) A.put(r, c, '*');
+      A.put(...L.chest, '$');
+      A.put(...L.flag, 'C');
+      spawns[s] = A.abs(...L.spawn);
+      spots[s + 'Home'] = A.abs(...L.home);
       TOWN_FOLK[s].forEach(([id, name, lines], i) => {
-        const [r, c] = [[12, 13], [5, 9], [21, 21]][i];
+        const [r, c] = L.folk[i];
         const own = id === 'twinkle';
         npc(A, r, c, { id, name, lines, shape: s, color: own ? '#ffd23f' : TOWNS[s].color, buddy: own, town: s });
       });
@@ -440,10 +589,10 @@ function makeWorld() {
     const name = s ? TOWNS[s].name : AREA_NAMES[k];
     builders[k](A, s);
     for (const [key, info] of Object.entries(AREA_FOLK[name] || {})) { const [r, c] = key.split(',').map(Number); npc(A, r, c, info); }
-    regions.push({ name, kind: s ? 'town' : ['woods', 'mountains', 'ember'].includes(k) ? 'wild' : k, shape: s || null, r0: A.r0, c0: A.c0, r1: A.r0 + SH - 1, c1: A.c0 + SW - 1 });
+    regions.push({ name, kind: s ? 'town' : ['woods', 'mountains', 'ember'].includes(k) ? 'wild' : k, shape: s || null, tint: s ? TOWNS[s].tint : null, r0: A.r0, c0: A.c0, r1: A.r0 + SH - 1, c1: A.c0 + SW - 1 });
   }));
   // bridges between neighbouring areas, carved through the walls on both sides
-  const BLOCK = new Set(['#', 'm', 'T', 'r', 'R', 'L', 'j', '~', 'w', ' ', 'Z', '^']);
+  const BLOCK = new Set(['#', 'm', 'T', 'r', 'R', 'L', 'j', '~', 'w', ' ', 'Z', '^', 'k', 'X']);
   const carve = (r, c, dr, dc) => { for (let k = 0; k < 5 && BLOCK.has(g[r + dr * k][c + dc * k]); k++) g[r + dr * k][c + dc * k] = ','; };
   for (let ri = 0; ri < 3; ri++) for (let ci = 0; ci < 4; ci++) {
     if (ci < 3) for (const r of [R0(ri) + 13, R0(ri) + 14]) {
@@ -463,3 +612,73 @@ function makeWorld() {
 }
 const TERRAIN = new Set([' ', '#', '.', ',', 'T', '~', '^', 'v', 'u', 'm', 't', 'w', 'r', 'x', 'q']);
 export const WORLD = makeWorld();
+
+// ---------- mini-game worlds ----------
+// Shape Race courses: floating tracks in the outline of a shape, each with its own terrain.
+// Fall off and you pop back at the last flag. path: the racing line (cells), from the start round to it.
+export const COURSES = [
+  { id: 'square', shape: 'cube', name: 'Hedge Circuit', theme: 'hedges', tint: null, desc: 'A square track with hedge chicanes', at: [0.3, 0.65] },
+  { id: 'circle', shape: 'sphere', name: 'Splash Loop', theme: 'ponds', tint: '#a8e6cf', desc: 'A round track through ponds that slow you down', at: [0.5] },
+  { id: 'triangle', shape: 'prism', name: 'Dune Dash', theme: 'dunes', tint: '#f2d48f', desc: 'A desert triangle of sand dunes to hop over', at: [0.3, 0.65] },
+  { id: 'star', shape: 'star', name: 'Spike Star', theme: 'spikes', tint: '#cdbdf2', desc: 'Ten sharp turns and rising spikes', at: [0.5] },
+  { id: 'hex', shape: 'hex', name: 'Hive Hop', theme: 'gaps', tint: '#f3d36b', desc: 'A honeycomb track full of gaps to jump', at: [0.4, 0.75] },
+  { id: 'gem', shape: 'gem', name: 'Crystal Mine', theme: 'boulders', tint: '#bcaee6', desc: 'A diamond track with rolling boulders and crystals', at: [0.35, 0.7] },
+];
+function makeCourse(def) {
+  const N = 36, cr = N / 2 - 0.5, cc = N / 2 - 0.5, R = 14;
+  let pts = outline(def.shape, 20);
+  const ext = Math.max(...pts.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y))));
+  const v = pts.map(([x, y]) => [cr - (y / ext) * R, cc + (x / ext) * R]);
+  const g = Array.from({ length: N }, () => Array(N).fill(' '));
+  const n = v.length, edges = v.map((p, i) => [p, v[(i + 1) % n]]);
+  const W = 1.6; // half width of the track
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (edges.some(([a, b]) => segDist(r, c, a[0], a[1], b[0], b[1]) <= W)) g[r][c] = '.';
+  const put = (r, c, ch) => { if (g[r]?.[c] !== undefined && g[r][c] !== ' ') g[r][c] = ch; };
+  // terrain on each side of the shape (not the last one, where the start is)
+  edges.forEach(([a, b], i) => {
+    if (i === n - 1) return;
+    const dr = b[0] - a[0], dc = b[1] - a[1], len = Math.hypot(dr, dc), ur = dr / len, uc = dc / len;
+    for (const f of def.at) {
+      const pr = a[0] + dr * f, pc = a[1] + dc * f;
+      const band = (thick, ch, side = 0) => {
+        for (let r = Math.floor(pr - 4); r <= pr + 4; r++) for (let c = Math.floor(pc - 4); c <= pc + 4; c++) {
+          const along = (r - pr) * ur + (c - pc) * uc, across = -(r - pr) * uc + (c - pc) * ur;
+          if (Math.abs(along) <= thick / 2 && Math.abs(across) <= W + 0.5 && (!side || across * side > 0.2)) put(r, c, ch);
+        }
+      };
+      if (def.theme === 'hedges') band(1, '#', (i + (f > 0.5 ? 1 : 0)) % 2 ? 1 : -1);
+      else if (def.theme === 'ponds') band(2.2, '~');
+      else if (def.theme === 'dunes') { band(3.2, 'v'); band(1.2, 'u'); }
+      else if (def.theme === 'spikes') band(1.2, '^');
+      else if (def.theme === 'gaps') band(0.9, ' ');
+      else if (def.theme === 'boulders') {
+        const r = Math.round(pr), c = Math.round(pc);
+        if (g[r]?.[c] && g[r][c] !== ' ') g[r][c] = Math.abs(uc) > Math.abs(ur) ? 'N' : 'M';
+      }
+    }
+    if (def.theme === 'boulders') { // crystals on the outer edge of the track
+      for (const f of [0.15, 0.55, 0.9]) {
+        const r = Math.round(a[0] + dr * f + uc * W * Math.sign(cc - (a[1] + b[1]) / 2 || 1)), c = Math.round(a[1] + dc * f - ur * W);
+        if (g[r]?.[c] === '.' && edges.every(([p, q]) => segDist(r, c, p[0], p[1], q[0], q[1]) > 0.9 || segDist(r, c, a[0], a[1], b[0], b[1]) <= W)) g[r][c] = 'k';
+      }
+    }
+  });
+  // flags near the start of every side, so a fall doesn't cost much
+  edges.forEach(([a, b]) => { const r = Math.round(a[0] + (b[0] - a[0]) * 0.12), c = Math.round(a[1] + (b[1] - a[1]) * 0.12); if (g[r]?.[c] === '.') g[r][c] = 'C'; });
+  const last = edges[n - 1], start = [(last[0][0] + last[1][0]) / 2, (last[0][1] + last[1][1]) / 2];
+  const sr = Math.round(start[0]), sc = Math.round(start[1]);
+  g[sr][sc] = 'S';
+  return { ...def, name: def.name, seed: 300 + COURSES.indexOf(def), map: g.map((r) => r.join('')), npcs: {}, regions: [],
+    tint: def.tint, path: [start, ...v, start], cps: edges.slice(0, n - 1).map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), laps: 2, mini: 'race' };
+}
+for (const c of COURSES) Object.assign(c, { world: makeCourse(c) });
+
+// Inside the Shape Supermarket, for the Supermarket Sweep
+export const MARKET_INSIDE = (() => {
+  const H = 24, W = 32, g = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => (r === 0 || c === 0 || r === H - 1 || c === W - 1 ? '#' : ',')));
+  for (const r of [4, 8, 12, 16]) for (const [a, b] of [[4, 13], [18, 27]]) for (let c = a; c <= b; c++) g[r][c] = 'L';
+  for (let c = 6; c <= 10; c++) g[20][c] = 'j'; // checkouts
+  for (let c = 21; c <= 25; c++) g[20][c] = 'j';
+  g[21][15] = 'S';
+  return { name: 'Shape Supermarket', seed: 360, map: g.map((r) => r.join('')), npcs: {}, regions: [], mini: 'sweep' };
+})();

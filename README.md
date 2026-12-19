@@ -32,9 +32,34 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
 
 - **You are your shape.** The shape you pick on the menu is who you are in Shapetown, and you can't change it in the game. You start in your own shape's town.
 - **Every shape has its own save.** Pick another shape on the menu to start (or continue) its story. The shape buttons show the level of each save, and the Play button says *Continue as …* or *Start as …*. *Start the …'s story over* erases only that shape's save (tap twice). A save from the old Shape Isles keeps its money, gear, skills and stats in the shape you were playing.
-- **Towns are built from their shape**: Square Town has box houses with pyramid roofs and cube topiary, Circle Town has round houses with domes and ball trees, Triangle Town has A-frames, Star Town star-shaped houses, Hex Town hex towers and Gem Town crystal spires. Every town has a plaza with a giant statue of its shape, walls topped with that shape, a mayor and villagers, three gems and a chest. Towns are always safe: no enemies.
-- **Shape Race** (talk to Zoom): two laps around the track against Zoom, Dash and Bolt. Hold Run the whole way. 1st place pays $300 (2nd $150, 3rd $80); your best time is kept.
-- **Shape Supermarket** (talk to Penny, or press B inside): the shop, plus the **Supermarket Sweep**: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
+- **Every town is laid out differently**, not just built from a different shape. Each has its own ground colour, houses, statue, mayor, villagers, three gems and a chest. Towns are always safe: no enemies.
+  - *Square Town*: a grid city of streets and house blocks, a square plaza with a fountain, a hedge maze and a crate yard.
+  - *Circle Town*: two ring roads around a lake, with the statue on an island, dome houses in a circle and round ponds.
+  - *Triangle Town*: a stepped pyramid you can climb, diagonal streets, a triangle plaza and an oasis.
+  - *Star Town*: a star-shaped plaza with a raised stage, houses tucked into the star's points, an observatory and a vault behind a star door.
+  - *Hex Town*: a honeycomb of hex cells with doors between them, honey ponds and platforms.
+  - *Gem Town*: ringed by mountains, with a diamond road, crystal fields and a mine you walk through.
+- **Shape Race** (talk to Zoom) takes you to a race course of your choice, a world of its own floating in the sky. There are six, each shaped like a shape with its own terrain:
+  - *Hedge Circuit* (square): hedge chicanes.
+  - *Splash Loop* (circle): ponds that slow you down.
+  - *Dune Dash* (triangle): sand dunes to hop over.
+  - *Spike Star* (star): ten sharp turns and rising spikes.
+  - *Hive Hop* (hex): gaps to jump.
+  - *Crystal Mine* (gem): rolling boulders and crystals.
+
+  Race Zoom, Dash and Bolt over two laps. Fall off and you're back at the last flag. 1st place pays $300 (2nd $150, 3rd $80). Each course keeps your best time and cup, and you come back to Shapetown when the race ends. Esc or Quit gives up and takes you back.
+- **Shape Supermarket** (talk to Penny, or press B inside): the shop, plus the **Supermarket Sweep**, which takes you inside the store: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
+- **Pets**: little shapes that follow you around, hop along and fetch gems near you. You can't buy them: you earn them.
+
+  | Pet | How to earn it |
+  |---|---|
+  | Cubby, Bubbles, Tri-Tri, Sparkle, Honeybit, Glint | Win each race course (one pet per course) |
+  | Cartie | Finish 3 Supermarket Sweeps |
+  | Rainbow | Visit all six towns |
+  | Goldie | Win all six courses |
+  | Titan Jr | Defeat the Titan |
+
+  A new pet comes along straight away. Swap or send pets home in the Bag's **Pets** tab (P).
 - **DIY Workshop**: Tinker crafts from logs and stones (Log armour: 3 logs; Stone helm: 3 stones; 2 bombs: 1 log + 2 stones; a health potion: 2 logs). Dabble the painter repaints you in any of eight colours, a random three-colour mix, or a new finish. Trees and boulders grow right around the workshop.
 - **The wild**: the Whisper Woods (trees, a pond, a spike ring around a chest, a secret room and a cracked wall), the Misty Mountains (a plateau, a river, an old tunnel blocked by a rockfall, a hidden pocket) and the Ember Fields (spikes and rolling boulders). Enemies live only here. **Titan's Ring** sits behind the red gate in the Ember Fields, which opens at explorer level 5.
 - **Moves come with explorer levels.** Everyone starts with jump and run (run + jump is a long jump). Then: double jump (level 2), slide crush and ground pound (3), high jump (4), rush (5: crouch while running, it smashes cracked walls), breaking rocks (6) and cutting trees (7). The skill tree tab lists them.
@@ -126,7 +151,7 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 A round **minimap** in the top right shows the land around you, gems, chests, enemies, villagers and friends. Click it, or press **Tab**, for the whole of Shapetown with area names. Town walls show in each town's colour. Areas you haven't found yet stay hidden in the clouds.
 
 ## Quests
-28 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+30 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *Best friends*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shapetown. Gems give 10 XP, villagers 5, new areas 20, a race win 30, a full sweep 20 and crafting 10. Levelling up sets off a banner, a fanfare and confetti.
@@ -147,6 +172,7 @@ A round **minimap** in the top right shows the land around you, gems, chests, en
 | Reload / switch weapon | R / Z, X | Tap the weapon |
 | Zoom | Mouse wheel, + / − | Pinch |
 | Shop (Shape Supermarket) | B | Shop button |
+| Pets (Explore) | P | Bag, then Pets |
 | Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |
 | Chat | Enter | Chat button |
@@ -210,7 +236,7 @@ public/js/stages.js  The arena level maps, the Shapetown world generator + parse
 public/js/combat.js  Weapons, skills and skill levels, enemies, the Titan, shop purchases
 public/js/items.js   Equipment, potions and items, natures, skill trees, inline icons
 public/js/errands.js Villager errands: parcels and rescues
-public/js/minigames.js Shape Race and the Supermarket Sweep
+public/js/minigames.js Shape Race (six course worlds) and the Supermarket Sweep
 public/js/controls.js Key bindings (two keys per action, saved in the browser)
 public/js/minimap.js Minimap and world map
 public/js/net.js     WebSocket client with auto-reconnect

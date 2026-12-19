@@ -223,6 +223,11 @@ export class Scenery {
 // plus distant islands and clouds.
 export function buildMapScenery(st, parent) {
   const sc = new Scenery(CELL), roof = new Scenery(CELL), brk = new Breakables(), town3d = [];
+  // ground in a town's (or race course's) own colour: a light block, tinted, over dirt
+  const tinted = (x, y, z, depth, color, r, c) => {
+    (sc.blocks.tile ||= []).push({ x, y, z, s: CELL, c: color.clone().offsetHSL(0, 0, (hash(r, c, 7) - 0.5) * 0.06) });
+    for (let d = 1; d <= depth; d++) sc.block('dirt', x, y - d * CELL, z, 0.82 + hash(x, z, d) * 0.2);
+  };
   const { W, H, at } = st;
   // distance (in cells) from the island edge, so the underside tapers like a floating rock
   const dist = Array.from({ length: H }, () => Array(W).fill(99));
@@ -284,12 +289,16 @@ export function buildMapScenery(st, parent) {
       sc.column('grass', x, -CELL / 2, z, depth, r * 31 + c);
       sc.block('grass', x, CELL / 2, z, 0.92 + hash(x * 7, z * 3, r * 31 + c) * 0.14, 'b' + r + ',' + c);
     } else if (HEIGHT[ch] || st.height?.(r, c)) {
-      // raised ground: a step of stone, or a grassy cliff
-      const h = st.height(r, c);
-      sc.column(h < 1 ? 'stone' : 'grass', x, h - CELL / 2, z, depth + 1, r * 31 + c);
+      // raised ground: a step of stone, or a grassy cliff (in a coloured town: its own ground colour)
+      const h = st.height(r, c), tint = st.tintAt?.(r, c);
+      if (tint) tinted(x, h - CELL / 2, z, depth + 1, new THREE.Color(tint).offsetHSL(0, 0, h < 1 ? -0.06 : -0.12), r, c);
+      else sc.column(h < 1 ? 'stone' : 'grass', x, h - CELL / 2, z, depth + 1, r * 31 + c);
     } else {
       const top = ch === ',' || ch === 'S' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
-      sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
+      const tint = top === 'grass' && st.tintAt?.(r, c);
+      if (tint) tinted(x, -CELL / 2, z, depth, new THREE.Color(tint), r, c);
+      else sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
+      if (ch === 'k') town3d.push({ kind: 'crystal', x, z, h: hash(r, c, 3) });
       if (ch === 'T' && town) town3d.push({ kind: 'tree', shape: town, x, z, id: 'b' + r + ',' + c, h: hash(r, c, 5) });
       else if (ch === 'T') sc.tree(x, 0, z, 1.5 + hash(r, c, 5) * 0.4, 'b' + r + ',' + c);
       // houses and statues fill 2x2 blocks: one building on the top-left cell of each block
@@ -355,7 +364,7 @@ function buildTowns(items, parent, reg) {
       const WIN = tg('win', () => new THREE.BoxGeometry(0.55, 0.55, 0.1).translate(0, 1.55, 0));
       instanced(WIN, m.shine, houses.flatMap((h) => { const a = rot(h); return [-1, 1].map((sd) => ({ x: h.x + Math.sin(a) * H.door * 0.97 + Math.cos(a) * sd * 0.95, y: shape === 'prism' ? -0.75 : 0, z: h.z + Math.cos(a) * H.door * 0.97 - Math.sin(a) * sd * 0.95, ry: a, c: '#bfe6ff' })); }), parent);
     }
-    const geo = tg('p' + shape, () => pieceGeometry(shape)); // the shape itself, about 1.2 across
+    const geo = tg('p' + shape, () => pieceGeometry(shape, true)); // the shape itself, about 1.2 across
     const trees = by('tree').filter((t) => t.shape === shape);
     instanced(TRUNK, m.trunk, trees.map((t) => ({ x: t.x, y: 0, z: t.z, sx: 1.4, sy: 1.3, sz: 1.4, id: t.id })), parent, { cast: true, reg });
     instanced(geo, m.paint, trees.map((t) => ({ x: t.x, y: 2.1, z: t.z, s: 1.6 + t.h * 0.4, ry: t.h * 6, c: new THREE.Color('#3fae3a').lerp(new THREE.Color(TOWNS[shape].color), 0.25), id: t.id })), parent, { cast: true, reg });
@@ -370,6 +379,14 @@ function buildTowns(items, parent, reg) {
       ped.castShadow = fig.castShadow = true; ped.receiveShadow = true;
       parent.add(ped, fig);
     }
+  }
+  // crystals: clusters of glowing spikes
+  const crystals = by('crystal');
+  if (crystals.length) {
+    const CRY = tg('cry', () => new THREE.OctahedronGeometry(0.5, 0).scale(0.6, 2.2, 0.6));
+    const cm = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.15, metalness: 0.1, emissive: '#6a4fd0', emissiveIntensity: 0.35, flatShading: true });
+    const cols = ['#b388ff', '#7fdcff', '#ff9ecb', '#8affc1'];
+    instanced(CRY, cm, crystals.flatMap((k) => [0, 1, 2].map((i) => ({ x: k.x + Math.cos(i * 2.1 + k.h * 6) * 0.45 * (i ? 1 : 0), y: i ? 0.8 : 1.2, z: k.z + Math.sin(i * 2.1 + k.h * 6) * 0.45 * (i ? 1 : 0), s: i ? 0.8 : 1.15, rz: i ? (i === 1 ? 0.35 : -0.35) : 0, ry: k.h * 6 + i, c: cols[Math.floor(k.h * 4 + i) % 4] }))), parent, { cast: true });
   }
   // supermarket shelves with products, and workshop benches
   const shelves = by('shelf');

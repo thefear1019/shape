@@ -150,3 +150,20 @@ export const ITEM_ICONS = {
   stone: svg('<path d="M5 22l3-9 7-4 8 2 4 8-3 6-10 1z"/><path d="M11 13l4 3 6-2" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none"/>'),
   ammo: svg('<rect x="5" y="12" width="5" height="16" rx="1"/><rect x="13" y="8" width="5" height="20" rx="1"/><rect x="21" y="12" width="5" height="16" rx="1"/><path d="M5 12a2.5 4 0 0 1 5 0M13 8a2.5 4 0 0 1 5 0M21 12a2.5 4 0 0 1 5 0"/>'),
 };
+
+// Pets: little shapes that follow you around and fetch gems. Each one is earned, never bought.
+// w(sv): has this save earned it? (sv is the world save: sv.stats holds the counters)
+const cup = (id) => (sv) => !!sv.stats?.courses?.[id]?.won;
+export const PETS = [
+  { id: 'cubby', name: 'Cubby', shape: 'cube', color: '#ff5a5f', how: 'Win the Hedge Circuit race', w: cup('square') },
+  { id: 'bubbles', name: 'Bubbles', shape: 'sphere', color: '#4cc3ff', how: 'Win the Splash Loop race', w: cup('circle') },
+  { id: 'tritri', name: 'Tri-Tri', shape: 'prism', color: '#ffb703', how: 'Win the Dune Dash race', w: cup('triangle') },
+  { id: 'sparkle', name: 'Sparkle', shape: 'star', color: '#ff4fa3', how: 'Win the Spike Star race', w: cup('star') },
+  { id: 'honeybit', name: 'Honeybit', shape: 'hex', color: '#f3a712', how: 'Win the Hive Hop race', w: cup('hex') },
+  { id: 'glint', name: 'Glint', shape: 'gem', color: '#9b5de5', how: 'Win the Crystal Mine race', w: cup('gem') },
+  { id: 'cartie', name: 'Cartie', shape: 'cube', color: '#8ac926', finish: 'gloss', how: 'Finish 3 Supermarket Sweeps', w: (sv) => (sv.stats?.sweeps || 0) >= 3 },
+  { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit all six shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town', 'Hex Town', 'Gem Town'].every((t) => (sv.visited || []).includes(t)) },
+  { id: 'goldie', name: 'Goldie', shape: 'star', color: '#ffd23f', finish: 'metal', how: 'Win all six race courses', w: (sv) => ['square', 'circle', 'triangle', 'star', 'hex', 'gem'].every((id) => sv.stats?.courses?.[id]?.won) },
+  { id: 'titanjr', name: 'Titan Jr', shape: 'cube', color: '#5a5f73', finish: 'metal', how: 'Defeat the Titan', w: (sv) => (sv.stats?.titan || 0) >= 1 },
+];
+export const PET = Object.fromEntries(PETS.map((p) => [p.id, p]));

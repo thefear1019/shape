@@ -1,12 +1,12 @@
 import { Game, GFX, mixColors, migrateSave } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES } from './stages.js';
 import { MiniGames, ordinal } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
-import { ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
+import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
 import { drawMap } from './minimap.js';
 import { DressingRoom } from './dressing.js';
 import { ERRANDS, ERRAND, stepOf } from './errands.js';
@@ -182,6 +182,7 @@ function startSolo(i) {
 }
 
 function quit() {
+  if (state.inWorld && game.inMini) { closeDialog(); mini.quit(); return; } // back to Shapetown
   if (state.inWorld) { leaveExplore(); return; }
   if (state.room) {
     net.send('leave');
@@ -589,7 +590,26 @@ function checkRewards() {
   }
   lastXp = xp;
   renderXp(xp);
+  checkPets(sv);
   for (const b of BADGES) if (b.w && b.w(sv)) award(b.id);
+}
+
+const earned = (pt) => pt.how.replace(/^Win/, 'You won').replace(/^Finish/, 'You finished').replace(/^Visit/, 'You visited').replace(/^Defeat/, 'You defeated');
+// a new pet: it comes along straight away
+function checkPets(sv) {
+  const cb = game.combat;
+  if (!cb) return;
+  const owned = (cb.stats.pets ||= []);
+  let delay = 1800;
+  for (const pt of PETS) {
+    if (owned.includes(pt.id) || !pt.w(sv)) continue;
+    owned.push(pt.id);
+    cb.stats.pet = pt.id;
+    game.setPet(pt.id);
+    setTimeout(() => { banner(`New pet: ${pt.name}!`, `${earned(pt)}. ${pt.name} follows you and fetches gems`, 'quest'); sfx.fanfare?.(); game.celebrate(80); }, delay);
+    delay += 2600;
+    saveSoon();
+  }
 }
 
 const BADGES = [
@@ -600,6 +620,8 @@ const BADGES = [
   { id: 'town2', name: 'Tourist', desc: 'Visit another shape\'s town', w: (s) => townsOf(s) >= 2 },
   { id: 'townall', name: 'Globetrotter', desc: 'Visit all six towns', w: (s) => townsOf(s) >= 6 },
   { id: 'racewin', name: 'Speed demon', desc: 'Win a Shape Race', w: (s) => (s.stats?.wins || 0) >= 1 },
+  { id: 'cups3', title: 'Cup collector', desc: 'Win 3 different race courses', goal: 3, p: (s) => Object.values(s.stats.courses || {}).filter((c) => c.won).length, reward: 600, hint: 'Zoom at the Shape Race has six courses, each shaped like a shape. Every win also earns that course\'s pet.' },
+  { id: 'pet', title: 'Best friends', desc: 'Earn a pet', goal: 1, p: (s) => (s.stats.pets || []).length, reward: 200, hint: 'Win a race course, finish 3 Supermarket Sweeps or visit all six towns. Pets are in your Bag (P).' },
   { id: 'sweep', name: 'Super shopper', desc: 'Finish a Supermarket Sweep', w: (s) => (s.stats?.sweeps || 0) >= 1 },
   { id: 'craft', name: 'Handy', desc: 'Craft something at the DIY Workshop', w: (s) => (s.stats?.crafts || 0) >= 1 },
   { id: 'secret', name: 'Snoop', desc: 'Find a secret passage', w: (s) => (s.stats?.secrets || 0) >= 1 },
@@ -718,7 +740,7 @@ for (const e of ERRANDS) QUESTS.push({
 });
 let questsDone = new Set();
 function checkQuests(sv) {
-  if (!sv.stats) return;
+  if (!sv.stats || !game.combat) return;
   let delay = 0;
   for (const q of QUESTS) {
     if (questsDone.has(q.id) || q.p(sv) < q.goal) continue;
@@ -1237,6 +1259,15 @@ function renderInv() {
       <div class="moves">${MOVES.map((m) => { const have = game.moveLv >= m.lv; return `<div class="move ${have ? 'have' : ''}"><b>${have ? '✓' : `🔒 Lv ${m.lv}`} ${m.name}</b><span>${m.desc}</span></div>`; }).join('')}
         <div class="move have talent"><b>★ ${SHAPE_INFO[sh].label} talent</b><span>${TALENTS[sh]}</span></div></div>
       <p class="sub">Every character has its own tree. To change character, tap your character slot (⇄) or press 1–6.</p>`;
+  } else if (invTab === 'pets') {
+    // pets you have earned follow you; the rest say how to earn them
+    const owned = new Set(cb.stats.pets || []);
+    html = `<p class="sub">Pets follow you everywhere and fetch gems near you. You can't buy them: earn them! (${owned.size}/${PETS.length})</p>
+      <div class="pets">${PETS.map((pt) => {
+      const have = owned.has(pt.id), on = cb.stats.pet === pt.id;
+      return `<div class="item pet ${have ? 'owned' : 'locked'}"><span class="ic">${iconSVG(pt.shape, have ? pt.color : '#8a90a0')}</span><b>${have ? pt.name : '???'}${on ? ' · following you' : ''}</b><span>${have ? earned(pt) : '🔒 ' + pt.how}</span>
+        ${have ? `<button class="btn small ${on ? 'alt' : ''}" data-pet="${on ? '' : pt.id}">${on ? 'Send home' : 'Take along'}</button>` : ''}</div>`;
+    }).join('')}</div>`;
   } else {
     const m = cb.mod, sv = worldSave() || {};
     const st = [['Max health', cb.maxHp], ['Damage taken', `-${Math.round(m.def * 100)}%`], ['Damage dealt', `+${Math.round(m.dmg * 100)}%`], ['Speed', `+${Math.round(m.speed * 100)}%`],
@@ -1259,6 +1290,7 @@ $('invBody').addEventListener('click', (e) => {
     if (b.dataset.use === 'bomb') { closeInv(); err = cb.useItem('bomb'); }
     else { err = cb.useItem(b.dataset.use); if (!err) toast(`${ITEMS[b.dataset.use].name} used`, 'good'); }
   } else if (b.dataset.wp) cb.select(b.dataset.wp);
+  else if (b.dataset.pet !== undefined) { cb.stats.pet = b.dataset.pet || null; game.setPet(cb.stats.pet); if (cb.stats.pet) toast(`${PET[cb.stats.pet].name} is following you!`, 'good'); saveSoon(); }
   else if (b.dataset.perk) {
     const n = PERKS[b.dataset.perk];
     err = skillPoints() < n.cost ? `Needs ${n.cost} skill point${n.cost > 1 ? 's' : ''}` : cb.unlockPerk(n.id);
@@ -1290,6 +1322,7 @@ function onKey(what) {
   if (what === 'inventory') { if ($('inv').hidden) openInv(); else closeInv(); }
   if (what === 'tree') { if ($('inv').hidden || invTab !== 'skills') { if (!$('inv').hidden) { invTab = 'skills'; renderInv(); } else openInv('skills'); } else closeInv(); }
   if (what === 'map') { if ($('bigmap').hidden) openMap(); else closeMap(); }
+  if (what === 'pets') { if ($('inv').hidden || invTab !== 'pets') { if (!$('inv').hidden) { invTab = 'pets'; renderInv(); } else openInv('pets'); } else closeInv(); }
 }
 // the inventory and map keys also close their own windows while the game is paused
 addEventListener('keydown', (e) => {
@@ -1338,18 +1371,28 @@ function onSkill() { /* the HUD shows the cooldown */ }
 // ---------- the outskirts: Shape Race, the Supermarket Sweep, the DIY Workshop ----------
 const mini = new MiniGames(game, {
   onCount,
-  onMini: (m) => { const el = $('mini'); el.hidden = !m; if (m) { el.textContent = m.text; el.className = m.kind; } },
-  onRaceEnd: (res) => {
+  onMini: (m) => {
+    const el = $('mini'); el.hidden = !m;
+    if (m) { el.textContent = m.text; el.className = m.kind; }
+    document.body.classList.toggle('inmini', !!m);
+    $('hStage').textContent = (m && game.inMini?.name) || WORLD.name;
+    if (m) { $('talkBtn').hidden = true; closeInv(); closeMap(); }
+  },
+  onRaceEnd: (res, course) => {
     const cb = game.combat;
     if (!res) { toast('Race abandoned', 'bad', 1600); return; }
     const pay = [0, 300, 150, 80, 30][res.place] || 30;
     cb.stats.races = (cb.stats.races || 0) + 1;
     if (res.place === 1) cb.stats.wins = (cb.stats.wins || 0) + 1;
-    const best = cb.stats.raceBest;
-    if (!best || res.time < best) cb.stats.raceBest = +res.time.toFixed(2);
+    // every course keeps its own best time and cup
+    const cs = (cb.stats.courses ||= {}), me = (cs[course.id] ||= {});
+    const best = me.best, time = +res.time.toFixed(2);
+    if (!best || time < best) me.best = time;
+    if (!cb.stats.raceBest || time < cb.stats.raceBest) cb.stats.raceBest = time;
+    if (res.place === 1) me.won = (me.won || 0) + 1;
     cb.money += pay; bumpMoney();
-    if (res.place === 1) { game.celebrate(140); sfx.fanfare?.(); }
-    banner(res.place === 1 ? 'Gold cup!' : `${ordinal(res.place)} place`, `${res.time.toFixed(2)}s · +$${pay}${!best || res.time < best ? ' · New best!' : ''}`, 'quest');
+    if (res.place === 1) game.celebrate(100);
+    banner(res.place === 1 ? `Gold cup: ${course.name}!` : `${ordinal(res.place)} place · ${course.name}`, `${time.toFixed(2)}s · +$${pay}${!best || time < best ? ' · New best!' : ''}`, 'quest');
     saveSoon(); checkRewards();
   },
   onSweepEnd: ({ got, total, left }) => {
@@ -1388,6 +1431,16 @@ function craftMenu(n, heard) {
       saveSoon(); checkRewards(); talkMenu(n, heard);
     } };
   }), { label: 'Nothing for now.', go: () => talkMenu(n, heard) }]);
+}
+// Zoom's race courses: each one is its own world, shaped like a shape
+function raceMenu(n, heard) {
+  const cs = game.combat?.stats.courses || {};
+  const won = COURSES.filter((c) => cs[c.id]?.won).length;
+  convSay([`Pick a course! Two laps, first one home wins. You have won ${won} of ${COURSES.length} cups.`]);
+  convAsk([...COURSES.map((c) => ({
+    label: `${cs[c.id]?.won ? '🏆 ' : ''}${c.name}: ${c.desc}${cs[c.id]?.best ? ` (best ${cs[c.id].best}s)` : ''}`,
+    go: () => { closeDialog(); mini.startRace(c); },
+  })), { label: 'Maybe later.', go: () => talkMenu(n, heard) }]);
 }
 const PAINTS = [['Cherry red', '#ff5a5f'], ['Sunny gold', '#ffb703'], ['Leaf green', '#8ac926'], ['Sea teal', '#1fb5a8'], ['Sky blue', '#3a86ff'], ['Bubblegum pink', '#ff4fa3'], ['Grape purple', '#9b5de5'], ['Snow white', '#f4f1ea']];
 function paintMenu(n, heard) {
@@ -1712,7 +1765,7 @@ function talkMenu(n, heard) {
     if (s === 2) opts.push({ label: 'We did it! The tunnel is clear.', go: () => { convSay(e.done); finishErrand(e); talkMenu(n, heard); } });
   }
   // the outskirts
-  if (n.id === 'zoom') opts.push({ label: `Let's race! (2 laps${game.combat?.stats.raceBest ? `, your best ${game.combat.stats.raceBest}s` : ''})`, go: () => { closeDialog(); mini.startRace(); } });
+  if (n.id === 'zoom') opts.push({ label: "Let's race!", go: () => raceMenu(n, heard) });
   if (n.id === 'penny') {
     opts.push({ label: 'I would like to shop.', go: () => { closeDialog(); openShop(); } });
     opts.push({ label: 'Supermarket Sweep! (45 seconds)', go: () => { closeDialog(); mini.startSweep(); toast('Grab everything on the list!', 'good', 1800); } });

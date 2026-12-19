@@ -21,6 +21,7 @@ export const ACTIONS = [
   { id: 'bomb', label: 'Throw a bomb at your aim', keys: ['KeyG', ''] },
   { id: 'inventory', label: 'Inventory · equipment · items', keys: ['KeyI', ''] },
   { id: 'tree', label: 'Skill tree', keys: ['KeyK', ''] },
+  { id: 'pets', label: 'Pets', keys: ['KeyP', ''] },
   { id: 'map', label: 'World map', keys: ['Tab', ''] },
   { id: 'chat', label: 'Chat', keys: ['Enter', ''] },
   { id: 'music', label: 'Music on/off', keys: ['KeyM', ''] },

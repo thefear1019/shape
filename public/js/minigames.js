@@ -1,7 +1,8 @@
 // Shapetown's outskirts: Shape Race and the Supermarket Sweep. (The DIY Workshop is in main.js:
-// it is all conversation.) Both run inside the open world, ticked by the game every frame.
+// it is all conversation.) Each one takes you into its own little world: a race course, the inside
+// of the supermarket. The game ticks them every frame.
 import * as THREE from 'three';
-import { CELL, WORLD } from './stages.js';
+import { CELL, COURSES, MARKET_INSIDE } from './stages.js';
 import { fillPiece } from './game.js';
 import { R } from './shapes.js';
 import { sfx } from './audio.js';
@@ -31,15 +32,18 @@ export class MiniGames {
   constructor(game, ui) { this.g = game; this.ui = ui; this.race = null; this.sweep = null; }
   get busy() { return !!(this.race || this.sweep); }
 
-  // ---------- Shape Race: two laps against three racers ----------
-  startRace() {
+  // ---------- Shape Race: two laps of a course, against three racers ----------
+  // course: one of COURSES. The race happens in the course's own world.
+  startRace(course = COURSES[0]) {
     if (this.busy) return;
-    const g = this.g, sp = WORLD.spots.race;
-    const loop = [P(...sp.start), ...sp.path.map((x) => P(...x)), P(...sp.start)];
+    const g = this.g, w = course.world;
+    g.enterMini(w);
+    const loop = w.path.map((x) => P(...x));
     const segs = [];
     let L = 0;
     for (let i = 0; i < loop.length - 1; i++) { const len = loop[i].distanceTo(loop[i + 1]); segs.push({ a: loop[i], b: loop[i + 1], s: L, len }); L += len; }
-    const lanes = [-1.6, 1.6, 0];
+    const lanes = [-1.1, 1.1, 0];
+    const pace = { ponds: 0.92, dunes: 0.95, gaps: 0.97, spikes: 0.96, boulders: 0.95, hedges: 0.97 }[course.theme] || 1;
     const racers = RACERS.map((d, i) => {
       const grp = new THREE.Group(), body = new THREE.Group();
       fillPiece(body, { color: d.color, finish: 'gloss', eyes: true }, d.shape);
@@ -47,13 +51,15 @@ export class MiniGames {
       const label = tag(d.name, d.color); label.position.y = 1.75;
       grp.add(body, label);
       g.world.add(grp);
-      return { ...d, grp, body, s: i === 2 ? -3.5 : 0, lane: lanes[i], done: null, speed: d.speed * (0.97 + Math.random() * 0.06) };
+      return { ...d, grp, body, s: i === 2 ? -3 : 0, lane: lanes[i], done: null, speed: d.speed * pace * (0.97 + Math.random() * 0.06) };
     });
-    this.race = { segs, L, racers, t: -3.5, count: 4, cp: 0, lap: 0, done: false, place: 1, laps: 2 };
-    // checkpoints: the middle of each straight, then the start line
-    this.race.cps = [segs[1], segs[2], segs[3]].map((sg) => sg.a.clone().lerp(sg.b, 0.5)).concat([P(...sp.line)]);
+    this.race = { course, segs, L, racers, t: -3.5, count: 4, cp: 0, lap: 0, done: false, place: 1, laps: w.laps, leave: 0 };
+    // checkpoints: the middle of each side, then the start line
+    this.race.cps = w.cps.map((x) => P(...x)).concat([loop[0]]);
+    const d0 = loop[1].clone().sub(loop[0]);
+    g.yaw = Math.atan2(-d0.x, -d0.z); // the camera looks down the track
     this.place(racers);
-    this.ui.onMini?.({ kind: 'race', text: 'Get ready…' });
+    this.ui.onMini?.({ kind: 'race', text: `${course.name} · get ready…` });
   }
   pointAt(s, lane = 0) {
     const r = this.race, L = r.L;
@@ -65,11 +71,15 @@ export class MiniGames {
     return { p, yaw: Math.atan2(d.x, d.z) };
   }
   place(racers) {
-    for (const rc of racers) { const { p, yaw } = this.pointAt(rc.s, rc.lane); rc.grp.position.copy(p); rc.grp.rotation.y = yaw; }
+    for (const rc of racers) {
+      const { p, yaw } = this.pointAt(rc.s, rc.lane);
+      rc.grp.position.copy(p); rc.grp.rotation.y = yaw;
+      rc.body.position.y = R + Math.abs(Math.sin(rc.s * 0.9)) * 0.7; // racers hop along (over gaps, spikes and dunes)
+    }
   }
   // how far along the track the player is (laps included), for the place shown on screen
   playerS() {
-    const r = this.race, gp = this.g.p;
+    const r = this.race, gp = this.g.p, n = r.cps.length;
     let best = null;
     for (const sg of r.segs) {
       const ab = sg.b.clone().sub(sg.a), t = Math.max(0, Math.min(1, ((gp.x - sg.a.x) * ab.x + (gp.z - sg.a.z) * ab.z) / ab.lengthSq()));
@@ -77,17 +87,21 @@ export class MiniGames {
       if (!best || d < best.d) best = { d, s: sg.s + sg.len * t };
     }
     let s = best.s;
-    if (r.cp === 0 && s > r.L * 0.6) s -= r.L; // just behind the line at the start
-    if (r.cp === 3 && s < r.L * 0.3) s += r.L; // just over the line, not counted yet
+    if (r.cp === 0 && s > r.L * 0.7) s -= r.L; // just behind the line at the start
+    if (r.cp === n - 1 && s < r.L * 0.2) s += r.L; // just over the line, not counted yet
     return r.lap * r.L + s;
   }
   updateRace(dt) {
     const r = this.race, g = this.g, gp = g.p;
+    if (r.leave) { // finished: a moment to celebrate, then back to Shapetown
+      if ((r.leave -= dt) <= 0) this.endRace(r.result);
+      return;
+    }
     r.t += dt;
     if (r.t < 0) {
       // countdown: everyone waits on the line
-      const s0 = P(...WORLD.spots.race.start);
-      gp.x = s0.x; gp.z = s0.z; gp.vx = gp.vz = 0; g.p.face = Math.PI / 2;
+      const s0 = r.segs[0].a, d = r.segs[0].b.clone().sub(s0);
+      gp.x = s0.x; gp.z = s0.z; gp.vx = gp.vz = 0; g.p.face = Math.atan2(-d.x, -d.z);
       const n = Math.ceil(-r.t);
       if (n !== r.count && n <= 3) { r.count = n; this.ui.onCount?.(String(n)); sfx.tick(); }
       return;
@@ -102,8 +116,9 @@ export class MiniGames {
     this.place(r.racers);
     // the player's checkpoints
     const cp = r.cps[r.cp];
-    if (Math.hypot(gp.x - cp.x, gp.z - cp.z) < 4.5) {
+    if (Math.hypot(gp.x - cp.x, gp.z - cp.z) < 4.2) {
       r.cp++;
+      sfx.pass?.();
       if (r.cp === r.cps.length) {
         r.cp = 0; r.lap++;
         if (r.lap >= r.laps) return this.finishRace();
@@ -112,27 +127,32 @@ export class MiniGames {
     }
     const me = this.playerS();
     r.place = 1 + r.racers.filter((rc) => rc.s > me).length;
-    this.ui.onMini?.({ kind: 'race', text: `Lap ${Math.min(r.laps, r.lap + 1)}/${r.laps} · ${ordinal(r.place)} · ${r.t.toFixed(1)}s` });
-    // leaving the track area gives up the race
-    if (g.stage.regionAt(Math.floor(gp.z / CELL + 0.5), Math.floor(gp.x / CELL + 0.5)) !== 'Shape Race' || r.t > 180) this.endRace(null);
+    this.ui.onMini?.({ kind: 'race', text: `${r.course.name} · Lap ${Math.min(r.laps, r.lap + 1)}/${r.laps} · ${ordinal(r.place)} · ${r.t.toFixed(1)}s` });
+    if (r.t > 240) this.endRace(null);
   }
   finishRace() {
     const r = this.race, place = 1 + r.racers.filter((rc) => rc.done != null).length;
-    this.endRace({ place, time: r.t });
+    r.result = { place, time: r.t, course: r.course };
+    r.leave = 2.2;
+    this.ui.onCount?.(place === 1 ? '1st!' : ordinal(place));
+    if (place === 1) { this.g.celebrate(140); sfx.fanfare?.(); } else sfx.finish?.();
+    this.ui.onMini?.({ kind: 'race', text: `${r.course.name} · finished ${ordinal(place)} in ${r.t.toFixed(2)}s` });
   }
   endRace(result) {
-    for (const rc of this.race.racers) { this.g.world.remove(rc.grp); }
+    const course = this.race.course;
     this.race = null;
     this.ui.onMini?.(null);
-    this.ui.onRaceEnd?.(result);
+    this.g.exitMini(); // the course world (racers and all) is cleared
+    this.ui.onRaceEnd?.(result, course);
   }
 
   // ---------- Supermarket Sweep: grab every product on the list in 45 seconds ----------
   startSweep() {
     if (this.busy) return;
-    const g = this.g, st = g.stage, reg = WORLD.regions.find((x) => x.name === 'Shape Supermarket');
-    const cells = [];
-    for (let r = reg.r0 + 2; r < reg.r1 - 1; r++) for (let c = reg.c0 + 2; c < reg.c1 - 1; c++) {
+    const g = this.g;
+    g.enterMini(MARKET_INSIDE);
+    const st = g.stage, cells = [];
+    for (let r = 1; r < st.H - 1; r++) for (let c = 1; c < st.W - 1; c++) {
       if (st.at(r, c) !== ',' || !(st.at(r - 1, c) === 'L' || st.at(r + 1, c) === 'L')) continue;
       cells.push([r, c]);
     }
@@ -173,9 +193,9 @@ export class MiniGames {
     this.showSweep();
     const got = s.items.filter((i) => i.got).length;
     if (got === s.items.length || s.t <= 0) {
-      for (const it of s.items) this.g.world.remove(it.grp);
       this.sweep = null;
       this.ui.onMini?.(null);
+      this.g.exitMini();
       this.ui.onSweepEnd?.({ got, total: s.items.length, left: Math.max(0, s.t) });
     }
   }
@@ -184,10 +204,16 @@ export class MiniGames {
     if (this.race) this.updateRace(dt);
     if (this.sweep) this.updateSweep(dt);
   }
+  // leaving the game altogether: nothing to clean up, the world is cleared anyway
   cancel() {
-    if (this.race) { for (const rc of this.race.racers) this.g.world.remove(rc.grp); this.race = null; }
-    if (this.sweep) { for (const it of this.sweep.items) this.g.world.remove(it.grp); this.sweep = null; }
+    this.race = null; this.sweep = null;
     this.ui.onMini?.(null);
+  }
+  // give up and go back to Shapetown
+  quit() {
+    if (this.race) this.endRace(null);
+    else if (this.sweep) { const got = this.sweep.items.filter((i) => i.got).length, total = this.sweep.items.length; this.sweep = null; this.ui.onMini?.(null); this.g.exitMini(); this.ui.onSweepEnd?.({ got, total, left: 0, quit: true }); }
+    else this.g.exitMini();
   }
 }
 export const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');

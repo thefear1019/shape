@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
-import { buildStage, buildWorld, CELL, SOLID, WORLD, SHRINES, KEYS, KEY_FOR, TOWNS, MOVES as MOVE_LIST } from './stages.js';
+import { buildStage, buildWorld, parseMap, CELL, SOLID, WORLD, SHRINES, KEYS, KEY_FOR, TOWNS, MOVES as MOVE_LIST } from './stages.js';
 
 // Saves from the old Shapetown map: keep money, gear, skills and stats; the map itself is new,
 // so positions, gems, chests and errands start over.
@@ -18,6 +18,7 @@ import { sfx } from './audio.js';
 import { Combat } from './combat.js';
 import { is } from './controls.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
+import { PET } from './items.js';
 
 const HOLE_Y = 0.7;          // centre height of every gate hole
 const PR = 0.5;              // half-size of the player's collision box
@@ -386,6 +387,7 @@ export class Game {
         if (is('inventory', e.code)) { e.preventDefault(); this.ui.onKey?.('inventory'); }
         if (is('tree', e.code)) { e.preventDefault(); this.ui.onKey?.('tree'); }
         if (is('map', e.code)) { e.preventDefault(); this.ui.onKey?.('map'); }
+        if (is('pets', e.code)) { e.preventDefault(); this.ui.onKey?.('pets'); }
       }
     });
     addEventListener('keyup', (e) => { for (const a of MOVES) if (is(a, e.code)) this.input[a] = false; });
@@ -517,6 +519,7 @@ export class Game {
 
   // ---------- world building ----------
   clearWorld() {
+    this.petObj = null; // it lives in the world, which is cleared
     if (this.combat) { this.combat.dispose(); this.combat = null; }
     this.world.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -531,6 +534,7 @@ export class Game {
   }
 
   showroom() {
+    this.inMini = null; this.worldSnap = null;
     this.clearWorld();
     this.mode = 'showroom';
     this.shape = this.profile.shape;
@@ -545,6 +549,7 @@ export class Game {
 
   // Arena level. opts: { online, shared (teammates share doors, crates and gems), countdown }
   start(index, opts = {}) {
+    this.inMini = null; this.worldSnap = null;
     this.yaw = 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = false;
     this.known = null;
@@ -555,6 +560,7 @@ export class Game {
 
   // The open world. save: what startWorld/getSave stored last time (or null for a new game).
   startWorld(save, opts = {}) {
+    this.inMini = null;
     this.yaw = 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = true;
     this.follower = null; this.buddy = null; this.npcMarks = {};
@@ -603,13 +609,36 @@ export class Game {
     this.markFlag();
     this.combat.restore(sv);
     if (sv.buddy && this.npc(sv.buddy)?.buddy) this.setBuddy(sv.buddy);
+    this.setPet(this.combat.stats.pet);
     this.camera.position.set(this.p.x, 20, this.p.z + 18);
     this.mode = 'play';
     this.ui.onShape?.(this.shape);
   }
 
+  // A mini-game world (a race course, the inside of the supermarket). The open world is saved
+  // and rebuilt when you come back out.
+  enterMini(def) {
+    if (!this.isWorld && !this.inMini) return;
+    if (!this.inMini) this.worldSnap = this.getSave();
+    this.inMini = def;
+    this.yaw = def.yaw ?? 0; this.pitch = 0.42; this.camD = null;
+    this.isWorld = false; this.known = null;
+    this.follower = null; this.buddy = null; this.npcMarks = {};
+    this.load(parseMap(def, -2), {});
+    this.camera.position.set(this.p.x, 20, this.p.z + 18);
+    this.mode = 'play';
+    this.setPet?.(this.pet);
+  }
+  exitMini() {
+    if (!this.inMini) return;
+    const sv = this.worldSnap;
+    this.inMini = null; this.worldSnap = null;
+    this.startWorld(sv);
+  }
+
   // Everything needed to continue the adventure later.
   getSave() {
+    if (this.inMini) return this.worldSnap;
     if (!this.isWorld || !this.lv) return null;
     const lv = this.lv;
     return {
@@ -1144,6 +1173,58 @@ export class Game {
       if (this.shared) this.ui.onAct?.({ a: 'button', b: [r, c] });
       this.ui.onSave?.();
     }
+  }
+
+  // Your pet: a little shape that follows you, hops along and fetches gems near you.
+  setPet(id) {
+    if (this.petObj) { this.petObj.parent?.remove(this.petObj); disposeMats(this.petObj); this.petObj = null; }
+    this.pet = id || null;
+    const def = id && PET[id];
+    if (!def || !this.lv) return;
+    const grp = new THREE.Group(), body = new THREE.Group();
+    fillPiece(body, { finish: 'gloss', eyes: true, ...def }, def.shape);
+    body.scale.setScalar(0.42);
+    grp.add(body);
+    const p = this.p;
+    grp.position.set(p.x - 1.2, 0, p.z + 1.2);
+    this.world.add(grp);
+    this.petObj = grp;
+    this.petState = { body, hop: 0, fetch: null, y: 0 };
+  }
+  updatePet(dt) {
+    const o = this.petObj, s = this.petState, p = this.p;
+    if (!o || !this.lv) return;
+    // fetch: a gem close to you (in Shapetown) that you have not picked up yet
+    if (!s.fetch && this.isWorld && this.stage.gems.length) {
+      let best = 5.5;
+      this.stage.gems.forEach((g, i) => {
+        if (this.lv.gems.has(key(g.r, g.c))) return;
+        const c = this.center(g), d = Math.hypot(c.x - p.x, c.z - p.z);
+        if (d < best && Math.abs(this.heightAt(g.r, g.c) - p.y) < 1.5) { best = d; s.fetch = i; }
+      });
+    }
+    let tx, tz, speed;
+    if (s.fetch != null) {
+      const g = this.stage.gems[s.fetch], c = this.center(g);
+      if (!g || this.lv.gems.has(key(g.r, g.c))) { s.fetch = null; return; }
+      tx = c.x; tz = c.z; speed = 9;
+      if (Math.hypot(o.position.x - tx, o.position.z - tz) < 0.7) { this.collectGem(s.fetch); s.fetch = null; }
+      if (Math.hypot(o.position.x - p.x, o.position.z - p.z) > 9) s.fetch = null; // too far: come back
+    } else {
+      // trot behind you, a little to the side
+      const f = p.face ?? 0;
+      tx = p.x + Math.sin(f) * 1.5 + Math.cos(f) * 0.7; tz = p.z + Math.cos(f) * 1.5 - Math.sin(f) * 0.7;
+      speed = 3 + Math.hypot(o.position.x - tx, o.position.z - tz) * 2.4;
+    }
+    const dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
+    if (d > 14) { o.position.set(tx, p.y, tz); return; } // fell behind (or you respawned): pop over
+    const move = Math.min(d, speed * dt);
+    if (d > 0.05) { o.position.x += (dx / d) * move; o.position.z += (dz / d) * move; o.rotation.y = Math.atan2(dx, dz); }
+    // hop when moving, bob when still, and follow your height (ledges, the race course)
+    s.hop += dt * (d > 0.3 ? 11 : 3);
+    s.y += ((p.grounded ? p.y : s.y) - s.y) * Math.min(1, dt * 6);
+    o.position.y = s.y + 0.3 + (d > 0.3 ? Math.abs(Math.sin(s.hop)) * 0.45 : Math.sin(s.hop) * 0.05);
+    s.body.rotation.z = d > 0.3 ? Math.sin(s.hop) * 0.15 : 0;
   }
 
   collectGem(i, remote = false) {
@@ -1710,13 +1791,14 @@ export class Game {
         this.t += dt;
         if (this.isWorld && !this.paused) this.lv.playTime += dt;
         this.step(dt);
-        if (this.isWorld && this.mode === 'play') this.onTick?.(dt);
+        if ((this.isWorld || this.inMini) && this.mode === 'play') this.onTick?.(dt);
       }
       this.animateLevel(dt);
       if (this.combat) this.combat.animate(dt, now);
 
       // the player: face the walking direction, bob while walking
       this.playerGroup.position.set(p.x, p.y + R, p.z);
+      if (this.petObj && this.mode !== 'showroom') this.updatePet(dt);
       const moving = Math.hypot(p.vx, p.vz);
       p.walk += moving * dt * 2.2;
       if (p.grounded && moving > 0.5) this.playerGroup.position.y += Math.abs(Math.sin(p.walk)) * 0.18;
@@ -1743,7 +1825,7 @@ export class Game {
           for (let t = 0.8; t < d; t += 0.25) {
             const y = ty - 1 + sp * t, r = idx(tz + oz * t), cc = idx(tx + ox * t), ch = this.stage.at(r, cc);
             if (ch === 'm' && y < 6.3) return t;
-            if ((ch === 'R' || ch === 'Z' || ch === 'L') && this.isWorld && y < 4.4) return t; // town houses, statues, shelves
+            if ((ch === 'R' || ch === 'Z' || ch === 'L' || ch === 'k') && y < 4.4) return t; // town houses, statues, shelves
             if (y < (ch === 'T' ? 3.6 : 2.8) && (ch === '#' || ch === 'R' || ch === 'n' || ((ch === 'T' || ch === 'r' || ch === 'x') && !lvb?.broken.has(key(r, cc))) || (ch === 'q' && !lvb?.revealed.has(key(r, cc))))) return t;
           }
           return null;

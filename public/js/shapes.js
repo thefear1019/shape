@@ -43,11 +43,12 @@ export function outlinePoints(shape, r) {
 
 const v2 = (pts, dy = 0) => pts.map(([x, y]) => new THREE.Vector2(x, y + dy));
 
-export function pieceGeometry(shape) {
-  if (shape === 'cube') return new RoundedBoxGeometry(R * 2, R * 2, R * 2, 4, 0.1);
-  if (shape === 'sphere') return new THREE.SphereGeometry(R, 40, 24);
+// low: a lighter version for scenery that repeats hundreds of times (town trees, wall caps)
+export function pieceGeometry(shape, low = false) {
+  if (shape === 'cube') return new RoundedBoxGeometry(R * 2, R * 2, R * 2, low ? 1 : 4, 0.1);
+  if (shape === 'sphere') return low ? new THREE.IcosahedronGeometry(R, 2) : new THREE.SphereGeometry(R, 40, 24);
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(v2(outlinePoints(shape, R - 0.06))), {
-    depth: 0.7, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: 3, curveSegments: 12,
+    depth: 0.7, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.06, bevelSegments: low ? 1 : 3, curveSegments: 12,
   });
   g.center();
   return g;
