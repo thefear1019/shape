@@ -2062,7 +2062,7 @@ function convOpen(who, face = INFO_FACE, passive = null) {
   dlg = { queue: [], choices: null, typing: null, passive };
   setModal(false);
   $('dialog').classList.toggle('greet', !!passive);
-  $('dialog').classList.remove('npc');
+  $('dialog').classList.remove('npc'); $('dialog').querySelector('.conv').style.cssText = '';
   $('dlgWho').textContent = who;
   $('dlgFace').innerHTML = face;
   $('dlgLog').innerHTML = '';
@@ -2072,6 +2072,7 @@ function convOpen(who, face = INFO_FACE, passive = null) {
 function convSay(lines) { if (!dlg) return; dlg.queue.push(...lines); convPump(); }
 function convAsk(choices) { if (!dlg) return; dlg.choices = choices; convPump(); }
 function bubble(text, cls) {
+  if (dlg?.npc && cls === 'sys') toast(text, 'good', 2600); // talking face to face: notes pop up as a toast
   const el = document.createElement('div');
   el.className = 'bub ' + cls;
   el.textContent = text;
@@ -2153,6 +2154,28 @@ $('dlgActs').addEventListener('click', (e) => {
 $('dlgLog').addEventListener('click', () => convNext());
 $('dlgClose').addEventListener('click', closeDialog);
 $('talkBtn').addEventListener('click', () => game.interact());
+// Talking face to face: the Talk button and your replies float right under the villager (or under you, for doors and rafts)
+const nearPos = (n) => {
+  const q = state.inWorld && game.screenOf?.(n, -0.1);
+  if (!q) return null;
+  const coarse = matchMedia('(pointer:coarse)').matches;
+  return { x: Math.max(80, Math.min(innerWidth - 80, q.x)), y: Math.max(60, Math.min(innerHeight - (coarse ? 300 : 120), q.y)) };
+};
+(function placeNear() {
+  requestAnimationFrame(placeNear);
+  const b = $('talkBtn');
+  b.style.visibility = dlg && !$('dialog').hidden ? 'hidden' : ''; // mid-conversation the replies take its place
+  if (!b.hidden) {
+    const q = nearPos(game.lv?.near || null);
+    b.classList.toggle('float', !!q);
+    if (q) { b.style.left = q.x + 'px'; b.style.top = q.y + 'px'; } else b.style.left = b.style.top = '';
+  }
+  if (dlg?.npc && !$('dialog').hidden) {
+    const c = $('dialog').querySelector('.conv'), q = nearPos(dlg.npc);
+    if (q) { c.style.left = q.x + 'px'; c.style.top = q.y + 'px'; }
+    else { c.style.left = '50%'; c.style.top = '60%'; }
+  }
+})();
 addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (dlg && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeDialog(); return; }

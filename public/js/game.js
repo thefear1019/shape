@@ -1635,6 +1635,15 @@ export class Game {
     g.add(sp); ud.chat = sp; ud.chatOn = g; ud.chatT = secs;
     if (n) { ud.bubble.visible = false; ud.chatIn = Math.max(ud.chatIn || 0, 8); }
   }
+  // where on screen a villager (or you, with null) stands, in page pixels; null when off camera
+  screenOf(n, y = 0) {
+    const g = n ? n.obj : this.playerGroup;
+    if (!g || !this.camera) return null;
+    const v = g.getWorldPosition(new THREE.Vector3()); v.y += y; v.project(this.camera);
+    if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  }
   tickSay(ud, dt) {
     ud.chatT -= dt;
     ud.chat.material.opacity = Math.min(1, ud.chatT * 2);
