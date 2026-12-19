@@ -1469,6 +1469,8 @@ const WORLDS = [
   ...COURSES.map((c) => ({ id: 'race-' + c.id, kind: 'race', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
 ];
 let worldsTab = 'all', placeCounts = {}, myPlace = 'world';
+// Solo: the game is just for you. Multiplayer: anyone in the same game plays with you (team missions need it).
+let playMode = 'multi', soloRun = false;
 const thumbs = new Map();
 function thumb(def) {
   if (thumbs.has(def)) return thumbs.get(def);
@@ -1495,10 +1497,13 @@ function renderWorlds() {
   $('worldsList').classList.remove('friends');
   const n = (id) => placeCounts[id] || 0;
   const online = net.online, me = profile.shape;
-  $('worldsNet').innerHTML = online ? `<b class="ok">● Online</b> · ${Object.values(placeCounts).reduce((a, b) => a + b, 0)} playing` : '<b class="off">● Offline</b> · team missions need friends online';
+  const solo = playMode === 'solo';
+  for (const b of $('worldsMode').children) b.classList.toggle('on', b.dataset.m === playMode);
+  $('worldsNet').innerHTML = solo ? '<b class="ok">● Solo</b> · just you, nobody else joins'
+    : online ? `<b class="ok">● Online</b> · ${Object.values(placeCounts).reduce((a, b) => a + b, 0)} playing` : `<b class="off">● Offline</b> · ${net.allowed ? 'connecting… other players join when they can be reached' : 'turn on Online play in Settings'}`;
   const list = WORLDS.filter((w) => worldsTab === 'all' || w.kind === worldsTab).sort((a, b) => n(b.id) - n(a.id));
   $('worldsList').innerHTML = list.map((w) => {
-    const fits = w.kind !== 'team' || w.need.includes(me) || w.need.includes('any');
+    const fits = w.kind !== 'team' || w.need.includes(me) || w.need.includes('any'), soloBlock = solo && w.kind === 'team';
     const needTxt = w.kind === 'team' ? w.need.map((s) => SHAPE_EMOJI[s]).join(' + ') : '';
     const tags = [w.kind === 'team' ? `<span class="wtag team">👥 ${w.need.length} players: ${needTxt}</span>` : `<span class="wtag">${w.tag}</span>`,
       n(w.id) ? `<span class="wtag live">● ${n(w.id)} here now</span>` : '',
@@ -1506,7 +1511,7 @@ function renderWorlds() {
       done[w.id] ? `<span class="wtag done">✓ ${done[w.id]}×</span>` : '',
       w.kind === 'team' ? `<span class="wtag">$${w.reward}</span>` : ''].join('');
     return `<div class="wcard ${w.kind}"><img alt="" src="${thumb(w.def)}"><div class="wbody"><b>${w.name}</b><small>${w.desc}</small><div class="wtags">${tags}</div>
-      <button class="btn small" data-go="${w.id}" ${fits ? '' : 'disabled'}>${fits ? 'Play' : `Not for a ${SHAPE_INFO[me].label}`}</button></div></div>`;
+      <button class="btn small" data-go="${w.id}" ${fits && !soloBlock ? '' : 'disabled'}>${soloBlock ? 'Multiplayer only' : fits ? (solo ? 'Play solo' : 'Play') : `Not for a ${SHAPE_INFO[me].label}`}</button></div></div>`;
   }).join('');
 }
 function openWorlds() {
@@ -1515,6 +1520,7 @@ function openWorlds() {
   if (!game.paused) { game.paused = true; worldsPaused = true; for (const k in game.input) game.input[k] = false; }
   $('worlds').hidden = false;
   renderWorlds();
+  for (const el of [$('worldsList'), $('worlds').querySelector('.card')]) if (el) el.scrollTop = 0; // start at the top
   if (!net.online) connect().then(() => { if (!$('worlds').hidden) renderWorlds(); });
 }
 let worldsPaused = false;
@@ -1526,11 +1532,26 @@ function closeWorlds() {
 $('worldsBtn').addEventListener('click', openWorlds);
 $('worldsClose').addEventListener('click', closeWorlds);
 $('worldsTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { worldsTab = b.dataset.t; renderWorlds(); } });
+$('worldsMode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { setPlayMode(b.dataset.m); renderWorlds(); } });
+function setPlayMode(m) {
+  playMode = m;
+  if (m === 'multi' && !net.online) connect().then(() => { if (!$('worlds').hidden) renderWorlds(); });
+}
+// the Solo and Multiplayer pads by every town's spawn
+game.ui.onPad = (kind) => {
+  if (!state.inWorld || game.inMini || mini.busy) return;
+  setPlayMode(kind);
+  if (worldsTab === 'friends' && kind === 'solo') worldsTab = 'all';
+  openWorlds();
+  sfx.equip?.();
+};
 $('worldsList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]'), w = b && WORLDS.find((x) => x.id === b.dataset.go);
   if (!w || mini.busy) return;
+  if (playMode === 'solo' && w.kind === 'team') return;
   closeWorlds();
   saveNow();
+  soloRun = playMode === 'solo';
   w.go();
   if (w.kind === 'team') toast(net.online ? `Team mission! You need ${w.need.map((s) => SHAPE_EMOJI[s]).join(' + ')}. Invite friends to Worlds → ${w.name}` : 'You are offline: friends can\'t join you right now', net.online ? 'info' : 'bad', 3500);
 });
@@ -1542,7 +1563,7 @@ const loadFriends = () => { try { return JSON.parse(localStorage.getItem('shape.
 let friends = loadFriends();
 const saveFriends = () => { try { localStorage.setItem('shape.friends', JSON.stringify(friends)); } catch {} };
 const isFriend = (fid) => !!fid && friends.some((f) => f.fid === fid);
-const placeName = (id) => id === 'world' ? 'Shapetown' : WORLDS.find((w) => w.id === id)?.name || 'a world';
+const placeName = (id) => id === 'world' ? 'Shapetown' : id?.startsWith('solo-') ? 'a solo game' : WORLDS.find((w) => w.id === id)?.name || 'a world';
 function addFriend(o) {
   if (!o.fid || isFriend(o.fid) || o.fid === net.fid) return false;
   friends.push({ fid: o.fid, name: String(o.name).slice(0, 16), shape: SHAPES.includes(o.shape) ? o.shape : 'cube', color: /^#[0-9a-f]{6}$/i.test(o.color) ? o.color : '#3a86ff', since: Date.now() });
@@ -1598,6 +1619,7 @@ $('worldsList').addEventListener('click', (e) => {
     closeWorlds();
     joining = { id: o.id, name: o.name, until: Date.now() + 20_000 };
     if (o.place === myPlace) return; // same place: hop over on the next position update
+    if (o.place?.startsWith('solo-')) { toast(`${o.name} is playing solo right now`, 'info', 2200); joining = null; return; }
     const go = () => { if (o.place !== 'world') WORLDS.find((w) => w.id === o.place)?.go(); };
     if (game.inMini) { mini.quit(); setTimeout(go, 400); } else go();
   }
@@ -1659,8 +1681,9 @@ function setPlace(id) {
 }
 {
   const enter = game.enterMini.bind(game), exit = game.exitMini.bind(game);
-  game.enterMini = (def) => { enter(def); setPlace(placeOf(def)); };
-  game.exitMini = () => { exit(); setPlace('world'); };
+  // a solo game gets a place of its own, so nobody else turns up in it
+  game.enterMini = (def) => { enter(def); setPlace(soloRun ? 'solo-' + Math.random().toString(36).slice(2, 8) : placeOf(def)); };
+  game.exitMini = () => { exit(); soloRun = false; setPlace('world'); };
 }
 
 function onTrialEnd({ def, win, time, gems, total }) {
@@ -1804,12 +1827,16 @@ function startExplore() {
   game.clearRemotes();
   worldShape = profile.shape;
   const saved = loadWorld();
-  game.startWorld(saved, { online: net.online });
+  game.startWorld(saved, { online: net.online, home: true }); // every session starts in your home town
   myPlace = 'world';
   if (net.online) net.send('world', { join: true, place: 'world' });
   else connect().then((ok) => { if (ok && state.inWorld) { game.online = true; net.send('world', { join: true, place: myPlace }); } });
   $('worldsBtn').hidden = false;
   $('hStage').textContent = WORLD.name;
+  try { // point new players at the game platforms a few times
+    const n = +localStorage.getItem('shape.padTips') || 0;
+    if (n < 3) { localStorage.setItem('shape.padTips', n + 1); setTimeout(() => state.inWorld && !game.inMini && toast('🎮 Step on the Solo or Multiplayer pad next to you to play mini games', 'info', 4500), 2500); }
+  } catch { /* no storage */ }
   $('restartBtn').hidden = true;
   $('quitBtn').textContent = 'Menu';
   $('hShrBox').hidden = false;

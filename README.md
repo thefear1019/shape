@@ -157,7 +157,13 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Bag** (I): wear or take off equipment, use items, hold a power, level up skills, and see all your stats.
 
 ## Worlds
-Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team, Solo, Races and Friends.
+Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team, Arcade, Races and Friends.
+
+**You always start in your home town** (your shape's town). Next to the spawn in every town is a **game platform** with two glowing pads:
+- the blue **Solo games** pad opens the board in **Solo** mode: the game is just for you and nobody else turns up in it (team missions need Multiplayer);
+- the orange **Multiplayer** pad opens it in **Multiplayer** mode: anyone who picks the same game plays in it with you, and team missions are open.
+
+The board also has a Solo / Multiplayer switch at the top.
 
 - **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
 - **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.

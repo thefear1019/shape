@@ -726,6 +726,7 @@ body.inmini #worldsBtn{display:none!important}
 /* pop-ups cover the HUD: the Chat button stays out of their way */
 body:has(.overlay:not([hidden])) #chatBtn{display:none}
 #worlds .seg button{white-space:nowrap}
+#worldsMode{margin-bottom:8px}#worldsMode button.on[data-m=solo]{background:#4cc9f0;color:#fff}#worldsMode button.on[data-m=multi]{background:#ff8f3f;color:#fff}
 @media(max-width:600px){
   #worlds .bar{flex-wrap:wrap}#worlds .bar h2{font-size:26px}
   #worlds .bar .sub{order:3;flex-basis:100%;text-align:left;font-size:13px}

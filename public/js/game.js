@@ -614,7 +614,10 @@ export class Game {
     for (const k of sv.bridges || []) this.addBridge(...k.split(',').map(Number), true);
     for (const k of sv.revealed || []) this.revealCell(...k.split(',').map(Number), true);
     for (const [kind, x, z] of sv.drops || []) if (Number.isFinite(x) && Number.isFinite(z)) this.drop(kind, x, z, true);
-    if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
+    // opts.home: a new session always starts in your own shape's town (coming back from a mini game puts you where you were)
+    if (opts.home && home) { lv.check = { r: home[0], c: home[1] }; }
+    else if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
+    this.buildPads();
     this.markFlag();
     this.combat.restore(sv);
     if (sv.buddy && this.npc(sv.buddy)?.buddy) this.setBuddy(sv.buddy);
@@ -675,6 +678,7 @@ export class Game {
 
   load(st, opts) {
     this.clearWorld();
+    this.pads = null;
     this.stage = st;
     this.online = !!opts.online;
     this.shared = !!opts.shared;
@@ -1669,6 +1673,69 @@ export class Game {
     return { x: r.left + (q.x + 1) / 2 * r.width, y: r.top + (1 - q.y) / 2 * r.height };
   }
 
+  // ---------- game platforms: every town has a Solo pad and a Multiplayer pad by its spawn ----------
+  // Step on one to open the mini game board in that mode.
+  buildPads() {
+    this.pads = [];
+    const st = this.stage, npcAt = new Set(st.npcs.map((n) => key(n.r, n.c)));
+    // room for a pad: the cell and its neighbours are open ground (strict: the whole 3x3)
+    const ok = (r, c, h, strict) => {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!strict && dr && dc) continue;
+        const ch = st.at(r + dr, c + dc);
+        if (!ch || !'.,'.includes(ch) || npcAt.has(key(r + dr, c + dc)) || this.heightAt(r + dr, c + dc) !== h) return false;
+      }
+      return true;
+    };
+    for (const [shape, [r0, c0]] of Object.entries(WORLD.spawns)) {
+      const h = this.heightAt(r0, c0);
+      let spot = null;
+      // the nearest place with room for both pads 3 cells apart (side by side, else one above the other), not on the spawn
+      for (const strict of [true, false]) for (const [vr, vc] of [[0, 3], [3, 0]])
+        for (let d = 2; d <= 10 && !spot; d++) for (let dr = -d; dr <= d && !spot; dr++) for (let dc = -d; dc <= d && !spot; dc++) {
+          if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue;
+          const r = r0 + dr, c = c0 + dc;
+          if ((Math.abs(r - r0) <= 1 && Math.abs(c - c0) <= 1) || (Math.abs(r + vr - r0) <= 1 && Math.abs(c + vc - c0) <= 1)) continue; // keep the spawn clear
+          if (ok(r, c, h, strict) && ok(r + vr, c + vc, h, strict)) spot = [r, c, vr, vc];
+        }
+      if (!spot) continue;
+      for (const [i, kind] of [[0, 'solo'], [1, 'multi']]) this.pads.push(this.makePad(kind, shape, spot[0] + i * spot[2], spot[1] + i * spot[3], h));
+    }
+    const p = this.p;
+    for (const pd of this.pads) pd.inside = Math.hypot(p.x - pd.x, p.z - pd.z) < 1.4; // already standing on one (back from a game)
+  }
+  makePad(kind, shape, r, c, h) {
+    const col = kind === 'solo' ? '#4cc9f0' : '#ff8f3f', grp = new THREE.Group();
+    const { x, z } = this.center({ r, c });
+    grp.position.set(x, h + 0.02, z);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.6, 0.14, 6), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.5 }));
+    base.position.y = 0.05; base.receiveShadow = true;
+    const glow = new THREE.Mesh(ringGeo(kind === 'solo' ? shape : 'star'), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.14; glow.scale.setScalar(1.15);
+    const top = new THREE.Group(); top.position.y = 1.5;
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.5, roughness: 0.35 });
+    if (kind === 'solo') { const m = new THREE.Mesh(solidGeo(shape), mat); m.scale.setScalar(0.9); top.add(m); }
+    else for (let i = 0; i < 3; i++) { // three shapes playing together
+      const m = new THREE.Mesh(solidGeo(['cube', 'sphere', 'star'][i]), mat); m.scale.setScalar(0.6);
+      const a = (i / 3) * Math.PI * 2; m.position.set(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.55); top.add(m);
+    }
+    const label = labelSprite(kind === 'solo' ? 'Solo games' : 'Multiplayer', col);
+    label.position.y = 2.5; label.scale.set(2.6, 0.65, 1);
+    grp.add(base, glow, top, label);
+    this.world.add(grp);
+    return { kind, shape, x, z, grp, glow, top, inside: false };
+  }
+  updatePads(dt, now) {
+    const p = this.p;
+    for (const pd of this.pads) {
+      pd.top.rotation.y += dt * 1.2; pd.top.position.y = 1.5 + Math.sin(now * 2 + pd.x) * 0.12;
+      pd.glow.material.opacity = 0.6 + Math.sin(now * 3) * 0.3;
+      const inside = Math.hypot(p.x - pd.x, p.z - pd.z) < 1.4 && Math.abs(p.y - this.heightAt(idx(pd.z), idx(pd.x))) < 0.6;
+      if (inside && !pd.inside && !this.paused) this.ui.onPad?.(pd.kind);
+      pd.inside = inside;
+    }
+  }
+
   // a flat shape outline that grows and fades (your shape unless told otherwise)
   burst(pos, color = '#ffffff', shape = this.shape || 'star') {
     const m = new THREE.Mesh(ringGeo(shape), new THREE.MeshBasicMaterial({ color, transparent: true, side: THREE.DoubleSide, depthWrite: false }));
@@ -1892,6 +1959,7 @@ export class Game {
         this.t += dt;
         if (this.isWorld && !this.paused) this.lv.playTime += dt;
         this.step(dt);
+        if (this.pads) this.updatePads(dt, now);
         if ((this.isWorld || this.inMini) && this.mode === 'play') this.onTick?.(dt);
       }
       this.animateLevel(dt);
