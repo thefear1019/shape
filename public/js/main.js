@@ -1616,16 +1616,24 @@ game.ui.onEnv = ({ region, clock, on, diff }) => {
   $('whereTime').hidden = region !== 'Star Town';
   updateTimebar();
   const good = (t) => Object.values(t.mods).reduce((a, v) => a + v, 0) > 0;
-  $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${good(t) ? '▲' : '▼'} ${esc(t.text.split(':')[0])}</span>`).join('');
+  $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${good(t) ? '▲' : '▼'}<em> ${esc(t.text.split(':')[0])}</em></span>`).join('');
   $('where').title = on.length ? on.map((t) => t.text).join('\n') : 'Nothing special about this place and time for your shape';
   stackLeft();
 };
+// on phones the chip is small (name and ▲▼ marks): tap it to read the effects for a few seconds
+let whereT = 0;
+$('where').addEventListener('click', () => {
+  const open = $('where').classList.toggle('open');
+  clearTimeout(whereT);
+  if (open) whereT = setTimeout(() => { $('where').classList.remove('open'); stackLeft(); }, 5000);
+  stackLeft();
+});
 // keep the chip clear of the time bar, and the quest list just below the chip, whatever the screen size
 function stackLeft() {
   if ($('where').hidden) return;
   $('where').style.top = '';
   const tb = $('timebar').getBoundingClientRect(), wr0 = $('where').getBoundingClientRect();
-  if (tb.height && tb.left < wr0.right && tb.right > wr0.left && tb.bottom + 6 > wr0.top) $('where').style.top = Math.round(tb.bottom + 6) + 'px';
+  if (tb.height && tb.left < wr0.right && tb.right > wr0.left) $('where').style.top = Math.round(tb.bottom + 6) + 'px';
   const r = $('where').getBoundingClientRect();
   if (r.height) $('quests').style.top = Math.round(r.bottom + 6) + 'px';
 }
@@ -1661,7 +1669,7 @@ function updateTimebar() {
   $('timebar').hidden = !on;
   if (!on) return;
   const star = game.lv?.region === 'Star Town', w = ck.weather, wIcon = ck.night && w.id === 'clear' ? w.night : w.icon;
-  $('timebar').innerHTML = `<b>🕒 ${ck.clockText}</b><span>${star ? '🌙 Night (always)' : `${ck.phaseIcon} ${ck.phaseName}`}</span><span>${ck.season.icon} ${ck.season.name} · day ${ck.dayOfSeason}</span><span>${wIcon} ${w.name}</span>`;
+  $('timebar').innerHTML = `<b>🕒 ${ck.clockText}</b><span>${star ? '🌙<em> Night (always)</em>' : `${ck.phaseIcon}<em> ${ck.phaseName}</em>`}</span><span>${ck.season.icon}<em> ${ck.season.name} ·</em> day ${ck.dayOfSeason}</span><span>${wIcon}<em> ${w.name}</em></span>`;
   $('timebar').title = 'A day lasts 10 minutes and the seasons change every 2 days. The weather changes a few times a day.';
 }
 setInterval(updateTimebar, 1000);

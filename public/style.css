@@ -803,3 +803,16 @@ button:focus:not(:focus-visible){outline:none}
 #dialog.npc .convlog:not(:has(.bub.sys)){display:none}
 #dialog.npc .conv{width:min(620px,100%);gap:8px;padding:10px 14px 12px}
 #dialog.npc .convhead .face{width:40px;height:40px}
+#timebar em,#whereFx em{font-style:normal}
+@media(pointer:coarse),(max-width:600px){
+  #timebar:not(:hover) em{display:none}
+  #where{width:auto;max-width:190px;padding:4px 8px;border-radius:12px;background:rgba(16,28,36,.55);cursor:pointer}
+  #where b{font-size:13px;display:inline}
+  #whereName small{font-size:9.5px;padding:0 5px;margin-left:4px}
+  #whereTime{font-size:11px;display:block}
+  #whereFx{display:inline-flex;gap:3px;margin:0 0 0 6px;vertical-align:1px}
+  #whereFx span{font-size:9px;padding:0 4px;border-radius:6px}
+  #where:not(.open) #whereFx em{display:none}
+  #where.open #whereFx{display:flex;margin:4px 0 0}
+  #where.open{background:rgba(16,28,36,.8)}
+}
