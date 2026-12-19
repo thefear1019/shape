@@ -1860,7 +1860,7 @@ export class Game {
     if (this.mode === 'showroom') {
       this.orbit += dt * 0.25;
       this.pieceGroup.rotation.y += dt * 0.7;
-      this.playerGroup.position.y = 0.25 + Math.sin(now * 2) * 0.1;
+      this.playerGroup.position.y = R + 0.18 + Math.sin(now * 2) * 0.1; // hovers just above the stand
       const c = this.camera;
       if (document.pointerLockElement) document.exitPointerLock();
       const tf = this.portrait ? 62 : 50;
