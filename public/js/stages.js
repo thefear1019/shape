@@ -821,35 +821,101 @@ export const PALM_ISLAND = (() => {
   };
 })();
 
-// Square Isle: Square Town's own little world, in the same soft low-poly look as Palm Island.
-// A square island in a lagoon: a grassy village with cube cottages and pointy roofs round a fountain
-// plaza, cube trees, a windmill, flower beds and lamps, and a pier where the raft takes you home.
-export const SQUARE_ISLE = (() => {
-  const H = 30, W = 40, g = Array.from({ length: H }, () => Array(W).fill('~'));
-  const inIsle = (r, c) => r >= 6 && r <= 22 && c >= 4 && c <= 34 && !((r === 6 || r === 22) && (c <= 5 || c >= 33)) && !((r === 7 || r === 21) && (c === 4 || c === 34));
-  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (inIsle(r, c)) g[r][c] = '.';
-  for (let r = 23; r <= 25; r++) for (const c of [19, 20]) g[r][c] = '.'; // the pier
-  const block = (r, c, h = 2, w = 2) => { for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) g[r + i][c + j] = 'R'; };
-  for (const c of [7, 13, 25, 31]) block(8, c); // cottages along the top
-  block(19, 7); block(19, 31); // and at the bottom corners
-  block(14, 19); // the fountain
-  block(18, 25); // the windmill
-  for (const [r, c] of [[11, 6], [17, 6], [11, 33], [17, 33], [21, 14], [11, 17], [11, 22], [18, 15]]) g[r][c] = 'R'; // cube trees
-  g[21][20] = 'S';
-  for (const [r, c] of [[12, 10], [17, 29], [20, 10]]) g[r][c] = '*'; // gems in the crates
-  g[16][16] = 'n'; g[12][27] = 'n'; g[17][11] = 'n';
-  const path = (r, c) => (r >= 14 && r <= 15) || (c >= 19 && c <= 20 && r >= 7);
-  return {
-    name: 'Square Isle', id: 'squareisle', seed: 4242, mini: 'island', decor: 'square', diff: 'easy', yaw: 0, tint: '#8fd16a',
-    tintAt: (r, c) => (r >= 23 ? '#c89b63' : path(r, c) ? '#d8ccb4' : '#8fd16a'),
-    map: g.map((r) => r.join('')), regions: [],
-    npcs: {
-      '16,16': { id: 'sqi-tilly', name: 'Tilly', shape: 'cube', color: '#ff8fa3', lines: ['Welcome to Square Isle! Everything here is nice and square, just how we like it.', 'Our fountain has a golden cube on top. It spins all day long and never gets dizzy.', 'Three crates by the houses have gems in them. Go and have a look!'] },
-      '12,27': { id: 'sqi-boxer', name: 'Boxer', shape: 'cube', color: '#8ecae6', lines: ['I built the windmill myself. Four square sails, of course.', 'When the wind blows, it grinds the flour for square bread. Square toast is the best toast.'] },
-      '17,11': { id: 'sqi-maple', name: 'Maple', shape: 'cube', color: '#b9e769', lines: ['I plant the cube trees. They grow one block at a time.', 'The lamps along the paths are my favourite. Little cubes of sunshine!', 'The raft at the end of the pier sails you home whenever you like.'] },
-    },
-  };
-})();
+// The cosy towns: each shape's town again as its own little world, in the soft low-poly look of Palm Island.
+// Square Town sits on open farmland, Circle Town on a round island, Triangle Town on a mountain top and
+// Star Town on a star-shaped island floating in the night sky. layout tells the 3D builder where things go;
+// the same cells are solid in the map, so you bump into what you see.
+function cozyWorld({ id, name, decor, tint, tintAt, inside = () => true, fill = '.', layout, spawn, gems, npcs, extra, night = false, hint }) {
+  const H = 30, W = 40, g = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => (inside(r, c) ? '.' : fill)));
+  const block = (r, c, h = 2, w = 2) => { for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (g[r + i]?.[c + j]) g[r + i][c + j] = 'R'; };
+  for (const [r, c] of layout.houses) block(r, c);
+  for (const [r, c] of layout.trees) block(r, c, 1, 1);
+  for (const [r, c, h = 2, w = 2] of layout.solid || []) block(r, c, h, w);
+  extra?.(g);
+  g[spawn[0]][spawn[1]] = 'S';
+  for (const [r, c] of gems) g[r][c] = '*';
+  const npcMap = {};
+  for (const n of npcs) { g[n.at[0]][n.at[1]] = 'n'; npcMap[n.at.join(',')] = { id: `${id}-${n.name.toLowerCase()}`, name: n.name, shape: n.shape, color: n.color, lines: n.lines }; }
+  return { name, id, seed: id.length * 977, mini: 'island', decor, diff: 'easy', yaw: 0, tint, tintAt, map: g.map((r) => r.join('')), regions: [], npcs: npcMap, layout, night, hint };
+}
+const crossPath = (r, c) => (r >= 14 && r <= 15) || (c >= 19 && c <= 20);
+
+// Square Town: a village of cube cottages round a fountain plaza, out on open farmland
+export const SQUARE_LAND = cozyWorld({
+  id: 'squareland', name: 'Square Town', decor: 'square', hint: 'walk home from the signpost down the road', tint: '#8fd16a',
+  tintAt: (r, c) => (crossPath(r, c) ? '#d8ccb4' : '#8fd16a'),
+  layout: {
+    houses: [[8, 7, '#ff8fa3', '#d9536b', 1], [8, 13, '#ffd166', '#e09a2b', 1], [8, 25, '#8ecae6', '#3d8bbf', 1], [8, 31, '#cdb4db', '#8f6fb0', 1], [19, 7, '#b9e769', '#6aa84f', -1], [19, 31, '#ffb4a2', '#e0785f', -1]],
+    trees: [[11, 6], [17, 6], [11, 33], [17, 33], [21, 14], [11, 17], [11, 22], [18, 15], [4, 10], [3, 28], [24, 30], [25, 9]],
+    solid: [[14, 19], [18, 25]], // the fountain and the windmill
+    home: [26, 19.5],
+  },
+  spawn: [23, 20], gems: [[12, 10], [17, 29], [20, 10]],
+  npcs: [
+    { at: [16, 16], name: 'Tilly', shape: 'cube', color: '#ff8fa3', lines: ['Welcome to Square Town! Everything here is nice and square, just how we like it.', 'Our fountain has a golden cube on top. It spins all day long and never gets dizzy.', 'Three crates by the houses have gems in them. Go and have a look!'] },
+    { at: [12, 27], name: 'Boxer', shape: 'cube', color: '#8ecae6', lines: ['I built the windmill myself. Four square sails, of course.', 'The fields all round are square too. Square wheat makes square bread!'] },
+    { at: [17, 11], name: 'Maple', shape: 'cube', color: '#b9e769', lines: ['I plant the cube trees. They grow one block at a time.', 'The lamps along the paths are my favourite. Little cubes of sunshine!', 'Follow the road south to the signpost when you want to go home.'] },
+  ],
+});
+
+// Circle Town: dome houses in a ring round a round pond, on a round island in the sea
+const CIR = (r, c) => Math.hypot(r - 14.5, c - 19.5);
+const ring = (n, rad, off = 0) => Array.from({ length: n }, (_, k) => { const a = off + (k / n) * Math.PI * 2; return [Math.round(14.5 + Math.sin(a) * rad * 0.82), Math.round(19.5 + Math.cos(a) * rad)]; });
+export const CIRCLE_ISLE = cozyWorld({
+  id: 'circleisle', name: 'Circle Isle', decor: 'circle', fill: '~', hint: 'sail home from the raft at the end of the pier', tint: '#8fd16a',
+  inside: (r, c) => CIR(r, c) <= 10.6 || (r >= 24 && r <= 27 && c >= 19 && c <= 20),
+  tintAt: (r, c) => (r >= 25 ? '#c89b63' : CIR(r, c) > 9.2 ? '#f4e0a8' : Math.abs(CIR(r, c) - 3.6) < 0.8 ? '#d8ccb4' : '#8fd16a'),
+  layout: {
+    houses: ring(6, 6.6, 0).map(([r, c], k) => [r - 1, c - 1, ['#ff8fa3', '#8ecae6', '#ffd166', '#b9e769', '#cdb4db', '#ffb4a2'][k]]),
+    trees: [...ring(8, 9, 0.2), [11, 14], [18, 25]],
+    solid: [[14, 19], [6, 26, 1, 1]], // the pond fountain and the lighthouse
+    home: [27, 19.5],
+  },
+  spawn: [22, 20], gems: [[9, 15], [19, 13], [10, 25]],
+  npcs: [
+    { at: [17, 17], name: 'Pebble', shape: 'sphere', color: '#4cc9f0', lines: ['Welcome to Circle Isle! Round houses, round trees, a round island. We do love a circle.', 'Walk all the way round the island and you end up right back where you started. Magic!', 'Three gems are hidden round the edge of the village.'] },
+    { at: [12, 23], name: 'Bubbles', shape: 'sphere', color: '#ff7aa8', lines: ['The lighthouse spins its light round and round so the boats find us.', 'I float in the sea every morning. Balls float, you know!'] },
+    { at: [20, 22], name: 'Roly', shape: 'sphere', color: '#ffd23f', lines: ['The raft at the end of the pier sails you home whenever you like.', 'Our pond is perfectly round. I measured it with my own roundness.'] },
+  ],
+});
+
+// Triangle Town: A-frame houses, tents and pine trees on a mountain top above the clouds
+export const TRIANGLE_PEAK = cozyWorld({
+  id: 'trianglepeak', name: 'Triangle Heights', decor: 'triangle', hint: 'ride the cable car at the edge back down', tint: '#9ccf6a',
+  tintAt: (r, c) => (crossPath(r, c) ? '#cdb79a' : '#9ccf6a'),
+  layout: {
+    houses: [[7, 7, '#ff8c42'], [7, 13, '#e63946'], [7, 25, '#f4a261'], [7, 31, '#e76f51'], [20, 7, '#ffb703'], [20, 30, '#d62828']],
+    trees: [[11, 5], [12, 9], [17, 5], [11, 34], [17, 34], [16, 30], [22, 14], [10, 22], [10, 17], [4, 19], [4, 22], [25, 5], [25, 33]],
+    solid: [[14, 19], [20, 24, 1, 1], [20, 26, 1, 1]], // the pyramid and two tents
+    home: [24, 19.5],
+  },
+  spawn: [21, 20], gems: [[12, 11], [17, 28], [6, 20]],
+  npcs: [
+    { at: [16, 16], name: 'Peaky', shape: 'prism', color: '#ff8c42', lines: ['Welcome to Triangle Heights, the town on top of the mountain!', 'Up here you can see the clouds from above. Do not look down if you get dizzy.', 'Three gems are hidden round the town. Pointy eyes find them fast!'] },
+    { at: [12, 27], name: 'Wedge', shape: 'prism', color: '#e63946', lines: ['Our houses are triangles so the snow slides right off the roofs.', 'The pyramid in the middle was here before any of us. Nobody knows who built it.'] },
+    { at: [18, 12], name: 'Tent', shape: 'prism', color: '#ffb703', lines: ['I camp out every night. Triangle tents are the best tents.', 'The cable car at the edge takes you back down the mountain.'] },
+  ],
+});
+
+// Star Town: a star-shaped island floating in the night sky, with star-topped towers and a big moon
+const STAR_PTS = Array.from({ length: 5 }, (_, k) => { const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5; return [14.5 + Math.sin(a) * 10.5, 19.5 + Math.cos(a) * 13]; });
+export const STAR_SKY = cozyWorld({
+  id: 'starsky', name: 'Star Sky Town', decor: 'star', night: true, hint: 'float home in the balloon at the edge', tint: '#b8a9e6',
+  tintAt: (r, c) => (CIR(r, c) < 3.4 ? '#e3dcff' : '#b8a9e6'),
+  layout: {
+    houses: STAR_PTS.map(([r, c], k) => [Math.round(14.5 + (r - 14.5) * 0.62) - 1, Math.round(19.5 + (c - 19.5) * 0.62) - 1, ['#ffd23f', '#ff7aa8', '#7bdff2', '#c77dff', '#ffe66d'][k]]),
+    trees: [[10, 13], [10, 26], [19, 12], [19, 27], [15, 9], [15, 30], [6, 16], [6, 23]],
+    solid: [[14, 19]], // the star statue
+    home: [24, 19.5],
+    points: STAR_PTS,
+  },
+  spawn: [21, 20], gems: [[5, 19], [11, 7], [22, 12]],
+  npcs: [
+    { at: [17, 16], name: 'Twinkle', shape: 'star', color: '#ffd23f', lines: ['Welcome to Star Sky Town, floating up among the stars!', 'It is always night up here. We like it that way: it is when we shine brightest.', 'Three gems are hidden on the star points. Follow the sparkle!'] },
+    { at: [12, 23], name: 'Comet', shape: 'star', color: '#ff7aa8', lines: ['Every house here has a star on top. Mine is the pink one.', 'See the moon? It is so close you could almost bounce on it.'] },
+    { at: [17, 23], name: 'Nova', shape: 'star', color: '#7bdff2', lines: ['The balloon by the edge floats you home whenever you like.', 'Do not worry about falling: the clouds down there are very soft.'] },
+  ],
+});
 
 // Shape Peak: a mountain you climb. One path spirals up around it, ring after ring, with stairs,
 // gaps, spikes, rolling boulders, stepping stones and enemies on the ledges, and treasure on

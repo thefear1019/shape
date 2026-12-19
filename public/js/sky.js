@@ -157,7 +157,7 @@ export class Sky {
     this.applyWeather(open ? ck.weather?.id : 'clear');
     this.dim += ((open ? ck.weather?.dim || 0 : 0) - this.dim) * Math.min(1, dt * 0.5); // clouds come and go slowly
     // Star Town: always night
-    const reg = open ? g.stage?.regionInfo?.(Math.round(g.p.z / 2), Math.round(g.p.x / 2)) : null, inStar = reg?.name === 'Star Town';
+    const reg = open ? g.stage?.regionInfo?.(Math.round(g.p.z / 2), Math.round(g.p.x / 2)) : null, inStar = reg?.name === 'Star Town' || !!g.stage?.def?.night; // (and Star Sky Town, up among the stars)
     const flake = this.weatherLook?.plain ? 'none' : reg?.kind === 'town' ? reg.shape : 'sphere';
     if (flake !== this.flakeOn) {
       this.flakeOn = flake;
@@ -165,6 +165,7 @@ export class Sky {
       m.map = flake === 'none' ? null : flakeTex(flake); m.alphaTest = flake === 'none' ? 0 : 0.35; m.needsUpdate = true;
     }
     this.dark += ((inStar ? 1 : 0) - this.dark) * Math.min(1, dt * 1.2);
+    if (g.stage?.def?.night) this.dark = 1; // up in Star Sky Town it is simply night
     const e = ck.elev, dayK = smooth(0.02, 0.35, e), nightK = Math.max(smooth(0.02, -0.25, e), this.dark);
     const duskK = Math.max(0, 1 - dayK - smooth(0.02, -0.25, e)) * (1 - this.dark);
     this.darkness = Math.min(1, nightK); this.daylight = dayK * (1 - this.dark);
