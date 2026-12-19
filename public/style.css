@@ -833,3 +833,10 @@ button:focus:not(:focus-visible){outline:none}
 #dialog.npc .convacts .choice{background:rgba(255,255,255,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 #whereFx span{display:inline-flex;align-items:center;gap:2px}
 @media(pointer:coarse),(max-width:600px){#whereFx span{font-size:12px;padding:0 4px;line-height:18px}#whereFx em{font-size:10px}}
+/* Worlds cards follow light and dark mode, so the names are always readable */
+.wcard{background:light-dark(#fff,#1c3039);border-color:light-dark(#e6ebf3,#2f5262)}
+.wcard.team{border-color:#ffd23f}
+.wbody b{color:light-dark(#1b2030,#ffffff)}
+.wbody small{color:light-dark(#5b6575,#b5c3d1)}
+.wtags .wtag{border-radius:12px;box-shadow:none}
+.wtags .wtag.team{border:0;padding:2px 7px}
