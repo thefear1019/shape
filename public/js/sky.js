@@ -17,6 +17,27 @@ const PHASES = [
   [0.7, 'afternoon', 'Afternoon', '🌤️'], [0.79, 'sunset', 'Sunset', '🌇'], [1.01, 'night', 'Night', '🌙'],
 ];
 
+// The weather changes every quarter of a day; what is likely depends on the season.
+export const WEATHER = {
+  clear: { name: 'Clear', icon: '☀️', night: '✨' },
+  cloudy: { name: 'Cloudy', icon: '☁️', dim: 0.3 },
+  rain: { name: 'Rain', icon: '🌧️', dim: 0.45, fx: { n: 500, color: '#d8e6ff', size: 0.16, fall: 16, sway: 0.1 } },
+  snow: { name: 'Snow', icon: '🌨️', dim: 0.2, fx: { n: 500, color: '#ffffff', size: 0.16, fall: 2.4, sway: 0.6 } },
+  petals: { name: 'Blossom breeze', icon: '🌸', fx: { n: 160, color: '#ffc2de', size: 0.22, fall: 1.2, sway: 1.4 } },
+  leaves: { name: 'Windy', icon: '🍂', dim: 0.1, fx: { n: 160, color: '#e87a2a', size: 0.28, fall: 1.6, sway: 1.8 } },
+};
+const WEATHER_ODDS = {
+  spring: [['clear', 0.35], ['petals', 0.35], ['rain', 0.3]],
+  summer: [['clear', 0.6], ['cloudy', 0.2], ['rain', 0.2]],
+  autumn: [['cloudy', 0.3], ['leaves', 0.4], ['rain', 0.3]],
+  winter: [['clear', 0.3], ['snow', 0.5], ['cloudy', 0.2]],
+};
+function weatherFor(season, slot) {
+  let k = Math.sin(slot * 91.7 + 13.1) * 43758.5453; k -= Math.floor(k);
+  for (const [id, p] of WEATHER_ODDS[season]) { if (k < p) return id; k -= p; }
+  return 'clear';
+}
+
 // what time and season it is (force: { t, season } for tests and the time setting)
 export function worldClock(now = Date.now(), force = null) {
   const days = now / 1000 / DAY_SECONDS + 0.3; // + 0.3: the very first day starts in the morning
@@ -25,7 +46,9 @@ export function worldClock(now = Date.now(), force = null) {
   const si = force?.season != null ? SEASONS.findIndex((s) => s.id === force.season) : Math.floor(day / DAYS_PER_SEASON) % 4;
   const [, phase, phaseName, phaseIcon] = PHASES.find(([end]) => t < end);
   const elev = Math.sin((t - 0.25) * Math.PI * 2);
-  return { t, day, season: SEASONS[Math.max(0, si)], phase, phaseName, phaseIcon, elev, night: phase === 'night' };
+  const season = SEASONS[Math.max(0, si)], wid = force?.weather || weatherFor(season.id, day * 4 + Math.floor(t * 4));
+  const mins = Math.floor(t * 24 * 60), clockText = `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  return { t, day, season, phase, phaseName, phaseIcon, elev, night: phase === 'night', weather: { id: wid, ...WEATHER[wid] }, clockText, dayOfSeason: (day % DAYS_PER_SEASON) + 1 };
 }
 
 const C = (h) => new THREE.Color(h);
@@ -55,7 +78,7 @@ export class Sky {
   constructor(game) {
     this.g = game;
     this.force = null;
-    this.dark = 0; // Star Town's own darkness, blended in as you walk in and out
+    this.dark = 0; this.dim = 0; // Star Town's own darkness, blended in as you walk in and out
     this.seasonOn = null;
     // the sky: a gradient we repaint as the day goes by
     this.cv = document.createElement('canvas'); this.cv.width = 2; this.cv.height = 256;
@@ -102,22 +125,30 @@ export class Sky {
     for (const m of new Set(M.tile)) { m.emissive.set(id === 'winter' ? '#ffffff' : '#000000'); m.emissiveIntensity = id === 'winter' ? 0.22 : 0; }
     const ice = id === 'winter';
     for (const w of [M.water, M.river]) { w.color.set(ice ? '#d6eeff' : w === M.water ? '#3aa7e0' : '#2f8fd8'); w.opacity = ice ? 0.96 : 0.86; w.roughness = ice ? 0.05 : 0.15; }
-    const W = L.weather;
-    this.weather.visible = !!W;
-    if (W) { const m = this.weather.material; m.color.set(W.color); m.size = W.size; this.weatherLook = W; this.weather.geometry.setDrawRange(0, Math.round(W.n * (this.g.fxScale ?? 1))); }
+  }
+  // rain, snow, petals or leaves round you
+  applyWeather(id) {
+    if (this.weatherOn === id) return;
+    this.weatherOn = id;
+    const W = WEATHER[id]?.fx;
+    this.weatherLook = W || null;
+    if (W) { const m = this.weather.material; m.color.set(W.color); m.size = W.size; this.weather.geometry.setDrawRange(0, Math.round(W.n * (this.g.fxScale ?? 1))); }
   }
 
   update(dt, now) {
     const g = this.g, open = g.isWorld && g.mode !== 'showroom';
     const ck = this.clock = open ? worldClock(Date.now(), this.force) : { t: 0.45, elev: 0.95, season: { id: 'summer' }, night: false, phase: 'morning' };
     this.applySeason(open ? ck.season.id : 'summer');
+    this.applyWeather(open ? ck.weather?.id : 'clear');
+    this.dim += ((open ? ck.weather?.dim || 0 : 0) - this.dim) * Math.min(1, dt * 0.5); // clouds come and go slowly
     // Star Town: always night
     const inStar = open && g.stage?.regionAt?.(Math.round(g.p.z / 2), Math.round(g.p.x / 2)) === 'Star Town';
     this.dark += ((inStar ? 1 : 0) - this.dark) * Math.min(1, dt * 1.2);
     const e = ck.elev, dayK = smooth(0.02, 0.35, e), nightK = Math.max(smooth(0.02, -0.25, e), this.dark);
     const duskK = Math.max(0, 1 - dayK - smooth(0.02, -0.25, e)) * (1 - this.dark);
     this.darkness = Math.min(1, nightK); this.daylight = dayK * (1 - this.dark);
-    const pal = [0, 1, 2].map((i) => PAL.day[i].clone().multiplyScalar(this.daylight).add(PAL.dusk[i].clone().multiplyScalar(duskK)).add(PAL.night[i].clone().multiplyScalar(this.darkness)));
+    const grey = C('#8d99a8');
+    const pal = [0, 1, 2].map((i) => PAL.day[i].clone().lerp(grey, this.dim * 1.3).multiplyScalar(this.daylight).add(PAL.dusk[i].clone().multiplyScalar(duskK)).add(PAL.night[i].clone().multiplyScalar(this.darkness)));
     if ((this.paintT = (this.paintT || 0) - dt) <= 0) { this.paintT = 0.25; this.paint(pal); }
     // the sun crosses the sky east to west; the moon is opposite
     const th = (ck.t - 0.25) * Math.PI * 2, dir = new THREE.Vector3(Math.cos(th), Math.sin(th), -0.45).normalize();
@@ -130,13 +161,13 @@ export class Sky {
     const sun = g.sun, light = dir.y > 0 && this.dark < 0.5 ? dir : dir.clone().negate();
     sun.position.set(p.x + light.x * 24, Math.max(6, light.y * 24), p.z + 12 + light.z * 8);
     sun.target.position.set(p.x, 0, p.z);
-    sun.intensity = 0.7 * this.darkness + 2.15 * this.daylight + 0.9 * duskK; // moonlight at night
+    sun.intensity = (0.7 * this.darkness + 2.15 * this.daylight + 0.9 * duskK) * (1 - this.dim); // moonlight at night; clouds dim it
     g.renderer.toneMappingExposure = 1 - 0.22 * this.darkness - 0.08 * duskK; // nights look like night, but you can still see
     sun.color.set('#9fb4ff').lerp(C('#ffb27a'), Math.min(1, duskK * 1.5 + this.daylight)).lerp(C('#fff1d6'), this.daylight);
     if (this.hemi) { this.hemi.intensity = 0.55 + 0.5 * this.daylight + 0.35 * duskK + 0.35 * this.darkness; this.hemi.color.set('#e6f4ff').lerp(C('#8fa3e8'), this.darkness * 0.7); }
     g.scene.environmentIntensity = 0.18 + 0.12 * this.daylight;
     // weather drifts down round the player
-    this.weather.visible = open && !!this.weatherLook && !!SEASON_LOOK[ck.season.id]?.weather;
+    this.weather.visible = open && !!this.weatherLook;
     if (this.weather.visible) {
       const W = this.weatherLook, a = this.weather.geometry.attributes.position, arr = a.array, n = this.weather.geometry.drawRange.count;
       this.weather.position.set(p.x, 0, p.z);

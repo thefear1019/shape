@@ -1,6 +1,6 @@
-// Shapetown's outskirts: Shape Race and the Supermarket Sweep. (The DIY Workshop is in main.js:
+// Shapetown's outskirts: Shape Race and the Mart Sweep. (The DIY Workshop is in main.js:
 // it is all conversation.) Each one takes you into its own little world: a race course, the inside
-// of the supermarket. The game ticks them every frame.
+// of the Mart. The game ticks them every frame.
 import * as THREE from 'three';
 import { CELL, COURSES, MARKET_INSIDE, CLIMB } from './stages.js';
 import { WEAPONS } from './combat.js';
@@ -148,7 +148,7 @@ export class MiniGames {
     this.ui.onRaceEnd?.(result, course);
   }
 
-  // ---------- Supermarket Sweep: grab every product on the list in 45 seconds ----------
+  // ---------- Mart Sweep: grab every product on the list in 45 seconds ----------
   startSweep() {
     if (this.busy) return;
     const g = this.g;

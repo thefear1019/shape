@@ -1,6 +1,6 @@
 # Shapetown
 
-A 3D open-world adventure where every shape has its own town. Pick your shape (Cube, Ball, Prism, Star, Penta or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Penta Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Supermarket Sweep** at the **Shape Supermarket**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
+A 3D open-world adventure where every shape has its own town. Pick your shape (Cube, Ball, Prism, Star, Penta or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Penta Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Mart Sweep** at the **Shape Mart**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -27,16 +27,20 @@ One big open world of twelve areas in a 4 × 3 grid. There are no walls between 
 | | West | | | East |
 |---|---|---|---|---|
 | North | **Star Town** | Whisper Woods | Misty Mountains | **Penta Town** |
-| Middle | **Circle Town** | Shape Race | Shape Supermarket | **Triangle Town** |
+| Middle | **Circle Town** | Shape Race | Shape Mart | **Triangle Town** |
 | South | **Square Town** | DIY Workshop | Ember Fields (+ Titan's Ring) | **Gem Town** |
 
-- **Where am I.** The chip under the top bar shows the area you are in, the time of day and the season, and green ▲ / red ▼ badges for the strengths and weaknesses your shape has right now.
+- **Where am I.** The chip on the left shows the area you are in, its difficulty, and green ▲ / red ▼ badges for the strengths and weaknesses your shape has right now.
+- **Time and weather bar.** Under the XP bar: the clock (🕒 09:36), the part of the day, the season and its day, and the weather. The weather changes a few times a day and depends on the season: clear, cloudy, rain, snow, a blossom breeze or windy leaves.
+- **Pins and arrows.** Press 📌 on a quest to pin it: it moves to the top of the list, a yellow arrow by your feet points the way, a beam of light marks the spot, and the chip shows how far it is. Click anywhere on the big map (Tab) to drop a red pin, which gets its own arrow; click it again to remove it. The mini map shows both, with an arrow on its rim when they are off the edge.
+- **Houses you can go into.** About one house in three has a golden welcome mat and a lamp by the door. Press E there to go inside and meet the shape who lives there; walk back out of the door to leave.
+- **Elders.** Every town has an elder with a walking stick who knows the town's story and the strengths and weaknesses of its shape.
 - **Portals.** Every town has a portal next to its Solo games and Multiplayer pads. Step into one to switch it on; from any active portal you can travel to every other active one. Your own town's portal starts on.
 - **Day, night and four seasons.** A day lasts 10 minutes: night, sunrise, morning, noon, afternoon, sunset. Every 2 days the season changes: spring (pink petals), summer, autumn (orange trees, falling leaves) and winter (snow, white ground, ponds and rivers freeze so you can walk on them). Nights are dark.
 - **Star Town is always night**, and a Star lights up in the dark: it glows and lights the ground around it.
 - **View radius.** You only see so far; the fog lifts as your explorer level goes up, and closes in at night.
 - **Water.** Most shapes wade into ponds half under and can pick up the **pearls** on the bottom ($40 each). The Ball floats on ponds and rivers and rolls along the top, but can't dive for pearls.
-- **Lively villagers.** Townsfolk stroll around their towns, turn to face you when you come close, and chat about the time, the weather and the season. Talk to one (E) and the conversation opens in a dialogue box along the bottom of the screen.
+- **Lively villagers.** Townsfolk stroll around their towns, turn to face you when you come close, and chat about the time, the weather and the season. Walk up to one and they say hello in a small dialogue box at the bottom without stopping you; press E to talk properly. A conversation only holds you still while you pick a reply; lines on their own let you keep walking.
 - **You are your shape.** The shape you pick on the menu is who you are in Shapetown, and you can't change it in the game. You start in your own shape's town.
 - **Every shape has its own save.** Pick another shape on the menu to start (or continue) its story. The shape buttons show the level of each save, and the Play button says *Continue as …* or *Start as …*. *Start the …'s story over* erases only that shape's save (tap twice). A save from the old Shape Isles keeps its money, gear, skills and stats in the shape you were playing.
 - **Every town is laid out differently**, not just built from a different shape. Each has its own ground colour, houses, statue, mayor, villagers, three gems and a chest. Towns are always safe: no enemies.
@@ -56,7 +60,7 @@ One big open world of twelve areas in a 4 × 3 grid. There are no walls between 
   - *Crystal Mine* (gem): rolling boulders and crystals.
 
   Race Zoom, Dash and Bolt over two laps. Fall off and you're back at the last flag. 1st place pays $300 (2nd $150, 3rd $80). Each course keeps your best time and cup, and you come back to Shapetown when the race ends. Esc or Quit gives up and takes you back.
-- **Shape Supermarket** (talk to Penny, or press B inside): the shop, plus the **Supermarket Sweep**, which takes you inside the store: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
+- **Shape Mart** (talk to Penny, or press B inside): the shop, plus the **Mart Sweep**, which takes you inside the store: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
 - **Shape Peak** (talk to Peak in the Misty Mountains): a mountain world you climb. One path spirals up around it through five areas: Base Camp, Windy Ledges, Spike Ridge, Cloud Steps and The Summit. The ground changes from grass to rock to snow as you climb.
   - Hazards: stairs, double-height steps (double jump), gaps, stepping stones, spike bands and rolling boulders.
   - Enemies on every ledge: Bouncers, Spiky Stars and Block Brutes. Your shape powers, gear and potions come with you.
@@ -68,7 +72,7 @@ One big open world of twelve areas in a 4 × 3 grid. There are no walls between 
   | Pet | How to earn it |
   |---|---|
   | Cubby, Bubbles, Tri-Tri, Sparkle, Honeybit, Glint | Win each race course (one pet per course) |
-  | Cartie | Finish 3 Supermarket Sweeps |
+  | Cartie | Finish 3 Mart Sweeps |
   | Rainbow | Visit all six towns |
   | Goldie | Win all six courses |
   | Peaky | Climb to the top of Shape Peak |
@@ -148,7 +152,7 @@ Everyone has these, in any shape:
 
 ## Settings
 Open **Controls & settings** from the menu or the in-game **Settings** button. The game pauses while it's open.
-- **Difficulty** (Easy, Normal or Hard) changes enemy health, damage, speed, fire rate and how far away they notice you, plus your healing and the money they drop. You can change it at any time, including from the Explore card on the menu.
+- **Difficulty** is set by the place, not a menu: towns, the meadows and the outskirts are Easy, the Whisper Woods and Misty Mountains Normal, the Ember Fields and Titan's Ring Hard. Every map on the Worlds board shows its own difficulty (● Easy, ●● Normal, ●●● Hard). It changes enemy health, damage, speed, fire rate and how far away they notice you, plus your healing and the money they drop.
 - **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–6. Your bindings are saved, and all hints, tooltips and the intro update to match.
 - **Camera** (Third person or 2D view). Switch any time with the View button on the game screen or the V key, or in Settings. Third person is the default: the camera sits behind your shape, moving the mouse turns it and you walk the way the camera faces. The mouse is not locked by default; right click locks it for full turns, and right click again or Esc frees it. On phones, drag the open screen to turn (the View button is in the ☰ menu). The aim ring snaps red onto an enemy near the middle of the screen. In the 2D view the mouse is never locked: hold the right button and move the mouse to turn the view, and a quick right click uses your skill (F works in both).
 - **Zoom** works in both views: scroll the mouse wheel, the + and − keys, pinch with two fingers on phones, or the slider in Settings → Camera.
@@ -163,13 +167,13 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Enemies** roam outside the village. Every enemy is a shape with a face. *Bouncers* (green balls) chase you, *Spiky Stars* (purple spinning turrets) throw little stars, and *Block Brutes* (big red blocks with prism horns) are tough; they wind up and **charge** when you keep your distance. They drop coins, sometimes a heart, and come back after a while.
 - **The Titan** sleeps in **Titan's Ring** in the Ember Fields (south, middle-right), behind the red gate that opens at explorer level 5. It has three phases. The Titan is a giant gold gem wearing a crown of stars. It throws rings of gem shards, leaps and slams out hexagon **shockwaves you have to jump over**, charges, and from phase 2 calls Bouncers for help. Boss music plays during the fight, and victory music when you win. It drops the **Titan crown** (head) and a skill tome. If you're knocked out or leave the ring, it heals back to full.
 - **Bigger islands**: every area is about twice as big as before. Gates, doors and jump gaps keep their size, and older saves carry over to the same spots.
-- **Shape powers** replace guns: every attack is a shape. You start with **Prism Edge** (a close sweep of prisms that never runs out) and **Cube Shot** (quick cube bolts). Buy **Prism Burst** (a spray of prisms), **Star Stream** (hold to stream stars) and **Gem Lance** (a long gem that pierces everything) at the shop. Powers use energy: each charge holds a few blasts, R recharges, and Energy packs refill them. Bolts fly as spinning shapes and pop as shape outlines; skills, bombs, sparks and the Titan's attacks are all shapes too. Your powers sit on a **half-circle wheel** above the health bar that turns when you switch (Z / X, or click a power on it). Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
-- **Controls**: aim with the mouse and click to fire your power (or J, which auto-aims), right click (or F) for your skill, R to recharge, Z / X to switch powers, the mouse wheel to zoom, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
+- **Shape powers** replace guns: every attack is a shape. You start with **Prism Edge** (a close sweep of prisms that never runs out) and **Cube Shot** (quick cube bolts). Buy **Prism Burst** (a spray of prisms), **Star Stream** (hold to stream stars) and **Gem Lance** (a long gem that pierces everything) at the shop. Powers use energy, and there is no reloading: energy charges back up by itself when you stop firing (empty to full in about 12 seconds), and Energy packs refill it at once. Bolts fly as spinning shapes and pop as shape outlines; skills, bombs, sparks and the Titan's attacks are all shapes too. Your powers sit on a **half-circle wheel** above the health bar that turns when you switch (Z / X, or click a power on it). Aiming the **Longshot** pulls the camera back and ahead so you can see far, with a laser sight.
+- **Controls**: aim with the mouse and click to fire your power (or J, which auto-aims), right click (or F) for your skill, Z / X to switch powers, the mouse wheel to zoom, H to drink a health potion, G to throw a bomb at your aim. On a phone, Fire auto-aims at the nearest enemy, and the potion, bomb and Bag buttons sit by your health bar.
 - **Health**: 100 HP (more with equipment) that regenerates slowly once you're out of combat. Spikes and boulders hurt instead of sending you back. At 0 HP you're knocked out, go back to your flag and drop a little money.
 - **Treasure**: chests worth $500 each are hidden around the isles, behind the star door and the low bar in the Cube Maze, and out in the south.
 
 ## Shop, inventory and equipment
-- **Shop** (B, only in the Shape Supermarket) has four tabs: Powers (plus Energy packs), Equipment, Potions and Items. Energy can't be bought when every power is already full, so you're never charged for nothing.
+- **Shop** (B, only in the Shape Mart) has four tabs: Powers (plus Energy packs), Equipment, Potions and Items. Energy can't be bought when every power is already full, so you're never charged for nothing.
 - **Equipment**: one item each for head, body, hand, foot and belt. The shop and bag tag every item with the part it's worn on, and what you wear shows on your shape: hats and helmets, vests, armour and capes, gloves, boots and belts. Items add max health, cut the damage you take, or make you faster, jump higher, hit harder, recharge skills sooner, heal over time or earn more money.
 - **Potions**: health potions, a big potion, and brews that make you faster, stronger or tougher for 30 seconds (timers show above the HUD).
 - **Items**: bombs (a 70-damage blast) and skill tomes.
@@ -187,7 +191,7 @@ The board also has a Solo / Multiplayer switch at the top.
 - **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
 - **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.
 - **Shape Rush**: a walled arena of 16 enemies that stay down. Clear it: $600 the first time, $150 after.
-- **Shape Peak**, the **Supermarket Sweep** and the **six race courses** are on the board too.
+- **Shape Peak**, the **Mart Sweep** and the **six race courses** are on the board too.
 
 ### Team missions
 They need several players together, of the right shapes:
@@ -227,7 +231,7 @@ A round **minimap** in the top right shows the land around you, with north alway
 - Areas you haven't found yet stay hidden in the clouds. The map works inside Shape Peak too.
 
 ## Quests
-33 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *King of the hill*, *Better together*, *World hopper*, *Best friends*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+33 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *King of the hill*, *Better together*, *World hopper*, *Best friends*, *Mart Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shapetown. Gems give 10 XP, villagers 5, new areas 20, a race win 30, a full sweep 20 and crafting 10. Levelling up sets off a banner, a fanfare and confetti.
@@ -245,10 +249,11 @@ A round **minimap** in the top right shows the land around you, with north alway
 | Talk to a villager (Explore) | E | Talk button |
 | Shape skill (Explore) | F | Skill button |
 | Fire power / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |
-| Recharge / switch power | R / Z, X | Tap the power |
+| Switch power | Z, X | Tap the power |
 | Zoom | Mouse wheel, + / − | Pinch |
-| Mouse lock on / off (3D view) | L | — |
-| Shop (Shape Supermarket) | B | Shop button |
+| Mouse lock on / off (3D view): on, the mouse turns the camera; off, a free cursor | L | — |
+| Talk / go inside / chop / smash | E | Talk button |
+| Shop (Shape Mart) | B | Shop button |
 | Pets (Explore) | P | Bag, then Pets |
 | Restart level (solo) | R | Restart button |
 | Music on/off | M | Music button |
@@ -316,7 +321,7 @@ public/js/combat.js  Shape powers, skills and skill levels, shape enemies, the T
 public/js/fxshapes.js  Shared shape geometry for bolts, bursts, rings and sparks
 public/js/items.js   Equipment, potions and items, natures, skill trees, inline icons
 public/js/errands.js Villager errands: parcels and rescues
-public/js/minigames.js Shape Race (six course worlds) and the Supermarket Sweep
+public/js/minigames.js Shape Race (six course worlds) and the Mart Sweep
 public/js/controls.js Key bindings (two keys per action, saved in the browser)
 public/js/minimap.js Minimap and world map
 public/js/net.js     WebSocket client with auto-reconnect

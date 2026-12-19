@@ -393,7 +393,7 @@ function buildTowns(items, parent, reg) {
     const cols = ['#b388ff', '#7fdcff', '#ff9ecb', '#8affc1'];
     instanced(CRY, cm, crystals.flatMap((k) => [0, 1, 2].map((i) => ({ x: k.x + Math.cos(i * 2.1 + k.h * 6) * 0.45 * (i ? 1 : 0), y: i ? 0.8 : 1.2, z: k.z + Math.sin(i * 2.1 + k.h * 6) * 0.45 * (i ? 1 : 0), s: i ? 0.8 : 1.15, rz: i ? (i === 1 ? 0.35 : -0.35) : 0, ry: k.h * 6 + i, c: cols[Math.floor(k.h * 4 + i) % 4] }))), parent, { cast: true });
   }
-  // supermarket shelves with products, and workshop benches
+  // mart shelves with products, and workshop benches
   const shelves = by('shelf');
   if (shelves.length) {
     instanced(tg('shelf', () => new THREE.BoxGeometry(CELL * 0.98, 1.7, CELL * 0.8).translate(0, 0.85, 0)), m.paint, shelves.map((s) => ({ x: s.x, y: 0, z: s.z, c: '#d9c7a7' })), parent, { cast: true });

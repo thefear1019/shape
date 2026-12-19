@@ -170,6 +170,25 @@ export function drawMap(cv, game, { whole = false, range = 26 } = {}) {
   }
   for (const n of st.npcs) if (seen(n.r, n.c)) dot((n.obj?.position.z ?? n.r * 2) / 2, (n.obj?.position.x ?? n.c * 2) / 2, '#ffffff', unit * 0.8, '#1b2030', 1.6);
   for (const rm of game.remotes?.values() || []) if (rm.has) dot(rm.g.position.z / 2, rm.g.position.x / 2, '#3a86ff', unit * 1.1, '#ffffff', 2);
+  // pins: a pinned quest and a pin you dropped on the map
+  for (const gd of game.isWorld ? game.guides || [] : []) {
+    let [px, py] = P(gd.z / 2, gd.x / 2);
+    const z = whole ? Math.max(9, s * 1.6) : Math.max(8, W / 18);
+    if (!whole) {
+      const cx = W / 2, cy = H / 2, dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy), rim = W * 0.4;
+      if (d > rim) { // off the mini map: an arrow on the rim points the way
+        x.save(); x.translate(cx + (dx / d) * rim, cy + (dy / d) * rim); x.rotate(Math.atan2(dy, dx));
+        x.beginPath(); x.moveTo(z * 0.9, 0); x.lineTo(-z * 0.5, z * 0.6); x.lineTo(-z * 0.2, 0); x.lineTo(-z * 0.5, -z * 0.6); x.closePath();
+        x.fillStyle = gd.color; x.fill(); x.lineWidth = 2; x.strokeStyle = '#ffffff'; x.stroke(); x.restore();
+        continue;
+      }
+    }
+    // a map pin: a round head on a point
+    x.beginPath(); x.moveTo(px, py); x.arc(px, py - z * 1.3, z * 0.75, Math.PI * 0.75, Math.PI * 2.25); x.closePath();
+    x.fillStyle = gd.color; x.fill(); x.lineWidth = 2; x.strokeStyle = '#ffffff'; x.stroke();
+    x.beginPath(); x.arc(px, py - z * 1.3, z * 0.3, 0, 7); x.fillStyle = '#ffffff'; x.fill();
+    if (whole) pill(x, gd.label, px, py - z * 3, Math.max(12, Math.round(s * 1.1)), { bg: 'rgba(16,28,36,.8)', dot: gd.color });
+  }
   // your pet
   if (game.petObj) dot(game.petObj.position.z / 2, game.petObj.position.x / 2, '#ff9ff3', unit * 0.6, '#ffffff', 1);
 
@@ -214,7 +233,7 @@ export function drawMap(cv, game, { whole = false, range = 26 } = {}) {
     x.fillStyle = '#ff5a5f'; x.beginPath(); x.moveTo(cxp, cyp - 18); x.lineTo(cxp + 6, cyp); x.lineTo(cxp - 6, cyp); x.fill();
     x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(cxp, cyp + 18); x.lineTo(cxp + 6, cyp); x.lineTo(cxp - 6, cyp); x.fill();
     x.font = '700 12px Fredoka, Nunito, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffffff'; x.fillText('N', cxp, cyp - 32);
-    const items = [['You', me, 'me'], ['Villager', '#ffffff', 'dot'], ['Gem', '#7fe8ff', 'gem'], ['Chest', '#ffb703', 'box'], ['Enemy', '#ff4d5a', 'dot'], ['Friend', '#3a86ff', 'dot'], ['Pet', '#ff9ff3', 'dot']];
+    const items = [['Pin', '#ff5a5f', 'dot'], ['Pinned quest', '#ffd23f', 'dot'], ['You', me, 'me'], ['Villager', '#ffffff', 'dot'], ['Gem', '#7fe8ff', 'gem'], ['Chest', '#ffb703', 'box'], ['Enemy', '#ff4d5a', 'dot'], ['Friend', '#3a86ff', 'dot'], ['Pet', '#ff9ff3', 'dot']];
     x.font = '700 13px Fredoka, Nunito, sans-serif';
     const lw = items.reduce((t, [n]) => t + x.measureText(n).width + 34, 14);
     const lx = 14, ly = H - 40;

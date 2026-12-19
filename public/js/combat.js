@@ -50,15 +50,16 @@ export const DIFFICULTY = {
   normal: { label: 'Normal', desc: 'The intended challenge', hp: 1, dmg: 1, aggro: 1, fire: 1, speed: 1, regen: 6, money: 1 },
   hard:   { label: 'Hard', desc: 'Tough, fast enemies that hit hard; slow healing', hp: 1.5, dmg: 1.6, aggro: 1.3, fire: 0.7, speed: 1.15, regen: 2.5, money: 0.85 },
 };
-let diffName = (() => { try { return localStorage.getItem('shape.difficulty') || 'normal'; } catch { return 'normal'; } })();
-if (!DIFFICULTY[diffName]) diffName = 'normal';
+// There is no difficulty setting: every area and every map has its own (REGION_DIFF, and diff on each map).
+let diffName = 'normal';
 export const getDifficulty = () => diffName;
 const D = () => DIFFICULTY[diffName];
-export function setDifficulty(name) {
-  if (!DIFFICULTY[name]) return;
-  diffName = name;
-  try { localStorage.setItem('shape.difficulty', name); } catch { /* no storage */ }
-}
+export function setDifficulty(name) { if (DIFFICULTY[name]) diffName = name; }
+export const REGION_DIFF = {
+  'Square Town': 'easy', 'Circle Town': 'easy', 'Triangle Town': 'easy', 'Star Town': 'easy', 'Penta Town': 'easy', 'Gem Town': 'easy',
+  'The Meadows': 'easy', 'Shape Race': 'easy', 'DIY Workshop': 'easy', 'Shape Mart': 'easy',
+  'Whisper Woods': 'normal', 'Misty Mountains': 'normal', 'Ember Fields': 'hard', "Titan's Ring": 'hard',
+};
 
 // moves everyone has in Shapetown (shown in tooltips and settings)
 export const MOVES_INFO = [
@@ -449,7 +450,7 @@ export class Combat {
     if (this.cool > 0 || this.reloading > 0) return;
     const a = this.ammo[this.weapon];
     if (W.mag && a[0] <= 0) {
-      if (a[1] > 0) this.reload(); else if (!this.latch) { sfx.dry?.(); this.g.msg('Out of energy! Get an Energy pack at the Shape Supermarket', 'bad'); }
+      if (!this.latch) { sfx.dry?.(); this.g.msg('Out of energy: it charges back up by itself in a moment', 'bad'); }
       this.cool = 0.3;
       return;
     }
@@ -481,7 +482,7 @@ export class Combat {
     }
     this.flashFx(ox, oz, W.shape, W.color);
     this.g.shake = Math.max(this.g.shake, this.weapon === 'shotgun' || this.weapon === 'sniper' ? 0.18 : 0.06);
-    if (a[0] === 0 && a[1] > 0) setTimeout(() => this.reload(), 150);
+    this.lastShot = this.t;
   }
 
   // an instant line test; the shape bolt flies along it and the hits land when it arrives
@@ -705,6 +706,16 @@ export class Combat {
     for (const k in this.buffs) { const b = this.buffs[k]; b.t -= dt; if (b.t <= 0) { delete this.buffs[k]; buffChange = true; } }
     if (buffChange) { this.recalc(); g.msg('A potion wore off', 'info'); }
     const wasShield = this.shield > 0;
+    // no reloading: spare energy flows straight into the power, and it all charges back up while you aren't firing
+    for (const [id, a] of Object.entries(this.ammo)) {
+      const W = WEAPONS[id];
+      if (!W?.mag) continue;
+      if (a[0] < W.mag && a[1] > 0) { const n = Math.min(W.mag - a[0], a[1]); a[0] += n; a[1] -= n; }
+      if (this.t - (this.lastShot ?? -9) > 1.5 && a[0] + a[1] < W.mag + W.reserve) {
+        this.charge = (this.charge || 0) + dt * (W.mag + W.reserve) / 12; // empty to full in about 12 s
+        while (this.charge >= 1 && a[0] + a[1] < W.mag + W.reserve) { this.charge -= 1; if (a[0] < W.mag) a[0]++; else a[1]++; }
+      }
+    }
     if (this.reloading > 0) {
       this.reloading -= dt;
       if (this.reloading <= 0) {

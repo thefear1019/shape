@@ -713,7 +713,7 @@ body.world #shapebar{display:none}
 #mini.sweep{border:3px solid #8ac926;font-size:15px}
 #pShapes button{position:relative}
 #pShapes .slv{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#1b2030;color:#fff;font:700 10px Nunito,sans-serif;padding:1px 5px;border-radius:8px;white-space:nowrap}
-/* in a mini-game world (race course, inside the supermarket): only the race HUD */
+/* in a mini-game world (race course, inside the Mart): only the race HUD */
 body.inmini #cbar,body.inmini #wheel,body.inmini #quests,body.inmini #shopBtn,body.inmini #talkBtn,body.inmini #bossbar,body.inmini #xp,body.inmini .pill.gems,body.inmini #touch .fire,body.inmini #tSkill,body.inmini #target,body.inmini #reload{display:none!important}
 .pets .item.locked{opacity:.62}
 .pets .item .ic svg{width:30px;height:30px}
@@ -768,3 +768,28 @@ body:has(.overlay:not([hidden])) #chatBtn{display:none}
 #freq{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 110px);transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:8px;background:#fff;border-radius:18px;padding:10px 12px;box-shadow:0 10px 30px rgba(10,40,60,.3);max-width:94vw}
 #freq[hidden]{display:none}
 #freqTxt{display:flex;align-items:center;gap:8px;font-weight:600}
+.wtags .wtag.diff.easy{background:#dff7e8;color:#1c7a44}.wtags .wtag.diff.normal{background:#fff1d6;color:#9a5b00}.wtags .wtag.diff.hard{background:#ffe0e0;color:#b0262b}
+#whereName small{font:700 11px Nunito,sans-serif;margin-left:6px;padding:1px 6px;border-radius:8px;vertical-align:2px}
+#whereName small.easy{background:#2a9d5c}#whereName small.normal{background:#c98200}#whereName small.hard{background:#c0392b}
+/* a conversation you can walk away from: no dim, clicks pass through to the game around the box */
+#dialog.free{background:none;pointer-events:none}
+#dialog.free .conv{pointer-events:auto}
+#dialog.greet .conv{width:min(520px,100%);padding:10px 14px;gap:6px;opacity:.96}
+#dialog.greet .convhead .face{width:40px;height:40px}
+#dialog.greet .convhead b{font-size:17px}
+#guide{display:grid;gap:2px;margin-top:5px;font-size:12px;font-weight:800}
+#guide span{border-left:4px solid var(--c);padding-left:6px}
+#guide[hidden]{display:none}
+#quests .quest{position:relative}
+#quests .qpin{position:absolute;top:6px;right:6px;border:0;background:rgba(255,255,255,.12);border-radius:8px;width:26px;height:24px;font-size:13px;cursor:pointer;filter:grayscale(1);opacity:.7;pointer-events:auto}
+#quests .qpin:hover{opacity:1}
+#quests .qpin.on{filter:none;opacity:1;background:#ffd23f}
+#quests .quest.pinned{box-shadow:inset 0 0 0 2px #ffd23f}
+#bigmapCv{cursor:crosshair}
+/* time and weather bar, under the XP bar */
+#timebar{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(12px,env(safe-area-inset-top)) + 94px);display:flex;gap:10px;align-items:center;white-space:nowrap;background:rgba(16,28,36,.62);backdrop-filter:blur(6px);color:#fff;border-radius:12px;padding:3px 12px;font-size:12px;font-weight:700;pointer-events:auto;cursor:help}
+#timebar b{font:600 14px Fredoka,sans-serif;color:var(--sun)}
+#timebar[hidden]{display:none}
+@media(max-width:600px){#timebar{top:calc(max(12px,env(safe-area-inset-top)) + 146px)}}
+@media(pointer:coarse),(max-width:600px){#timebar{left:10px;transform:none;top:calc(max(10px,env(safe-area-inset-top)) + 104px);gap:6px;font-size:10.5px;padding:2px 8px}#timebar b{font-size:12px}}
+body.inmini #timebar{display:none!important}

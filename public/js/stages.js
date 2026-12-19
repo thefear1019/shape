@@ -209,7 +209,7 @@ export function parseMap(d, index) {
     else if (ch === 'n') {
       const info = d.npcs?.[r + ',' + c], lines = Array.isArray(info) ? info : info?.lines;
       st.npcs.push({ ...cell, id: info?.id || r + ',' + c, name: info?.name || 'Villager', lines: lines || ['Hello!'],
-        shape: info?.shape, color: info?.color, buddy: !!info?.buddy, walker: !!info?.walker });
+        shape: info?.shape, color: info?.color, buddy: !!info?.buddy, walker: !!info?.walker, elder: !!info?.elder });
     }
     else if (ch === 'R') st.houses.push(cell);
     else if (ch === 'Y') st.starDoors.push(cell);
@@ -270,9 +270,9 @@ export function minTime(i) { return STAGES[i].par * 0.12; }
 
 // ---------- Shapetown: the open world ----------
 // Six towns, one for every shape, each built out of its own shape. Between them lie the outskirts
-// (Shape Race, the DIY Workshop, the Shape Supermarket) and three wild areas with enemies.
+// (Shape Race, the DIY Workshop, the Shape Mart) and three wild areas with enemies.
 // The map is generated from a 4 x 3 grid of areas joined by stone bridges.
-// Extra legend:  Z giant statue of the town's shape (2x2)   L supermarket shelf   j workbench   k crystal
+// Extra legend:  Z giant statue of the town's shape (2x2)   L mart shelf   j workbench   k crystal
 export const TOWNS = {
   cube:   { name: 'Square Town',   color: '#ff5a5f', mayor: 'bloop', tint: null,      style: 'A grid city of square blocks, a square fountain, a hedge maze and a crate yard' },
   sphere: { name: 'Circle Town',   color: '#1fb5a8', mayor: 'orbit', tint: '#a8e6cf', style: 'Ring roads round a lake with the statue on an island, dome houses in a circle' },
@@ -288,12 +288,12 @@ const LAYOUT = [
   ['town:sphere', 'race', 'market', 'town:prism'],
   ['town:cube', 'workshop', 'ember', 'town:gem'],
 ];
-const AREA_NAMES = { woods: 'Whisper Woods', mountains: 'Misty Mountains', race: 'Shape Race', market: 'Shape Supermarket', workshop: 'DIY Workshop', ember: 'Ember Fields' };
+const AREA_NAMES = { woods: 'Whisper Woods', mountains: 'Misty Mountains', race: 'Shape Race', market: 'Shape Mart', workshop: 'DIY Workshop', ember: 'Ember Fields' };
 
 // villagers of each town: [id, name, lines]; the first one is the mayor
 const TOWN_FOLK = {
   cube: [
-    ['bloop', 'Mayor Bloop', ["Welcome to Square Town! Everything here is square: the houses, the trees, even the fountain.", "Every shape has its own town. Circle Town is north of here, the DIY Workshop is east.", "Out on the outskirts there's a race track, a workshop and the Supermarket. Have fun out there!"]],
+    ['bloop', 'Mayor Bloop', ["Welcome to Square Town! Everything here is square: the houses, the trees, even the fountain.", "Every shape has its own town. Circle Town is north of here, the DIY Workshop is east.", "Out on the outskirts there's a race track, a workshop and Shape Mart. Have fun out there!"]],
     ['dot', 'Dot', ["Square is the best shape. Four corners, no surprises.", "The bridges between areas have no railings. Don't look down!"]],
     ['brick', 'Brick', ["I built half the houses here. The other half built themselves, I think.", "Logs and stones from the wild make good crafting at the DIY Workshop."]],
   ],
@@ -303,9 +303,9 @@ const TOWN_FOLK = {
     ['ringo', 'Ringo', ["Have you seen our dome houses? Perfectly round.", "The Whisper Woods are north-east. Full of Bouncers, be careful."]],
   ],
   prism: [
-    ['tri', 'Mayor Tri', ["Welcome to Triangle Town! Three sides, three times the fun.", "The Shape Supermarket is just west of here. Penny sells everything.", "Penta Town is north, Gem Town south."]],
+    ['tri', 'Mayor Tri', ["Welcome to Triangle Town! Three sides, three times the fun.", "The Shape Mart is just west of here. Penny sells everything.", "Penta Town is north, Gem Town south."]],
     ['wedge', 'Wedge', ["Our roofs are pointy so the rain slides off.", "A triangle is the strongest shape. Ask any bridge."]],
-    ['pyra', 'Pyra', ["I'm saving up for a new helmet from the Supermarket.", "Have you tried the Supermarket Sweep? Grab everything on the list before time runs out!"]],
+    ['pyra', 'Pyra', ["I'm saving up for a new helmet from Shape Mart.", "Have you tried the Mart Sweep? Grab everything on the list before time runs out!"]],
   ],
   star: [
     ['nova', 'Mayor Nova', ["Welcome to Star Town, the brightest town in Shapetown!", "The Whisper Woods are east of here. Fern lives there.", "Circle Town is just south."]],
@@ -325,7 +325,7 @@ const TOWN_FOLK = {
 };
 const AREA_FOLK = {
   'Shape Race': { '2,12': { id: 'zoom', name: 'Zoom', shape: 'sphere', color: '#ff9f1c', lines: ["Welcome to Shape Race! Two laps around the track against three of the fastest shapes in town.", "Hold Shift to run. Finish first for the gold cup!"] } },
-  'Shape Supermarket': { '12,13': { id: 'penny', name: 'Penny', shape: 'cube', color: '#ffd23f', lines: ["Welcome to the Shape Supermarket! Shape powers, armour, potions, energy: we have it all.", "Or try the Supermarket Sweep: grab every product on the list before the timer runs out!"] } },
+  'Shape Mart': { '12,13': { id: 'penny', name: 'Penny', shape: 'cube', color: '#ffd23f', lines: ["Welcome to the Shape Mart! Shape powers, armour, potions, energy: we have it all.", "Or try the Mart Sweep: grab every product on the list before the timer runs out!"] } },
   'DIY Workshop': {
     '12,11': { id: 'tinker', name: 'Tinker', shape: 'hex', color: '#c77dff', lines: ["Welcome to the DIY Workshop! Bring me logs and stones and I'll craft something for you.", "Chop trees and smash boulders out here to get them, or team up with someone who can."] },
     '12,20': { id: 'dabble', name: 'Dabble', shape: 'star', color: '#ff70a6', lines: ["Splish splash! I'm Dabble, the painter.", "Want a new look? I can repaint you any colour, mix colours, and change your finish and eyes."] },
@@ -381,6 +381,15 @@ export function outline(shape, n = 24) {
 }
 const inPoly = (pts, x, y) => { let inside = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
 
+// every town's elder: the oldest shape in town, full of its history and good advice
+const ELDERS = {
+  cube: ['Elder Blocksworth', ["Ah, a young Square. Sit, sit. I laid the very first block of this town, you know.", "Squares are sturdy: we take hits others can't. But we are heavy. Summer heat and deep water slow us down.", "Only a Square can push crates. Use that! Crates fill gaps and block paths.", "Step into the portal by the town gate. Every portal you switch on links to the others."]],
+  sphere: ['Elder Orbella', ["Welcome, little one. Circle Town was built round, so nobody is ever stuck in a corner.", "We Balls float on water like corks. We can't dive, so leave the pond pearls to the others.", "Roll fast in summer and across the meadows. In winter, mind yourself: the cold makes us brittle.", "Night comes every few minutes. Stay near a lamp if you can't see far."]],
+  prism: ['Elder Pyra', ["Hmm. Another sharp point joins us. Good.", "Triangles are born in the desert. We hit hardest in the Ember Fields and here in Triangle Town.", "Your spike burst sends spikes all around you. Use it when they surround you.", "Spring rain softens us and branches snag us in the woods. Choose your fights."]],
+  star: ['Elder Lumina', ["Welcome home, little light. Here the night never ends.", "Stars shine brighter in the dark. At night you hit harder and you light the ground around you.", "By day we are dimmer. Summer nights are short, so your spin recharges slower then.", "When you travel, come back to Star Town to rest. Our sky heals you."]],
+  hex: ['Elder Quintus', ["Five sides, young one. One for each friend who stands beside you.", "We Pentas raise a five-sided shield. Nothing gets through while it holds.", "We are strongest in spring and under the trees of the Whisper Woods. Heat and autumn wear us down.", "Our town wall has five sides too. Walk it one day and count them."]],
+  gem: ['Elder Facetta', ["Welcome, bright one. Every facet of you catches the light.", "Gems sparkle in the sun: we hit hardest by day, and weakest at night.", "You can blink across gaps, even the deep sinkholes between the lands. There are gems waiting on the islands in them.", "Our crystal caves and the mountains make our skills recharge fast."]],
+};
 // townsfolk who stroll round each town (name, first thing they say)
 const WALK_COLORS = ['#ffb703', '#8ac926', '#ff4fa3', '#3a86ff', '#1fb5a8', '#fb8500', '#c77dff', '#ff5a5f'];
 const WALKERS = {
@@ -551,9 +560,17 @@ function makeWorld() {
         const own = id === 'twinkle';
         npc(A, r, c, { id, name, lines, shape: s, color: own ? '#ffd23f' : TOWNS[s].color, buddy: own, town: s });
       });
+      const free = (r, c) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dr, dc]) => ',.'.includes(A.get(r + dr, c + dc)));
+      // the town elder: stays near the middle of town and knows its story
+      for (let k = 0; k < 60; k++) {
+        const a = k * 1.7, d = 2 + (k % 6), r = Math.round(CR + Math.sin(a) * d / 1.15), c = Math.round(CC + Math.cos(a) * d);
+        if (r < 2 || c < 2 || r > SH - 3 || c > SW - 3 || !free(r, c)) continue;
+        const [name, lines] = ELDERS[s];
+        npc(A, r, c, { id: s + '-elder', name, lines, shape: s, color: '#c9b8a6', town: s, elder: true });
+        break;
+      }
       // townsfolk out for a stroll: they wander about and chat
       let placed = 0;
-      const free = (r, c) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].every(([dr, dc]) => ',.'.includes(A.get(r + dr, c + dc)));
       for (let k = 0; k < 40 && placed < WALKERS[s].length; k++) {
         const a = k * 2.4, d = 4 + (k % 5) * 1.3, r = Math.round(CR + Math.sin(a) * d / 1.15), c = Math.round(CC + Math.cos(a) * d);
         if (r < 2 || c < 2 || r > SH - 3 || c > SW - 3 || !free(r, c)) continue;
@@ -741,16 +758,42 @@ function makeCourse(def) {
 }
 for (const c of COURSES) Object.assign(c, { world: makeCourse(c) });
 
-// Inside the Shape Supermarket, for the Supermarket Sweep
+// Inside the Shape Mart, for the Mart Sweep
 export const MARKET_INSIDE = (() => {
   const H = 24, W = 32, g = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => (r === 0 || c === 0 || r === H - 1 || c === W - 1 ? '#' : ',')));
   for (const r of [4, 8, 12, 16]) for (const [a, b] of [[4, 13], [18, 27]]) for (let c = a; c <= b; c++) g[r][c] = 'L';
   for (let c = 6; c <= 10; c++) g[20][c] = 'j'; // checkouts
   for (let c = 21; c <= 25; c++) g[20][c] = 'j';
   g[21][15] = 'S';
-  return { name: 'Shape Supermarket', seed: 360, map: g.map((r) => r.join('')), npcs: {}, regions: [], mini: 'sweep' };
+  return { name: 'Shape Mart', seed: 360, map: g.map((r) => r.join('')), npcs: {}, regions: [], mini: 'sweep' };
 })();
 
+
+// Inside a house you can enter: a cosy room with furniture and the shape who lives there.
+// Walk back out of the door (the gap in the bottom wall) to leave.
+const RESIDENTS = {
+  cube: ['Cubert', 'Boxanne', 'Squaredy', 'Blocky Jr'], sphere: ['Roundy', 'Orbie', 'Bubble', 'Marble'], prism: ['Wedge', 'Tri-ana', 'Sharpie', 'Pyramo'],
+  star: ['Twinkletoes', 'Starla', 'Comet', 'Sparky'], hex: ['Quinn', 'Pentagonia', 'Fivel', 'Honeydew'], gem: ['Ruby', 'Jasper', 'Opal', 'Topaz'],
+};
+const HOME_LINES = [
+  ['Oh! A visitor! Come in, come in. Mind the shelves.', 'I like my little house. Four walls, a roof and a nice view of the plaza.'],
+  ['Welcome to my home! Would you like some shape tea?', 'When it rains I just stay in here and read. Have you seen the weather bar at the top?'],
+  ['Hello there! You found my house. Not many do.', 'Pin a quest in your quest list and an arrow will show you the way. That is how I find the Mart!'],
+  ['Make yourself at home! Just do not sit on the cat.', 'At night I watch the stars from my window. The Elder says Star Town never sees the sun.'],
+];
+export function houseInterior(shape, r0, c0) {
+  const H = 9, W = 11, g = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => (r === 0 || c === 0 || r === H - 1 || c === W - 1 ? '#' : ',')));
+  const k = (r0 * 7 + c0 * 13) % 4;
+  for (let c = 2; c <= 4; c++) g[1][c] = 'L'; // shelves
+  for (let c = 7 - (k % 2); c <= 8 - (k % 2); c++) g[2][c] = 'j'; // a table
+  if (shape === 'gem' || shape === 'star') g[1][W - 2] = 'k'; // a crystal lamp
+  g[H - 1][5] = ','; // the door
+  g[H - 2][5] = 'S';
+  g[4][5] = 'n';
+  const name = RESIDENTS[shape][k];
+  return { name: `${name}'s house`, id: `house-${r0},${c0}`, seed: 500 + r0 * 3 + c0, map: g.map((r) => r.join('')), regions: [], mini: 'house', tint: TOWNS[shape].tint || '#e9e2d4', diff: 'easy', yaw: Math.PI,
+    npcs: { '4,5': { id: `res-${r0},${c0}`, name, lines: HOME_LINES[k], shape, color: TOWNS[shape].color } } };
+}
 
 // Shape Peak: a mountain you climb. One path spirals up around it, ring after ring, with stairs,
 // gaps, spikes, rolling boulders, stepping stones and enemies on the ledges, and treasure on

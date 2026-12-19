@@ -1,7 +1,7 @@
 import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior } from './stages.js';
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
@@ -40,7 +40,7 @@ let game;
 try {
   game = new Game($('view'), {
     onHud, onMessage: toast, onCount, onFinish, onShape, onNeed,
-    onNear: (on, label) => { const b = $('talkBtn'); b.hidden = !on; if (on) b.textContent = phone ? label || 'Talk' : `${label || 'Talk'} (${keyLabel('nextShape')})`; b.classList.toggle('locked', !!label?.startsWith('🔒')); },
+    onNear: (on, label) => { greetNear(); const b = $('talkBtn'); b.hidden = !on; if (on) b.textContent = phone ? label || 'Talk' : `${label || 'Talk'} (${keyLabel('nextShape')})`; b.classList.toggle('locked', !!label?.startsWith('🔒')); },
     onBreak: (what, by) => { const cb = game.combat; if (!cb) return; checkTeamErrands(); const k = what === 'tree' ? 'trees' : what === 'rock' ? 'rocks' : 'cracks'; cb.stats[k] = (cb.stats[k] || 0) + 1; if (by && by !== 'remote') cb.stats.teamwork = (cb.stats.teamwork || 0) + 1; },
     onBridge: () => { const cb = game.combat; if (cb) cb.stats.bridges = (cb.stats.bridges || 0) + 1; },
     onSecret: () => { const cb = game.combat; if (cb) cb.stats.secrets = (cb.stats.secrets || 0) + 1; banner('Secret passage!', 'You found a hidden way'); },
@@ -184,6 +184,7 @@ function startSolo(i) {
 }
 
 function quit() {
+  if (state.inWorld && game.inMini?.mini === 'house') { game.ui.onHouseExit(); return; }
   if (state.inWorld && game.inMini) { closeDialog(); mini.quit(); return; } // back to Shapetown
   if (state.inWorld) { leaveExplore(); return; }
   if (state.room) {
@@ -648,8 +649,8 @@ const BADGES = [
   { id: 'summit', title: 'King of the hill', desc: 'Climb to the top of Shape Peak', goal: 1, p: (s) => s.stats.summits || 0, reward: 500, hint: 'Talk to Peak in the Misty Mountains. Follow the path as it spirals up; flags keep your place. Double jump onto the floating islands for treasure.' },
   { id: 'team1', title: 'Better together', desc: 'Complete a team mission with friends', goal: 1, p: (s) => s.stats.missions || 0, reward: 500, hint: 'Open Worlds (the 🌐 button, or O). Team missions need friends of the right shapes, online at the same time.' },
   { id: 'hopper', title: 'World hopper', desc: 'Beat 3 different worlds from the Worlds board', goal: 3, p: (s) => Object.keys(s.stats.worlds || {}).length, reward: 400, hint: 'Open Worlds (the 🌐 button, or O): Lava Leap, Sky Treasure, Shape Rush and the team missions all count.' },
-  { id: 'pet', title: 'Best friends', desc: 'Earn a pet', goal: 1, p: (s) => (s.stats.pets || []).length, reward: 200, hint: 'Win a race course, finish 3 Supermarket Sweeps or visit all six towns. Pets are in your Bag (P).' },
-  { id: 'sweep', name: 'Super shopper', desc: 'Finish a Supermarket Sweep', w: (s) => (s.stats?.sweeps || 0) >= 1 },
+  { id: 'pet', title: 'Best friends', desc: 'Earn a pet', goal: 1, p: (s) => (s.stats.pets || []).length, reward: 200, hint: 'Win a race course, finish 3 Mart Sweeps or visit all six towns. Pets are in your Bag (P).' },
+  { id: 'sweep', name: 'Super shopper', desc: 'Finish a Mart Sweep', w: (s) => (s.stats?.sweeps || 0) >= 1 },
   { id: 'craft', name: 'Handy', desc: 'Craft something at the DIY Workshop', w: (s) => (s.stats?.crafts || 0) >= 1 },
   { id: 'secret', name: 'Snoop', desc: 'Find a secret passage', w: (s) => (s.stats?.secrets || 0) >= 1 },
   { id: 'team', name: 'Better together', desc: 'Let a friend smash or chop something for you', w: (s) => (s.stats?.teamwork || 0) >= 1 },
@@ -727,10 +728,10 @@ function onGem({ combo, at }) {
 const QUESTS = [
   { id: 'hello', title: 'Say hello', desc: 'Talk to 3 villagers', goal: 3, p: (s) => s.talked.length, reward: 150, hint: "Villagers stand around your town's plaza. Walk up to one and press E (or Talk)." },
   { id: 'visit', title: 'Tourist', desc: "Visit another shape's town", goal: 2, p: (s) => townsOf(s), reward: 200, hint: 'Walk over any bridge out of town. Every shape has its own town: Square, Circle, Triangle, Star, Penta and Gem. Press Tab for the map.' },
-  { id: 'gear', title: 'Gear up', desc: 'Buy something at the Shape Supermarket', goal: 1, p: (s) => s.stats.buys, reward: 100, hint: 'The Shape Supermarket is in the middle of the map, east of Shape Race. Talk to Penny or press B inside. Potions are cheap!' },
+  { id: 'gear', title: 'Gear up', desc: 'Buy something at the Shape Mart', goal: 1, p: (s) => s.stats.buys, reward: 100, hint: 'The Shape Mart is in the middle of the map, east of Shape Race. Talk to Penny or press B inside. Potions are cheap!' },
   { id: 'race', title: 'On your marks', desc: 'Finish a Shape Race', goal: 1, p: (s) => s.stats.races || 0, reward: 150, hint: 'Shape Race is in the middle of the map, east of Circle Town. Talk to Zoom to start. Hold Run the whole way!' },
   { id: 'racewin', title: 'Gold cup', desc: 'Win a Shape Race', goal: 1, p: (s) => s.stats.wins || 0, reward: 400, hint: 'Run all the way and hug the inside of the corners. Swift boots and the Swift brew help too.' },
-  { id: 'sweep', title: 'Supermarket Sweep', desc: 'Grab every product on the list in time', goal: 1, p: (s) => s.stats.sweeps || 0, reward: 300, hint: 'Talk to Penny in the Shape Supermarket. Products glow next to the shelves: the list is at the top of the screen.' },
+  { id: 'sweep', title: 'Mart Sweep', desc: 'Grab every product on the list in time', goal: 1, p: (s) => s.stats.sweeps || 0, reward: 300, hint: 'Talk to Penny in the Shape Mart. Products glow next to the shelves: the list is at the top of the screen.' },
   { id: 'paint', title: 'Fresh coat', desc: 'Get repainted by Dabble at the DIY Workshop', goal: 1, p: (s) => s.stats.paints || 0, reward: 100, hint: 'The DIY Workshop is in the south, east of Square Town. Dabble the painter stands on the right.' },
   { id: 'craft', title: 'Handmade', desc: 'Craft something at the DIY Workshop', goal: 1, p: (s) => s.stats.crafts || 0, reward: 250, hint: 'Bring logs and stones to Tinker at the DIY Workshop. Trees and boulders grow right around it.' },
   { id: 'pest', title: 'Pest control', desc: 'Defeat 5 enemies in the wild', goal: 5, p: (s) => killsOf(s), reward: 250, hint: 'Enemies live in the Whisper Woods and Misty Mountains (north) and the Ember Fields (south). Towns are always safe.' },
@@ -789,6 +790,7 @@ const phone = matchMedia('(pointer:coarse),(max-width:600px)').matches;
 let questMode = store.get('shape.questMode', phone ? 'min' : 'open'); // 'min', 'open' (next 3) or 'all'
 const openHints = new Set();
 let lastQuestSv = null;
+let pinnedQuest = store.get('shape.pinQ', null), mapPin = store.get('shape.mapPin', null);
 function renderQuests(sv) {
   if (!sv?.stats) return;
   lastQuestSv = sv;
@@ -796,18 +798,23 @@ function renderQuests(sv) {
   const active = (q) => q.errand && stepOf(sv, q.id) > 0;
   const todo = [...QUESTS.filter((q) => !questsDone.has(q.id) && active(q)), ...QUESTS.filter((q) => !questsDone.has(q.id) && !q.errand),
     ...(questMode === 'all' ? QUESTS.filter((q) => !questsDone.has(q.id) && q.errand && !active(q)) : [])];
-  const list = questMode === 'all' ? [...todo, ...QUESTS.filter((q) => questsDone.has(q.id))] : questMode === 'open' ? todo.slice(0, 3) : [];
+  const pq = QUESTS.find((q) => q.id === pinnedQuest && !questsDone.has(q.id));
+  if (pq) { const i = todo.indexOf(pq); if (i > 0) { todo.splice(i, 1); todo.unshift(pq); } else if (i < 0) todo.unshift(pq); } // the pinned quest comes first
+  const list = questMode === 'all' ? [...todo, ...QUESTS.filter((q) => questsDone.has(q.id))] : questMode === 'open' ? todo.slice(0, 3) : pq ? [pq] : [];
   const btn = (m, label, title) => `<button data-qm="${m}" class="${questMode === m ? 'on' : ''}" title="${title}">${label}</button>`;
   $('quests').className = questMode;
   $('quests').innerHTML = `<div class="qhead"><h4>Quests ${questsDone.size}/${QUESTS.length}</h4>${btn('min', '–', 'Hide quests')}${btn('open', '3', 'Show the next 3')}${btn('all', 'All', 'Show every quest')}</div>` +
     (questMode === 'min' ? '' : list.length ? list.map((q) => {
       const done = questsDone.has(q.id), n = done ? q.goal : Math.min(q.goal, q.p(sv));
-      return `<div class="quest ${done ? 'done' : ''} ${openHints.has(q.id) ? 'open' : ''}" data-q="${q.id}" title="Click for a hint"><b>${q.errand ? '✉ ' : ''}${q.title}</b><span>${typeof q.desc === 'function' ? q.desc(sv) : q.desc}</span><div class="qbar"><i style="width:${(n / q.goal) * 100}%"></i></div><em>${done ? 'Done' : `${n}/${q.goal}`} · reward $${q.reward}</em><div class="hint">${esc(fillKeys(q.hint || 'Keep exploring!'))}</div></div>`;
+      const canPin = !done && state.inWorld && !game.inMini && !!questTarget(q.id), pinned = pinnedQuest === q.id;
+    return `<div class="quest ${done ? 'done' : ''} ${openHints.has(q.id) ? 'open' : ''} ${pinned ? 'pinned' : ''}" data-q="${q.id}" title="Click for a hint">${canPin || pinned ? `<button class="qpin ${pinned ? 'on' : ''}" data-pin="${q.id}" title="${pinned ? 'Unpin' : 'Pin it: an arrow shows you the way'}">📌</button>` : ''}<b>${q.errand ? '✉ ' : ''}${q.title}</b><span>${typeof q.desc === 'function' ? q.desc(sv) : q.desc}</span><div class="qbar"><i style="width:${(n / q.goal) * 100}%"></i></div><em>${done ? 'Done' : `${n}/${q.goal}`} · reward $${q.reward}</em><div class="hint">${esc(fillKeys(q.hint || 'Keep exploring!'))}</div></div>`;
     }).join('') : '<div class="quest"><b>All quests done!</b><span>You are a true hero of Shapetown.</span></div>');
 }
 $('quests').addEventListener('click', (e) => {
   const m = e.target.closest('[data-qm]');
   if (m) { questMode = m.dataset.qm; store.set('shape.questMode', questMode); renderQuests(lastQuestSv); return; }
+  const pin = e.target.closest('[data-pin]');
+  if (pin) { pinnedQuest = pinnedQuest === pin.dataset.pin ? null : pin.dataset.pin; store.set('shape.pinQ', pinnedQuest); sfx.click?.(); toast(pinnedQuest ? 'Quest pinned: follow the yellow arrow' : 'Quest unpinned', 'info', 1600); renderQuests(lastQuestSv); updateGuides(); return; }
   const q = e.target.closest('[data-q]');
   if (q) { if (openHints.has(q.dataset.q)) openHints.delete(q.dataset.q); else openHints.add(q.dataset.q); sfx.click?.(); renderQuests(lastQuestSv); }
 });
@@ -821,13 +828,14 @@ function onCombat(h) {
   $('cHpN').textContent = h.hp;
   $('cArmor').hidden = !h.armor;
   $('cWName').textContent = h.reloading ? 'Reloading…' : h.name;
-  $('cAmmo').innerHTML = h.mag == null ? '∞' : `${h.mag}<small>/${h.reserve}</small>`;
+  const full = WEAPONS[h.weapon] ? (WEAPONS[h.weapon].mag || 0) + (WEAPONS[h.weapon].reserve || 0) : 0;
+  $('cAmmo').innerHTML = h.mag == null ? '∞' : `${h.mag + h.reserve}<small>/${full}</small>`;
   $('cWpn').classList.toggle('low', h.mag != null && h.mag <= Math.ceil((WEAPONS[h.weapon].mag || 1) * 0.25));
   // recharging: a bar in the middle of the screen, the energy counter flashes and the Fire button says so
   const empty = h.mag === 0 && h.reserve === 0;
   $('reload').hidden = !h.reloading && !empty;
   $('reload').classList.toggle('out', empty && !h.reloading);
-  $('reloadTxt').textContent = h.reloading ? 'Recharging…' : 'Out of energy! Get an Energy pack at the shop';
+  $('reloadTxt').textContent = h.reloading ? 'Recharging…' : 'Out of energy: charging back up…';
   $('reloadFill').style.width = (h.reloading ? h.reloadPct * 100 : 0) + '%';
   $('cWpn').classList.toggle('reloading', h.reloading);
   $('cAmmo').classList.toggle('reloading', h.reloading);
@@ -866,7 +874,7 @@ function onCombat(h) {
   $('buffs').innerHTML = h.buffs.map((b) => `<div style="--c:${b.color}">${esc(b.name)} ${Math.ceil(b.t)}s</div>`).join('');
   const k = h.owned.join() + h.weapon;
   if (k !== ownedKey) { const spin = ownedKey !== ''; ownedKey = k; renderWheel(h, spin); }
-  $('shopBtn').hidden = game.lv?.region !== 'Shape Supermarket' || !$('shop').hidden;
+  $('shopBtn').hidden = game.lv?.region !== 'Shape Mart' || !$('shop').hidden;
 }
 // weapons sit on a half circle; the one in your hands is at the top
 function renderWheel(h, spin) {
@@ -885,7 +893,7 @@ function renderWheel(h, spin) {
   if (spin) { const wh = $('wheel'); wh.classList.remove('spin'); void wh.offsetWidth; wh.classList.add('spin'); }
 }
 function hideCombatHud() {
-  for (const id of ['cbar', 'wheel', 'quests', 'shopBtn', 'minimap', 'bossbar', 'where']) $(id).hidden = true;
+  for (const id of ['cbar', 'wheel', 'quests', 'shopBtn', 'minimap', 'bossbar', 'where', 'timebar']) $(id).hidden = true;
   $('buffs').innerHTML = '';
   document.body.classList.remove('world', 'boss');
   closeInv(); closeMap();
@@ -965,7 +973,7 @@ function weaponTip(w) {
   const W = WEAPONS[w];
   if (W.melee) return `<b>${W.name}</b><span>${W.dmg} damage up close · never runs out of energy.</span>`;
   return `<b>${W.name}</b><span>${W.pellets ? W.pellets + ' × ' : ''}${W.dmg} damage · ${W.mag} energy per charge · ${(1 / W.rate).toFixed(1)} blasts/s${W.auto ? ' · automatic' : ''}${W.pierce ? ' · pierces' : ''}</span>
-    <span class="dim">${kbd(keyLabel('reload'))} recharge · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or click one to switch</span>`;
+    <span class="dim">Energy charges back up by itself · ${kbd(keyLabel('prevWeapon'))} ${kbd(keyLabel('nextWeapon'))} or click one to switch</span>`;
 }
 function showTip(html, el) {
   const t = $('tip');
@@ -999,22 +1007,8 @@ document.addEventListener('pointerover', (e) => {
 });
 document.addEventListener('pointerdown', hideTip);
 
-// ---------- settings: difficulty + controls ----------
-function renderDiff() {
-  const cur = getDifficulty();
-  const html = Object.entries(DIFFICULTY).map(([k, d]) => `<button data-d="${k}" class="${k === cur ? 'on' : ''}" title="${d.desc}">${d.label}</button>`).join('');
-  $('diffMenu').innerHTML = html; $('diffSet').innerHTML = html;
-  $('diffDesc').textContent = DIFFICULTY[cur].desc;
-}
-function pickDiff(e) {
-  const b = e.target.closest('[data-d]');
-  if (!b) return;
-  setDifficulty(b.dataset.d);
-  game.combat?.applyDifficulty();
-  renderDiff();
-  toast(`Difficulty: ${DIFFICULTY[b.dataset.d].label}`, 'info');
-}
-$('diffMenu').addEventListener('click', pickDiff);
+// ---------- settings: controls (no difficulty setting: every area and map has its own) ----------
+const diffTag = (d) => `<span class="wtag diff ${d}" title="${DIFFICULTY[d].desc}">${{ easy: '●', normal: '●●', hard: '●●●' }[d]} ${DIFFICULTY[d].label}</span>`;
 // graphics quality
 function renderGfx(pick = game?.gfxPick, level = game?.gfx) {
   if (!$('gfxSet') || !pick) return;
@@ -1067,7 +1061,6 @@ $('gfxSet').addEventListener('click', (e) => {
   game.setGraphics(b.dataset.g);
   toast(`Graphics: ${GFX[b.dataset.g].label}`, 'info');
 });
-$('diffSet').addEventListener('click', pickDiff);
 
 let waiting = null;
 function renderBinds() {
@@ -1101,7 +1094,7 @@ addEventListener('keydown', (e) => {
 $('bindReset').addEventListener('click', () => { resetBinds(); renderBinds(); toast('Controls reset', 'info'); });
 let settingsPaused = false;
 function openSettings() {
-  renderDiff(); renderBinds(); renderGfx(); renderView();
+  renderBinds(); renderGfx(); renderView();
   $('settings').hidden = false;
   renderOnline();
   if (state.screen === 'game' && !game.paused) { game.paused = true; settingsPaused = true; for (const k in game.input) game.input[k] = false; }
@@ -1116,14 +1109,14 @@ $('hudSettings').addEventListener('click', openSettings);
 $('setClose').addEventListener('click', closeSettings);
 function renderKeysHint() {
   const k = (a) => `<b>${ACTIONS.find((x) => x.id === a).label.split(' ·')[0].replace(' (hold)', '')}</b> ${keysFor(a).map(keyName).join(' / ') || '—'}`;
-  $('keysHint').innerHTML = `<b>Move</b> ${['up', 'left', 'down', 'right'].map(keyLabel).join('')} · ${k('jump')} · <b>Morph</b> 1–6 · ${k('run')} · ${k('crouch')} · ${k('skill')} · ${k('fire')} / click · ${k('reload')} · ${k('shop')} · <a href="#" id="keysMore">change controls</a>`;
+  $('keysHint').innerHTML = `<b>Move</b> ${['up', 'left', 'down', 'right'].map(keyLabel).join('')} · ${k('jump')} · <b>Morph</b> 1–6 · ${k('run')} · ${k('crouch')} · ${k('skill')} · ${k('fire')} / click · ${k('shop')} · <a href="#" id="keysMore">change controls</a>`;
   $('keysMore').onclick = (e) => { e.preventDefault(); openSettings(); };
 }
 
 // ---------- shop ----------
 function openShop() {
-  if (!state.inWorld || !game.combat || dlg) return;
-  if (game.lv?.region !== 'Shape Supermarket') { toast('The shop is in the Shape Supermarket', 'info', 1600); return; }
+  if (!state.inWorld || !game.combat || blockDlg()) return;
+  if (game.lv?.region !== 'Shape Mart') { toast('The shop is in the Shape Mart', 'info', 1600); return; }
   closeInv(); closeMap();
   game.paused = true;
   for (const k in game.input) game.input[k] = false;
@@ -1216,7 +1209,7 @@ function skillPoints() {
   return lvl - 1 + cb.tomes + (sv.shrines?.length || 0) - spentOn(game.shape, cb.skillLv, cb.perks);
 }
 function openInv(tab) {
-  if (!state.inWorld || !game.combat || dlg) return;
+  if (!state.inWorld || !game.combat || blockDlg()) return;
   if (tab) invTab = tab;
   closeShop(); closeMap();
   if (!game.paused) { game.paused = true; invPaused = true; for (const k in game.input) game.input[k] = false; }
@@ -1250,14 +1243,14 @@ function renderInv() {
       const it = ITEMS[id], on = cb.equip[it.slot] === id;
       return `<div class="item ${on ? 'owned' : ''}"><span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name}${slotTag(it)}</b><span>${statLine(it)}</span>
         <button class="btn small ${on ? 'alt' : ''}" data-eq="${id}">${on ? 'Take off' : 'Wear'}</button></div>`;
-    }).join('') : '<p class="empty">No equipment yet. Buy some at the Shape Supermarket (Equipment tab), or craft some at the DIY Workshop.</p>';
+    }).join('') : '<p class="empty">No equipment yet. Buy some at the Shape Mart (Equipment tab), or craft some at the DIY Workshop.</p>';
   } else if (invTab === 'items') {
     const ids = Object.keys(cb.bag).filter((id) => cb.bag[id] > 0 && ITEMS[id]);
     html = ids.length ? ids.map((id) => {
       const it = ITEMS[id];
       return `<div class="item"><span class="ic" style="--c:${it.color}">${ITEM_ICONS[it.icon]}</span><b>${it.name} <span class="count">×${cb.bag[id]}</span></b><span>${fillKeys(it.desc)}</span>
         ${it.kind === 'mat' ? '' : `<button class="btn small" data-use="${id}">${id === 'bomb' ? 'Throw' : id === 'tome' ? 'Read' : 'Use'}</button>`}</div>`;
-    }).join('') : '<p class="empty">Your bag is empty. Potions and bombs are sold at the Shape Supermarket.</p>';
+    }).join('') : '<p class="empty">Your bag is empty. Potions and bombs are sold at the Shape Mart.</p>';
     const ws = WEAPON_ORDER.filter((w) => cb.owned.has(w));
     html += `<h3>Powers</h3>` + ws.map((w) => `<div class="item ${cb.weapon === w ? 'owned' : ''}"><span class="ic" style="--c:#3c4a5c">${WEAPON_ICONS[w]}</span><b>${WEAPONS[w].name}</b><span>${cb.ammo[w] ? `${cb.ammo[w][0]} / ${cb.ammo[w][1]} energy` : 'No energy needed'}</span><button class="btn small ${cb.weapon === w ? 'alt' : ''}" data-wp="${w}">${cb.weapon === w ? 'In hand' : 'Hold'}</button></div>`).join('');
   } else if (invTab === 'skills') {
@@ -1303,7 +1296,7 @@ function renderInv() {
     const st = [['Max health', cb.maxHp], ['Damage taken', `-${Math.round(m.def * 100)}%`], ['Damage dealt', `+${Math.round(m.dmg * 100)}%`], ['Speed', `+${Math.round(m.speed * 100)}%`],
       ['Jump', `+${Math.round(m.jump * 100)}%`], ['Skill cooldowns', `-${Math.round(m.cd * 100)}%`], ['Healing', `+${m.regen} HP/s`], ['Money from enemies', `+${Math.round(m.money * 100)}%`],
       ['Explorer level', levelOf(xpOf(sv))], ['Enemies defeated', cb.kills], ['Titans beaten', cb.stats.titan || 0], ['Gems', `${(sv.gems || []).length}/${WORLD_GEMS}`],
-      ['Difficulty', DIFFICULTY[getDifficulty()].label]];
+      ['Difficulty here', DIFFICULTY[getDifficulty()].label]];
     html = `<div class="statgrid">${st.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;
   }
   $('invBody').innerHTML = html;
@@ -1332,10 +1325,79 @@ $('invBody').addEventListener('click', (e) => {
   game.ui.onCombat?.(cb.hud());
 });
 
+// ---------- pins: a pinned quest (yellow) and a pin you drop on the big map (red), each with an arrow that points the way ----------
+const at2 = (r, c) => ({ x: c * 2, z: r * 2 });
+function npcPos(id) { const n = game.npc(id); if (!n) return null; const o = n.obj?.position; return o ? { x: o.x, z: o.z } : at2(n.r, n.c); }
+function regionPos(name) { const g = game.stage?.def.regions?.find((x) => x.name === name); return g ? at2((g.r0 + g.r1) / 2, (g.c0 + g.c1) / 2) : null; }
+function nearestOf(list) { const p = game.p; let best = null, bd = Infinity; for (const t of list) { if (!t) continue; const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd) { bd = d; best = t; } } return best; }
+// where a quest wants you to go next (null when there is no one place)
+function questTarget(id) {
+  const st = game.stage, lv = game.lv, cb = game.combat;
+  if (!st || !lv || !game.isWorld) return null;
+  const e = ERRANDS.find((x) => x.id === id);
+  if (e) {
+    const s = errandState(e.id).s;
+    if (s >= 3) return null;
+    if (e.kind === 'parcel') return npcPos(s === 1 ? e.to : e.from);
+    if (e.kind === 'gather') return npcPos(e.from);
+    if (e.kind === 'clear') return s === 1 ? regionPos(e.region) : npcPos(e.npc);
+    if (e.kind === 'team') return s === 1 ? regionPos('Misty Mountains') : npcPos(e.npc);
+    if (e.kind === 'escort' && s === 1 && e.home) return at2(e.home[0], e.home[1]);
+    return npcPos(e.npc);
+  }
+  const unvisited = (names) => nearestOf(names.filter((n) => !lv.visited.has(n)).map(regionPos));
+  switch (id) {
+    case 'hello': return nearestOf(st.npcs.filter((n) => !lv.talked.has(n.r + ',' + n.c)).map((n) => npcPos(n.id)));
+    case 'visit': case 'grand': return unvisited((st.def.regions || []).filter((g) => g.kind === 'town').map((g) => g.name));
+    case 'woods': return unvisited(['Whisper Woods', 'Misty Mountains', 'Ember Fields']);
+    case 'gear': case 'sweep': return npcPos('penny');
+    case 'race': case 'racewin': case 'cups3': return npcPos('zoom');
+    case 'paint': return npcPos('dabble');
+    case 'craft': return npcPos('tinker');
+    case 'summit': return npcPos('peak');
+    case 'buddy': return npcPos('twinkle');
+    case 'titan': return regionPos("Titan's Ring");
+    case 'cracks': return regionPos('Whisper Woods');
+    case 'bridge': return regionPos('Misty Mountains');
+    case 'gems': return nearestOf(st.gems.filter((g) => !lv.gems.has(g.r + ',' + g.c)).map((g) => at2(g.r, g.c)));
+    case 'treasure': return cb && nearestOf(st.chests.filter((c) => !cb.chests.has(c.r + ',' + c.c)).map((c) => at2(c.r, c.c)));
+    case 'pest': case 'bounce': case 'crusher': return cb && (nearestOf(cb.enemies.filter((x) => x.alive && !x.def.boss).map((x) => ({ x: x.x, z: x.z }))) || regionPos('Whisper Woods'));
+    case 'turret': return cb && nearestOf(cb.enemies.filter((x) => x.alive && x.type === 'spiker').map((x) => ({ x: x.x, z: x.z })));
+    case 'brute': return cb && nearestOf(cb.enemies.filter((x) => x.alive && x.type === 'brute').map((x) => ({ x: x.x, z: x.z })));
+  }
+  return null;
+}
+function updateGuides() {
+  const list = [];
+  if (state.inWorld && !game.inMini && game.isWorld) {
+    if (mapPin) list.push({ ...at2(mapPin.r, mapPin.c), color: '#ff5a5f', label: 'Pin', kind: 'pin' });
+    const q = pinnedQuest && !questsDone.has(pinnedQuest) && QUESTS.find((x) => x.id === pinnedQuest), t = q && questTarget(q.id);
+    if (t) list.push({ ...t, color: '#ffd23f', label: q.title, kind: 'quest' });
+    if (mapPin && Math.hypot(game.p.x - mapPin.c * 2, game.p.z - mapPin.r * 2) < 3) { mapPin = null; store.set('shape.mapPin', null); toast('You reached your pin', 'good', 1500); list.shift(); }
+  }
+  game.setGuides(list);
+  $('guide').hidden = !list.length;
+  const was = $('guide').childElementCount;
+  $('guide').innerHTML = list.map((g) => `<span style="--c:${g.color}">${g.kind === 'pin' ? '📍' : '📌'} ${esc(g.label)} · ${Math.round(Math.hypot(g.x - game.p.x, g.z - game.p.z))} m</span>`).join('');
+  if (was !== list.length) stackLeft();
+}
+setInterval(updateGuides, 400);
+// click the big map to drop a pin there (click it again to take it away)
+$('bigmapCv').addEventListener('click', (e) => {
+  const st = game.stage, cv = $('bigmapCv');
+  if (!st || !game.isWorld) return;
+  const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) * (cv.width / b.width), my = (e.clientY - b.top) * (cv.height / b.height);
+  const s = Math.min((cv.width - 60) / st.W, (cv.height - 60) / st.H), ox = (cv.width - st.W * s) / 2, oy = (cv.height - st.H * s) / 2;
+  const c = Math.floor((mx - ox) / s), r = Math.floor((my - oy) / s);
+  if (r < 0 || c < 0 || r >= st.H || c >= st.W) return;
+  if (mapPin && Math.hypot(mapPin.r - r, mapPin.c - c) < 4) { mapPin = null; toast('Pin removed', 'info', 1400); }
+  else { mapPin = { r, c }; toast('Pin dropped: follow the red arrow', 'info', 1600); }
+  sfx.click?.(); store.set('shape.mapPin', mapPin); updateGuides(); drawBigMap();
+});
 // ---------- maps ----------
 let mapPaused = false;
 function openMap() {
-  if (!state.inWorld || !game.combat || dlg) return;
+  if (!state.inWorld || !game.combat || blockDlg()) return;
   closeShop(); closeInv();
   if (!game.paused) { game.paused = true; mapPaused = true; for (const k in game.input) game.input[k] = false; }
   $('bigmap').hidden = false;
@@ -1344,7 +1406,7 @@ function openMap() {
 function drawBigMap() {
   $('mapTitle').textContent = game.inMini?.name || WORLD.name;
   const here = whereAmI(game);
-  $('mapWhere').innerHTML = here ? `📍 You are here: <b>${here}</b>` : '';
+  $('mapWhere').innerHTML = (here ? `📍 You are here: <b>${here}</b>` : '') + (game.isWorld ? ' · <small>Click the map to drop a pin</small>' : '');
   drawMap($('bigmapCv'), game, { whole: true });
 }
 function closeMap() {
@@ -1407,7 +1469,7 @@ function onBossDefeated({ gift }) {
 function onSkill() { /* the HUD shows the cooldown */ }
 
 // ---------- explore: the open world ----------
-// ---------- the outskirts: Shape Race, the Supermarket Sweep, the DIY Workshop ----------
+// ---------- the outskirts: Shape Race, the Mart Sweep, the DIY Workshop ----------
 const mini = new MiniGames(game, {
   onCount,
   onMini: (m) => {
@@ -1466,14 +1528,15 @@ game.ui.onMateDone = (name) => toast(`${name} reached the portal!`, 'good', 2000
 // ---------- Worlds: a board of every world to visit, with who's playing where ----------
 const placeOf = (def) => (def === CLIMB ? 'peak' : def === MARKET_INSIDE ? 'sweep' : def.id ? (def.mini === 'race' ? 'race-' + def.id : def.id) : def.name);
 const WORLDS = [
-  ...MISSIONS.map((m) => ({ id: m.world.id, kind: 'team', name: m.name, desc: m.desc, def: m.world, need: m.need, reward: m.reward, go: () => mini.startTrial(m.world) })),
-  { id: 'lava', kind: 'solo', name: 'Lava Leap', desc: 'An obstacle course of floating platforms over lava. Flags save your place.', def: LAVA_LEAP, tag: 'Obby', go: () => mini.startTrial(LAVA_LEAP) },
-  { id: 'sky', kind: 'solo', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
-  { id: 'rush', kind: 'solo', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
-  { id: 'peak', kind: 'solo', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
-  { id: 'sweep', kind: 'solo', name: 'Supermarket Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
-  ...COURSES.map((c) => ({ id: 'race-' + c.id, kind: 'race', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
+  ...MISSIONS.map((m) => ({ id: m.world.id, kind: 'team', diff: m.need.length > 3 ? 'hard' : 'normal', name: m.name, desc: m.desc, def: m.world, need: m.need, reward: m.reward, go: () => mini.startTrial(m.world) })),
+  { id: 'lava', kind: 'solo', diff: 'normal', name: 'Lava Leap', desc: 'An obstacle course of floating platforms over lava. Flags save your place.', def: LAVA_LEAP, tag: 'Obby', go: () => mini.startTrial(LAVA_LEAP) },
+  { id: 'sky', kind: 'solo', diff: 'easy', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
+  { id: 'rush', kind: 'solo', diff: 'hard', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
+  { id: 'peak', kind: 'solo', diff: 'hard', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
+  { id: 'sweep', kind: 'solo', diff: 'easy', name: 'Mart Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
+  ...COURSES.map((c, i) => ({ id: 'race-' + c.id, kind: 'race', diff: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard'][i] || 'normal', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
 ];
+for (const w of WORLDS) w.def.diff = w.diff; // the map keeps its difficulty wherever it is entered from
 let worldsTab = 'all', placeCounts = {}, myPlace = 'world';
 // Solo: the game is just for you. Multiplayer: anyone in the same game plays with you (team missions need it).
 let playMode = 'multi', soloRun = false;
@@ -1511,7 +1574,7 @@ function renderWorlds() {
   $('worldsList').innerHTML = list.map((w) => {
     const fits = w.kind !== 'team' || w.need.includes(me) || w.need.includes('any'), soloBlock = solo && w.kind === 'team';
     const needTxt = w.kind === 'team' ? w.need.map((s) => SHAPE_EMOJI[s]).join(' + ') : '';
-    const tags = [w.kind === 'team' ? `<span class="wtag team">👥 ${w.need.length} players: ${needTxt}</span>` : `<span class="wtag">${w.tag}</span>`,
+    const tags = [diffTag(w.diff), w.kind === 'team' ? `<span class="wtag team">👥 ${w.need.length} players: ${needTxt}</span>` : `<span class="wtag">${w.tag}</span>`,
       n(w.id) ? `<span class="wtag live">● ${n(w.id)} here now</span>` : '',
       ...everyone.filter((o) => o.place === w.id && isFriend(o.fid)).map((o) => `<span class="wtag friend">★ ${esc(o.name)}</span>`),
       done[w.id] ? `<span class="wtag done">✓ ${done[w.id]}×</span>` : '',
@@ -1521,7 +1584,7 @@ function renderWorlds() {
   }).join('');
 }
 function openWorlds() {
-  if (!state.inWorld || game.inMini || dlg) return;
+  if (!state.inWorld || game.inMini || blockDlg()) return;
   closeShop(); closeInv(); closeMap();
   if (!game.paused) { game.paused = true; worldsPaused = true; for (const k in game.input) game.input[k] = false; }
   $('worlds').hidden = false;
@@ -1544,21 +1607,55 @@ function setPlayMode(m) {
   if (m === 'multi' && !net.online) connect().then(() => { if (!$('worlds').hidden) renderWorlds(); });
 }
 // where you are, the time and the season, and what they do to your shape right now
-game.ui.onEnv = ({ region, clock, on }) => {
-  if (!state.inWorld || game.inMini) { $('quests').style.top = ''; return; }
+game.ui.onEnv = ({ region, clock, on, diff }) => {
+  if (!state.inWorld || game.inMini) { $('quests').style.top = ''; $('timebar').hidden = true; return; }
   $('where').hidden = false;
-  $('whereName').textContent = region;
-  $('whereTime').textContent = `${clock.phaseIcon} ${clock.phaseName} · ${clock.season.icon} ${clock.season.name}${region === 'Star Town' ? ' · always dark' : ''}`;
+  $('whereName').innerHTML = `${esc(region)}<small class="${diff}" title="Difficulty here: ${DIFFICULTY[diff]?.desc || ''}">${DIFFICULTY[diff]?.label || ''}</small>`;
+  $('whereTime').textContent = region === 'Star Town' ? '🌙 Always dark here' : '';
+  $('whereTime').hidden = region !== 'Star Town';
+  updateTimebar();
   const good = (t) => Object.values(t.mods).reduce((a, v) => a + v, 0) > 0;
   $('whereFx').innerHTML = on.map((t) => `<span class="${good(t) ? 'up' : 'down'}" title="${esc(t.text)}">${good(t) ? '▲' : '▼'} ${esc(t.text.split(':')[0])}</span>`).join('');
   $('where').title = on.length ? on.map((t) => t.text).join('\n') : 'Nothing special about this place and time for your shape';
-  // keep the quest list just below the location chip, whatever the screen size
+  stackLeft();
+};
+// keep the chip clear of the time bar, and the quest list just below the chip, whatever the screen size
+function stackLeft() {
+  if ($('where').hidden) return;
+  $('where').style.top = '';
+  const tb = $('timebar').getBoundingClientRect(), wr0 = $('where').getBoundingClientRect();
+  if (tb.height && tb.left < wr0.right && tb.right > wr0.left && tb.bottom + 6 > wr0.top) $('where').style.top = Math.round(tb.bottom + 6) + 'px';
   const r = $('where').getBoundingClientRect();
   if (r.height) $('quests').style.top = Math.round(r.bottom + 6) + 'px';
+}
+// houses you can go into: a room with the shape who lives there. Walk out of the door to leave.
+game.ui.onHouse = (door) => {
+  if (mini.busy || game.inMini || blockDlg()) return;
+  saveNow();
+  const def = houseInterior(door.shape, door.r, door.c);
+  game.enterMini(def);
+  mini.ui.onMini?.({ kind: 'house', text: `${def.name} · walk out of the door to leave` });
+  sfx.click?.();
 };
+game.ui.onHouseExit = () => {
+  if (dlg) closeDialog();
+  game.exitMini();
+  mini.ui.onMini?.(null);
+  toast('Back outside', 'info', 1200);
+};
+// the time and weather bar: clock, part of the day, season and weather (the open world shares one clock)
+function updateTimebar() {
+  const ck = game.sky?.clock, on = state.inWorld && !game.inMini && game.isWorld && state.screen === 'game' && ck?.weather;
+  $('timebar').hidden = !on;
+  if (!on) return;
+  const star = game.lv?.region === 'Star Town', w = ck.weather, wIcon = ck.night && w.id === 'clear' ? w.night : w.icon;
+  $('timebar').innerHTML = `<b>🕒 ${ck.clockText}</b><span>${star ? '🌙 Night (always)' : `${ck.phaseIcon} ${ck.phaseName}`}</span><span>${ck.season.icon} ${ck.season.name} · day ${ck.dayOfSeason}</span><span>${wIcon} ${w.name}</span>`;
+  $('timebar').title = 'A day lasts 10 minutes and the seasons change every 2 days. The weather changes a few times a day.';
+}
+setInterval(updateTimebar, 1000);
 // portals: one in every town. Step in to switch it on; from any active portal you can travel to the others.
 game.ui.onPortal = (shape, fresh) => {
-  if (!state.inWorld || game.inMini || dlg) return;
+  if (!state.inWorld || game.inMini || blockDlg()) return;
   const name = (s) => TOWNS[s].name, on = [...game.lv.portals], here = name(shape);
   convOpen(`${here} portal`, iconSVG(shape, SHAPE_INFO[shape].color));
   if (fresh) { sfx.unlock?.(); convSay([{ sys: `Portal activated: ${here}` }]); }
@@ -1713,7 +1810,7 @@ function setPlace(id) {
 {
   const enter = game.enterMini.bind(game), exit = game.exitMini.bind(game);
   // a solo game gets a place of its own, so nobody else turns up in it
-  game.enterMini = (def) => { enter(def); $('where').hidden = true; setPlace(soloRun ? 'solo-' + Math.random().toString(36).slice(2, 8) : placeOf(def)); };
+  game.enterMini = (def) => { enter(def); $('where').hidden = true; $('timebar').hidden = true; setPlace(soloRun ? 'solo-' + Math.random().toString(36).slice(2, 8) : placeOf(def)); };
   game.exitMini = () => { exit(); soloRun = false; setPlace('world'); };
 }
 
@@ -1837,7 +1934,7 @@ function renderExploreCard() {
   $('exploreTitle').textContent = sv ? `Continue as the ${lab}` : `Start as the ${lab}`;
   $('exploreSub').textContent = sv
     ? `${town} · Lv ${levelOf(xpOf(sv))} · Towns ${townsOf(sv)}/6 · Gems ${sv.gems?.length || 0}/${totalGems} · Badges ${badges.size}/${BADGES.length}`
-    : `Your story starts in ${town}. Six shape towns, races, a workshop and a supermarket · everyone online shares it`;
+    : `Your story starts in ${town}. Six shape towns, races, a workshop and a mart · everyone online shares it`;
   $('qpSub').textContent = sv ? `Continue as ${lab} · Lv ${levelOf(xpOf(sv))}` : `Start as ${lab} in ${town}`;
   $('resetWorld').hidden = !sv;
   $('resetWorld').textContent = `Start the ${lab}'s story over`;
@@ -1889,10 +1986,10 @@ function startExplore() {
       'Every shape has its own town, built entirely from that shape: Square Town, Circle Town, Triangle Town, Star Town, Penta Town and Gem Town. Walk over the bridges to visit them all.',
       phone ? 'Walk with the joystick and drag on the open screen to turn the camera. Talk to villagers with the Talk button.'
         : 'Walk with WASD or the arrow keys and move the mouse to turn the camera (right click locks the mouse, right click or Esc frees it; V switches to a 2D view, scroll the mouse wheel to zoom). Talk to villagers with E.',
-      'The outskirts have fun things to do: race other shapes at Shape Race, craft and repaint yourself at the DIY Workshop, and shop (or try the Supermarket Sweep) at the Shape Supermarket.',
+      'The outskirts have fun things to do: race other shapes at Shape Race, craft and repaint yourself at the DIY Workshop, and shop (or try the Mart Sweep) at the Shape Mart.',
       `Your skill is ${SKILLS[profile.shape].name}: press ${keyLabel('skill')} (or the Skill button). Grow it in your skill tree (Bag, Skills).`,
       `You start with the basics: ${keyLabel('jump')} to jump, hold ${keyLabel('run')} to run. As your explorer level goes up you learn more: double jump (level 2), slide and ground pound with ${keyLabel('crouch')} (3), high jump (4), rush (5), breaking rocks (6) and cutting trees (7).`,
-      `Towns are safe, but Bouncers, Spiky Stars and Block Brutes roam the Whisper Woods, the Misty Mountains and the Ember Fields. Click to fire your shape power (or ${keyLabel('fire')}, or Fire), ${keyLabel('reload')} recharges. The Titan waits behind the red gate.`,
+      `Towns are safe, but Bouncers, Spiky Stars and Block Brutes roam the Whisper Woods, the Misty Mountains and the Ember Fields. Click to fire your shape power (or ${keyLabel('fire')}, or Fire). Your energy charges back up by itself. The Titan waits behind the red gate.`,
       'You are a ' + SHAPE_INFO[profile.shape].label + ' for good, and this story is saved for this shape. Pick another shape in the menu to start (or continue) its own story.']);
   }
   saveNow();
@@ -1931,11 +2028,20 @@ function onCrown({ gems, total, time }) {
 // A conversation window: the speaker's face and name, speech bubbles that type out, and your replies.
 let dlg = null;
 const INFO_FACE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.6 7.6 8.4 1-6.2 5.7 1.7 8.3L16 21.5 8.5 25.6l1.7-8.3L4 11.6l8.4-1z" fill="#ffd23f" stroke="#b88a00" stroke-width="1.5"/></svg>';
-function convOpen(who, face = INFO_FACE) {
-  if (dlg) convStop();
-  dlg = { queue: [], choices: null, typing: null };
-  game.paused = true;
+// A conversation only holds you still while there are replies to pick; lines on their own let you keep walking.
+// A greeting (passive) pops up by itself when you walk up to a villager and closes when you walk away.
+const blockDlg = () => { if (dlg?.passive) closeDialog(); return !!dlg; };
+function setModal(on) {
+  $('dialog').classList.toggle('free', !on);
+  if (on === game.paused) return;
+  game.paused = on;
   for (const k in game.input) game.input[k] = false;
+}
+function convOpen(who, face = INFO_FACE, passive = null) {
+  if (dlg) convStop();
+  dlg = { queue: [], choices: null, typing: null, passive };
+  setModal(false);
+  $('dialog').classList.toggle('greet', !!passive);
   $('dlgWho').textContent = who;
   $('dlgFace').innerHTML = face;
   $('dlgLog').innerHTML = '';
@@ -1980,11 +2086,13 @@ function convFinishTyping() {
 function convActs() {
   if (!dlg) return;
   const acts = $('dlgActs');
-  if (dlg.typing || dlg.queue.length) { acts.innerHTML = '<button class="btn small" data-act="next">Next ▸</button>'; }
+  setModal(!!dlg.choices && !dlg.typing && !dlg.queue.length);
+  if (dlg.passive && !dlg.typing && !dlg.queue.length) acts.innerHTML = `<button class="btn small" data-act="talk">Talk (${keyLabel('nextShape')})</button>`;
+  else if (dlg.typing || dlg.queue.length) { acts.innerHTML = '<button class="btn small" data-act="next">Next ▸</button>'; }
   else if (dlg.choices) {
     acts.innerHTML = dlg.choices.map((c, i) => `<button class="choice" data-choice="${i}"><kbd>${i + 1}</kbd>${esc(c.label)}</button>`).join('');
   } else acts.innerHTML = '<button class="btn small" data-act="close">Close</button>';
-  acts.querySelector('button')?.focus({ preventScroll: true });
+  if (game.paused) acts.querySelector('button')?.focus({ preventScroll: true });
 }
 function convNext() {
   if (!dlg) return;
@@ -2007,8 +2115,7 @@ function closeDialog() {
   convStop();
   dlg = null;
   $('dialog').hidden = true;
-  game.paused = false;
-  for (const k in game.input) game.input[k] = false;
+  setModal(false);
   if (state.inWorld) { updateMarks(); checkRewards(); }
 }
 $('dlgActs').addEventListener('click', (e) => {
@@ -2016,6 +2123,7 @@ $('dlgActs').addEventListener('click', (e) => {
   if (!b) return;
   if (b.dataset.choice) convChoose(+b.dataset.choice);
   else if (b.dataset.act === 'close') closeDialog();
+  else if (b.dataset.act === 'talk') { const n = dlg.passive; closeDialog(); game.lv.near = n; game.interact(); }
   else convNext();
 });
 $('dlgLog').addEventListener('click', () => convNext());
@@ -2025,14 +2133,20 @@ addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   if (dlg && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeDialog(); return; }
   if (dlg && /^Digit[1-9]$/.test(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); convChoose(+e.code.slice(5) - 1); return; }
-  if (dlg && (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter')) {
+  // a greeting: the talk key starts the real conversation; everything else (walking) carries on
+  if (dlg?.passive) {
+    if (is('nextShape', e.code) || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); const n = dlg.passive; closeDialog(); game.lv.near = n; game.interact(); }
+    return;
+  }
+  const modal = game.paused;
+  if (dlg && (e.code === 'KeyE' || e.code === 'Enter' || (modal && e.code === 'Space'))) {
     e.preventDefault(); e.stopImmediatePropagation();
     if (dlg.choices && !dlg.typing && !dlg.queue.length) { if (e.code !== 'Space') document.activeElement?.closest?.('[data-choice]')?.click(); }
     else convNext();
     return;
   }
-  if (dlg) { e.stopImmediatePropagation(); return; }
-  if (is('nextShape', e.code) && state.inWorld && state.screen === 'game' && game.lv?.near) { e.stopImmediatePropagation(); game.interact(); }
+  if (dlg && modal) { e.stopImmediatePropagation(); return; }
+  if (is('nextShape', e.code) && state.inWorld && state.screen === 'game' && (game.lv?.near || game.lv?.action)) { e.stopImmediatePropagation(); game.interact(); }
 }, true);
 
 // ---------- errands: parcels and rescues, given in conversation ----------
@@ -2067,6 +2181,20 @@ function acceptErrand(e) {
   if (e.kind === 'team') game.setBuddy(e.npc);
   convSay([...e.accepted, { sys: e.kind === 'parcel' ? `You got ${e.item}` : `New errand: ${e.title}` }]);
   saveSoon();
+}
+// walking up to a villager: they say hello in the dialogue box without stopping you
+const greeted = new Map();
+function greetNear() {
+  const n = game.lv?.near;
+  if (dlg?.passive && dlg.passive !== n) closeDialog();
+  if (!n || dlg || !state.inWorld || game.paused || $('dialog').hidden === false) return;
+  if (performance.now() - (greeted.get(n.id) || -1e9) < 45000) return;
+  greeted.set(n.id, performance.now());
+  const first = !game.lv.talked.has(n.r + ',' + n.c), stuck = ERRANDS.find((e) => e.npc === n.id && e.kind !== 'team' && errandState(e.id).s < 3);
+  const ck = game.sky?.clock, hi = { night: 'Evening', sunrise: 'Good morning', morning: 'Good morning', noon: 'Good day', afternoon: 'Good afternoon', sunset: 'Good evening' }[ck?.phase] || 'Hello';
+  const line = stuck ? 'Oh! Please, can you help me?' : first ? `${hi}! I'm ${n.name}. Come and talk to me!` : [`${hi}, ${profile.name || 'friend'}!`, 'Oh, hi there!', 'Nice to see you again!'][Math.floor(Math.random() * 3)];
+  convOpen(n.name, iconSVG(n.look?.shape || 'cube', n.look?.color || '#ffb703'), n);
+  convSay([line]);
 }
 function talkTo(n) {
   convOpen(n.name, iconSVG(n.look?.shape || 'cube', n.look?.color || '#ffb703'));
@@ -2123,7 +2251,7 @@ function talkMenu(n, heard) {
   if (n.id === 'zoom') opts.push({ label: "Let's race!", go: () => raceMenu(n, heard) });
   if (n.id === 'penny') {
     opts.push({ label: 'I would like to shop.', go: () => { closeDialog(); openShop(); } });
-    opts.push({ label: 'Supermarket Sweep! (45 seconds)', go: () => { closeDialog(); mini.startSweep(); toast('Grab everything on the list!', 'good', 1800); } });
+    opts.push({ label: 'Mart Sweep! (45 seconds)', go: () => { closeDialog(); mini.startSweep(); toast('Grab everything on the list!', 'good', 1800); } });
   }
   if (n.id === 'peak') opts.push({ label: `Take me up Shape Peak!${game.combat?.stats.summits ? ` (climbed ${game.combat.stats.summits}×)` : ''}`, go: () => {
     convSay(['Shape Peak! One path spirals all the way up. Enemies on every ledge, gaps, spikes and rolling boulders. Flags keep your place if you fall.', 'Double jump to the floating islands for treasure. The golden star waits at the top. Good luck!']);
@@ -2204,7 +2332,6 @@ addEventListener('keydown', (e) => {
 
 // ---------- boot ----------
 renderAudio();
-renderDiff();
 renderKeysHint();
 renderExploreCard();
 renderProfile();

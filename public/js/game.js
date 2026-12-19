@@ -15,12 +15,12 @@ import { buildGear } from './gear3d.js';
 import { ERRANDS } from './errands.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
-import { Combat, buildGun } from './combat.js';
+import { Combat, buildGun, setDifficulty, getDifficulty, REGION_DIFF } from './combat.js';
 import { FX_SHAPES, solidGeo, ringGeo } from './fxshapes.js';
 import { Sky, discTex } from './sky.js';
 import { envMods, landAt } from './traits.js';
 import { is } from './controls.js';
-import { mats, buildMapScenery, buildShowroomScenery, Butterflies } from './world.js';
+import { mats, buildMapScenery, buildShowroomScenery, Butterflies, hash } from './world.js';
 import { PET } from './items.js';
 
 const HOLE_Y = 0.7;          // centre height of every gate hole
@@ -395,7 +395,6 @@ export class Game {
       const cb = this.combat;
       if (cb && this.mode === 'play' && !this.paused) {
         if (is('skill', e.code) && !e.repeat) cb.skill();
-        if (is('reload', e.code)) cb.reload();
         if (is('prevWeapon', e.code)) cb.cycleWeapon(-1);
         if (is('nextWeapon', e.code)) cb.cycleWeapon(1);
         if (is('potion', e.code) && !e.repeat) cb.quickPotion();
@@ -420,11 +419,12 @@ export class Game {
     };
     const playing = () => (this.mode === 'play' || this.mode === 'countdown') && !this.paused && this.stage;
     const locked = () => document.pointerLockElement === cv;
+    this.mouseLook = (() => { try { return localStorage.getItem('shape.mouselook') !== '0'; } catch { return true; } })();
     // third person: moving the mouse turns the camera; right click locks the mouse for full turns (right click or Esc frees it)
     cv.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'mouse') {
         setMouse(e);
-        if (this.third && playing() && (e.movementX || e.movementY)) this.turn(e.movementX, e.movementY);
+        if (this.third && playing() && (e.movementX || e.movementY) && (locked() || this.mouseLook || (e.buttons & 2))) this.turn(e.movementX, e.movementY);
         // 2D view: hold the right button and move to turn the view around you
         else if (!this.third && this.rdrag && playing() && (e.buttons & 2)) {
           this.rdrag.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
@@ -611,7 +611,7 @@ export class Game {
     }
     for (const id of sv.shrines || []) lv.shrines.add(String(id));
     for (const k of sv.talked || []) lv.talked.add(k);
-    lv.visited = new Set(sv.visited || [this.stage.regionAt(idx(this.p.z), idx(this.p.x))].filter(Boolean));
+    lv.visited = new Set((sv.visited || []).map((n) => n === 'Shape Supermarket' ? 'Shape Mart' : n).concat(sv.visited ? [] : [this.stage.regionAt(idx(this.p.z), idx(this.p.x))].filter(Boolean)));
     if (Number.isFinite(sv.x) && Number.isFinite(sv.z)) lv.region = this.stage.regionAt(idx(sv.z), idx(sv.x));
     lv.crown = !!sv.crown;
     lv.portals = new Set((sv.portals || []).filter((s) => SHAPE_INFO[s]));
@@ -630,6 +630,7 @@ export class Game {
     if (opts.home && home) { lv.check = { r: home[0], c: home[1] }; }
     else if (Number.isFinite(sv.x) && Number.isFinite(sv.z) && !this.isVoid(idx(sv.z), idx(sv.x))) { this.p.x = sv.x; this.p.z = sv.z; }
     this.buildPads();
+    this.buildDoors();
     this.buildPearls(sv.pearls || []);
     this.markFlag();
     this.combat.restore(sv);
@@ -640,12 +641,13 @@ export class Game {
     this.ui.onShape?.(this.shape);
   }
 
-  // A mini-game world (a race course, the inside of the supermarket). The open world is saved
+  // A mini-game world (a race course, the inside of the Mart). The open world is saved
   // and rebuilt when you come back out.
   enterMini(def) {
     if (!this.isWorld && !this.inMini) return;
     if (!this.inMini) this.worldSnap = this.getSave();
-    this.inMini = def;
+    this.inMini = def; this.leaving = false;
+    setDifficulty(def.diff || 'normal');
     this.yaw = def.yaw ?? 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = false; this.known = null;
     this.follower = null; this.buddy = null; this.npcMarks = {};
@@ -907,6 +909,10 @@ export class Game {
       bubble.position.y = 2;
       bubble.scale.set(1.2, 0.3, 1);
       grp.add(body, bubble);
+      if (n.elder) { // elders lean on a walking stick
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 6), new THREE.MeshStandardMaterial({ color: '#8a5a2b', roughness: 0.8 }));
+        stick.position.set(0.62, 0.75, 0.15); stick.rotation.z = -0.12; body.add(stick);
+      }
       grp.position.copy(at(n));
       grp.userData = { body, bubble, n };
       W.add(grp);
@@ -1147,10 +1153,39 @@ export class Game {
       }
       best = { ...a, r, c, score };
     }
+    if (this.isWorld) for (const d of this.doors || []) {
+      const dist = Math.hypot(d.x - p.x, d.z - p.z);
+      if (dist < 1.7 && (!best || dist < best.score)) best = { kind: 'house', ok: true, label: 'Go inside', door: d, score: dist };
+    }
     return best;
+  }
+  // some town houses have a door you can go through (about one in three)
+  buildDoors() {
+    const st = this.stage, D = { cube: 1.61, sphere: 1.66, prism: 1.62, star: 1.5, hex: 1.45, gem: 1.5 };
+    this.doors = [];
+    for (let r = 0; r < st.H; r++) for (let c = 0; c < st.W; c++) {
+      if (st.at(r, c) !== 'R' || st.at(r - 1, c) === 'R' || st.at(r, c - 1) === 'R') continue;
+      const shape = st.townShape(r, c), h = hash(r, c, 9);
+      if (!shape || Math.floor(h * 97) % 3) continue;
+      const a = Math.floor(h * 4) * Math.PI / 2, cx = c * CELL + CELL / 2, cz = r * CELL + CELL / 2;
+      const x = cx + Math.sin(a) * (D[shape] + 0.9), z = cz + Math.cos(a) * (D[shape] + 0.9);
+      if (!',.'.includes(st.at(idx(z), idx(x)))) continue; // the door must open onto the street
+      this.doors.push({ r, c, x, z, shape });
+      // a welcome mat and a lamp mark a door you can go through
+      const mat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.7), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#c98a00', emissiveIntensity: 0.4 }));
+      mat.position.set(cx + Math.sin(a) * (D[shape] + 0.45), 0.03, cz + Math.cos(a) * (D[shape] + 0.45)); mat.rotation.y = a;
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshStandardMaterial({ color: '#fff1a8', emissive: '#ffd23f', emissiveIntensity: 1.6 }));
+      lamp.position.set(cx + Math.sin(a) * (D[shape] + 0.1) + Math.cos(a) * 0.6, 1.75, cz + Math.cos(a) * (D[shape] + 0.1) - Math.sin(a) * 0.6);
+      this.world.add(mat, lamp);
+    }
+  }
+  updateHouse() {
+    if (this.inMini?.mini !== 'house' || this.leaving) return;
+    if (idx(this.p.z) >= this.stage.H - 1) { this.leaving = true; this.ui.onHouseExit?.(); }
   }
   doAction(a) {
     if (!a.ok) { this.msg(a.why, 'bad'); sfx.dry?.(); return; }
+    if (a.kind === 'house') { this.ui.onHouse?.(a.door); return; }
     if (a.kind === 'bridge') {
       const cb = this.combat, kind = cb.bag.log ? 'log' : 'stone';
       if (!this.addBridge(a.r, a.c)) return;
@@ -1335,11 +1370,15 @@ export class Game {
   // ---------- villagers (errands) ----------
   npc(id) { return this.stage?.npcs.find((n) => n.id === id); }
   // lock the mouse to the game (it turns the camera) or free it again
+  // L: on = the mouse is locked to the game and turns the camera; off = a free cursor that leaves the camera alone
   toggleMouseLock() {
     const cv = this.renderer.domElement;
-    if (document.pointerLockElement === cv) { document.exitPointerLock(); this.msg('Mouse free (L to lock it again)', 'info'); return; }
     if (!this.third) { this.msg('Mouse lock works in the 3D view (V switches view)', 'info'); return; }
-    try { cv.requestPointerLock()?.catch?.(() => {}); this.msg('Mouse locked: move it to look around (L or Esc frees it)', 'info'); } catch { /* not allowed here */ }
+    this.mouseLook = !this.mouseLook;
+    try { localStorage.setItem('shape.mouselook', this.mouseLook ? '1' : '0'); } catch { /* no storage */ }
+    if (!this.mouseLook) { if (document.pointerLockElement === cv) document.exitPointerLock(); this.msg('Mouse lock OFF: free cursor, the camera stays still (L turns it on)', 'info'); return; }
+    try { cv.requestPointerLock()?.catch?.(() => {}); } catch { /* not allowed here */ }
+    this.msg('Mouse lock ON: move the mouse to look around (L turns it off)', 'info');
   }
   moveNpc(id, [r, c]) {
     const n = this.npc(id);
@@ -1747,12 +1786,14 @@ export class Game {
     const r = idx(this.p.z), c = idx(this.p.x), ck = this.sky.clock, region = this.stage.regionAt(r, c);
     const ctx = { season: ck.season.id, night: this.sky.darkness > 0.5, land: landAt(region, this.stage.at(r, c)) };
     const { mods, on } = envMods(this.shape, ctx);
+    const diff = REGION_DIFF[region || 'The Meadows'] || 'normal';
+    if (diff !== getDifficulty()) { setDifficulty(diff); this.combat.applyDifficulty(); }
     this.envView = mods.view || 0;
-    const sig = JSON.stringify([ctx, region, ck.phase]);
+    const sig = JSON.stringify([ctx, region, ck.phase, ck.weather?.id]);
     if (sig === this.envSig) return;
     this.envSig = sig;
     this.combat.env = mods; this.combat.recalc();
-    this.ui.onEnv?.({ region: region || 'The Meadows', clock: ck, dark: ctx.night, on, land: ctx.land });
+    this.ui.onEnv?.({ region: region || 'The Meadows', clock: ck, dark: ctx.night, on, land: ctx.land, diff });
   }
 
   // ---------- game platforms: every town has a Solo pad and a Multiplayer pad by its spawn ----------
@@ -1869,7 +1910,39 @@ export class Game {
     this.world.add(grp);
     return { kind, shape, x, z, grp, glow, top, inside: false };
   }
+  // ---------- guides: a pinned quest and a map pin. An arrow by your feet points the way, a beam marks the spot ----------
+  setGuides(list) { this.guides = list; }
+  updateGuides(dt, now) {
+    this.updateHouse();
+    const list = this.isWorld ? this.guides || [] : [];
+    this.guideObjs ||= [];
+    while (this.guideObjs.length < list.length) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0.55); sh.lineTo(0.42, 0); sh.lineTo(0.16, 0.06); sh.lineTo(0.16, -0.4); sh.lineTo(-0.16, -0.4); sh.lineTo(-0.16, 0.06); sh.lineTo(-0.42, 0); sh.closePath();
+      const arrow = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide }));
+      arrow.renderOrder = 5;
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+      beam.position.y = 20;
+      this.scene.add(arrow, beam);
+      this.guideObjs.push({ arrow, beam });
+    }
+    const p = this.p;
+    this.guideObjs.forEach((o, i) => {
+      const gd = list[i];
+      o.arrow.visible = o.beam.visible = !!gd;
+      if (!gd) return;
+      o.arrow.material.color.set(gd.color); o.beam.material.color.set(gd.color);
+      const dx = gd.x - p.x, dz = gd.z - p.z, d = Math.hypot(dx, dz), near = d < 2.5;
+      o.arrow.visible = !near;
+      const ring = 1.7 + i * 0.55 + Math.sin(now * 4) * 0.12;
+      o.arrow.position.set(p.x + (dx / (d || 1)) * ring, Math.max(0, p.y) + 0.12 + i * 0.02, p.z + (dz / (d || 1)) * ring);
+      o.arrow.rotation.y = Math.atan2(-dx, -dz);
+      o.beam.position.set(gd.x, 20, gd.z);
+      o.beam.material.opacity = (near ? 0.12 : 0.28) * (0.8 + Math.sin(now * 3 + i) * 0.2);
+    });
+  }
   updatePads(dt, now) {
+    this.updateGuides(dt, now);
     this.updatePearls(now);
     const p = this.p;
     for (const pd of this.pads) {
@@ -2113,7 +2186,7 @@ export class Game {
         this.t += dt;
         if (this.isWorld && !this.paused) this.lv.playTime += dt;
         this.step(dt);
-        if (this.pads) this.updatePads(dt, now);
+        if (this.pads) this.updatePads(dt, now); else this.updateGuides(dt, now);
         if ((this.isWorld || this.inMini) && this.mode === 'play') this.onTick?.(dt);
       }
       this.animateLevel(dt);

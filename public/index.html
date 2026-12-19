@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Shapetown</title>
-<meta name="claude:search" content="Shapetown is a small open-world 3D adventure. Pick your shape and colour and start in your own town: Square, Circle, Triangle, Star, Penta or Gem Town, each built entirely from its shape. Visit the other towns, race shapes at Shape Race, craft and repaint at the DIY Workshop, shop or do the Supermarket Sweep, and fight enemies in the wild. Every shape keeps its own save. Everyone online shares the world with chat, plus team and competition races.">
+<meta name="claude:search" content="Shapetown is a small open-world 3D adventure. Pick your shape and colour and start in your own town: Square, Circle, Triangle, Star, Penta or Gem Town, each built entirely from its shape. Visit the other towns, race shapes at Shape Race, craft and repaint at the DIY Workshop, shop or do the Mart Sweep, and fight enemies in the wild. Every shape keeps its own save. Everyone online shares the world with chat, plus team and competition races.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1f7fb0">
 <link rel="manifest" href="manifest.webmanifest">
@@ -54,7 +54,6 @@
   <div class="card modes">
     <div class="sheethead"><h2>Play</h2><button class="btn small sheetdone" data-sheet="">Done</button></div>
     <button class="mode explore" data-mode="explore"><b id="exploreTitle">Play Shapetown</b><span id="exploreSub">Six shape towns and their outskirts · everyone online shares it</span></button>
-    <div class="diffrow"><span class="lbl">Difficulty</span><div class="seg" id="diffMenu"></div></div>
     <button class="linkbtn" id="resetWorld" hidden>Start a new adventure</button>
     <button class="mode" data-mode="team"><b>Team</b><span>Red vs Blue · teammates share doors, crates and gems</span></button>
     <button class="mode" data-mode="race"><b>Competition</b><span>Everyone races to the exit portal</span></button>
@@ -140,7 +139,8 @@
   <button class="btn" id="talkBtn" hidden>Talk (E)</button>
   <button class="btn alt small" id="shopBtn" hidden>Shop (B)</button>
   <button class="btn small" id="worldsBtn" hidden title="Worlds (O)">🌐 Worlds</button>
-  <div id="where" hidden><b id="whereName">Shapetown</b><span id="whereTime"></span><div id="whereFx"></div></div>
+  <div id="timebar" hidden></div>
+<div id="where" hidden><b id="whereName">Shapetown</b><span id="whereTime"></span><div id="whereFx"></div><div id="guide" hidden></div></div>
   <div id="quests" hidden></div>
   <canvas id="minimap" width="300" height="300" hidden title="World map (Tab)"></canvas>
   <div id="bossbar" hidden><b id="bossName">Titan</b><small id="bossPhase"></small><div class="bar"><i id="bossFill"></i></div><span id="bossHp"></span></div>
@@ -186,9 +186,6 @@
 <div id="settings" class="overlay" hidden>
   <div class="card">
     <div class="bar"><h2>Controls &amp; settings</h2><button class="btn small" id="setClose">Done</button></div>
-    <h3>Difficulty <small>(Shapetown)</small></h3>
-    <div class="seg" id="diffSet"></div>
-    <p class="sub" id="diffDesc"></p>
     <h3>Camera</h3>
     <div class="seg" id="viewSet"></div>
     <p class="sub" id="viewDesc"></p>
@@ -209,7 +206,7 @@
 </div>
 <div id="shop" class="overlay" hidden>
   <div class="card">
-    <h2>Shape Supermarket</h2>
+    <h2>Shape Mart</h2>
     <p class="sub">You have <b id="shopMoney">$0</b> · earn more from enemies, chests and quests</p>
     <div class="seg tabs2" id="shopTabs"></div>
     <div id="shopList"></div>

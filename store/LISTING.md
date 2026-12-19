@@ -27,7 +27,7 @@ Everything the Play Console asks for, in the order it asks.
 > Square Town, Circle Town, Triangle Town, Star Town, Penta Town and Gem Town, each built entirely out of its shape: dome houses and ball trees in Circle Town, A-frames in Triangle Town, crystal spires in Gem Town. Explore one big open world between them, and switch on each town's portal to travel between towns in a blink.
 >
 > DAY, NIGHT AND FOUR SEASONS
-> Watch the sun rise and set, and the seasons turn: spring petals, summer sun, autumn leaves and winter snow with frozen ponds. Star Town is always night, and a Star glows in the dark. Villagers stroll around town and chat about the weather.
+> Watch the sun rise and set, and the seasons turn: spring petals, summer sun, autumn leaves and winter snow with frozen ponds. Star Town is always night, and a Star glows in the dark. Rain, snow, blossom breezes and windy leaves come and go. Villagers stroll around town, say hello as you pass and chat about the weather, every town has a wise elder, and some houses open their doors to visitors. Pin a quest or drop a pin on the map and an arrow shows the way.
 >
 > YOU ARE YOUR SHAPE
 > Play the Cube, Ball, Prism, Star, Penta or Gem. Each has its own nature, signature skill and skill tree, plus strengths and weaknesses that change with the season, the time of day and the land: the Ball floats on water, the Cube pushes crates, the Gem blinks across pits, the Penta raises a shield and the Prism fires a spike burst. Every shape keeps its own save, so you can live six different stories.
@@ -35,12 +35,12 @@ Everything the Play Console asks for, in the order it asks.
 > THE OUTSKIRTS
 > Every town is laid out its own way: a grid city, ring roads round a lake, a pyramid, a star plaza, a honeycomb, a crystal mine.
 >
-> Race other shapes on six sky courses, each shaped like a shape: hedge chicanes, ponds, dunes, spikes, gaps and rolling boulders. Craft armour and bombs from logs and stones, or get repainted, at the DIY Workshop. Shop for gear at the Shape Supermarket, or beat the clock in the Supermarket Sweep.
+> Race other shapes on six sky courses, each shaped like a shape: hedge chicanes, ponds, dunes, spikes, gaps and rolling boulders. Craft armour and bombs from logs and stones, or get repainted, at the DIY Workshop. Shop for gear at the Shape Mart, or beat the clock in the Mart Sweep.
 >
 > Climb Shape Peak: a spiral mountain path with enemies on every ledge, gaps, spikes, rolling boulders and treasure on floating islands.
 >
 > WORLDS
-> Open the Worlds board to jump into more maps: Lava Leap (an obstacle course over lava), Sky Treasure (a gem hunt on floating islands), Shape Rush (an arena battle), Shape Peak, the Supermarket Sweep and all six race courses.
+> Open the Worlds board to jump into more maps: Lava Leap (an obstacle course over lava), Sky Treasure (a gem hunt on floating islands), Shape Rush (an arena battle), Shape Peak, the Mart Sweep and all six race courses.
 >
 > PLAY TOGETHER
 > See and chat with other players in Shapetown, and take on team missions that need the right mix of shapes: one Circle and one Square, two Circles and a Star, a Gem, a Square and a Triangle, or one of every shape. Each player opens the way for another, then everyone stands on their pads at once to open the golden gate.
@@ -54,7 +54,7 @@ Everything the Play Console asks for, in the order it asks.
 > Level up to learn new moves: double jump, slide, high jump, rush, break rocks and chop trees. Battle shape enemies (Bouncers, Spiky Stars and Block Brutes) with shape powers: cube bolts, prism bursts, star streams and gem lances, and see your hats, armour and boots on your character.
 >
 > PLAY YOUR WAY
-> Third-person or top-down view, zoom, easy/normal/hard difficulty, graphics settings for smooth play and fully customisable controls. Touch controls are built for phones.
+> Third-person or top-down view, zoom, difficulty that grows from easy towns to hard wilds, graphics settings for smooth play and fully customisable controls. Touch controls are built for phones.
 >
 > No ads, no accounts, no data collected. Online play can be switched off in Settings.
 
