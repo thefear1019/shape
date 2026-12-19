@@ -827,3 +827,7 @@ button:focus:not(:focus-visible){outline:none}
 #dialog.npc .convacts .btn{box-shadow:0 6px 16px rgba(0,0,0,.3)}
 #dialog.npc .convacts .choice{width:100%;padding:7px 12px;font-size:14px;border-radius:12px;background:rgba(255,255,255,.95);box-shadow:0 4px 12px rgba(0,0,0,.25)}
 #dialog.npc[hidden]{display:none}
+/* the floating Talk and Next buttons are see-through so the villager stays in view */
+#talkBtn.float,#dialog.npc .convacts .btn{background:rgba(255,90,95,.45);box-shadow:0 0 0 2px rgba(255,255,255,.55) inset;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);text-shadow:0 1px 3px rgba(0,0,0,.45)}
+#talkBtn.float:hover,#dialog.npc .convacts .btn:hover{background:rgba(255,90,95,.65)}
+#dialog.npc .convacts .choice{background:rgba(255,255,255,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}

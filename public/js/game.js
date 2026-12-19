@@ -218,7 +218,7 @@ function speechSprite(text, color = '#ffd23f') {
     shown.forEach((l, i) => g.fillText(l, W / 2 + 6, 24 + i * 38, lw - 50));
   });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  const k = 3.4 / W; s.scale.set(W * k, H * k, 1); s.center.set(0.5, 0);
+  const k = 4.2 / W; s.scale.set(W * k, H * k, 1); s.center.set(0.5, 0); // a bit bigger, easy to read
   s.renderOrder = 11;
   return s;
 }
