@@ -7,7 +7,7 @@ import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
 import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
-import { drawMap } from './minimap.js';
+import { drawMap, whereAmI } from './minimap.js';
 import { DressingRoom } from './dressing.js';
 import { ERRANDS, ERRAND, stepOf } from './errands.js';
 import { ACTIONS, is, keysFor, keyName, keyLabel, setBind, clearBind, resetBinds, RESERVED, slots } from './controls.js';
@@ -594,7 +594,7 @@ function checkRewards() {
   for (const b of BADGES) if (b.w && b.w(sv)) award(b.id);
 }
 
-const earned = (pt) => pt.how.replace(/^Win/, 'You won').replace(/^Finish/, 'You finished').replace(/^Visit/, 'You visited').replace(/^Defeat/, 'You defeated');
+const earned = (pt) => pt.how.replace(/^Win/, 'You won').replace(/^Finish/, 'You finished').replace(/^Visit/, 'You visited').replace(/^Defeat/, 'You defeated').replace(/^Climb/, 'You climbed');
 // a new pet: it comes along straight away
 function checkPets(sv) {
   const cb = game.combat;
@@ -621,6 +621,7 @@ const BADGES = [
   { id: 'townall', name: 'Globetrotter', desc: 'Visit all six towns', w: (s) => townsOf(s) >= 6 },
   { id: 'racewin', name: 'Speed demon', desc: 'Win a Shape Race', w: (s) => (s.stats?.wins || 0) >= 1 },
   { id: 'cups3', title: 'Cup collector', desc: 'Win 3 different race courses', goal: 3, p: (s) => Object.values(s.stats.courses || {}).filter((c) => c.won).length, reward: 600, hint: 'Zoom at the Shape Race has six courses, each shaped like a shape. Every win also earns that course\'s pet.' },
+  { id: 'summit', title: 'King of the hill', desc: 'Climb to the top of Shape Peak', goal: 1, p: (s) => s.stats.summits || 0, reward: 500, hint: 'Talk to Peak in the Misty Mountains. Follow the path as it spirals up; flags keep your place. Double jump onto the floating islands for treasure.' },
   { id: 'pet', title: 'Best friends', desc: 'Earn a pet', goal: 1, p: (s) => (s.stats.pets || []).length, reward: 200, hint: 'Win a race course, finish 3 Supermarket Sweeps or visit all six towns. Pets are in your Bag (P).' },
   { id: 'sweep', name: 'Super shopper', desc: 'Finish a Supermarket Sweep', w: (s) => (s.stats?.sweeps || 0) >= 1 },
   { id: 'craft', name: 'Handy', desc: 'Craft something at the DIY Workshop', w: (s) => (s.stats?.crafts || 0) >= 1 },
@@ -679,6 +680,8 @@ function banner(top, main, cls = '') {
 
 // a gem flies from where you picked it up into the gem counter
 function onGem({ combo, at }) {
+  // on Shape Peak gems are worth money (they don't count towards Shapetown's gems)
+  if (game.inMini?.mini === 'climb' && game.combat) { game.combat.money += 25; bumpMoney(); floater('+$25', at, 'combo c1'); sfx.coin?.(); return; }
   const box = $('hGems').closest('.pill'), r = box.getBoundingClientRect();
   const el = document.createElement('span');
   el.className = 'ico gem-ico flygem';
@@ -1309,6 +1312,12 @@ function openMap() {
   closeShop(); closeInv();
   if (!game.paused) { game.paused = true; mapPaused = true; for (const k in game.input) game.input[k] = false; }
   $('bigmap').hidden = false;
+  drawBigMap();
+}
+function drawBigMap() {
+  $('mapTitle').textContent = game.inMini?.name || WORLD.name;
+  const here = whereAmI(game);
+  $('mapWhere').innerHTML = here ? `📍 You are here: <b>${here}</b>` : '';
   drawMap($('bigmapCv'), game, { whole: true });
 }
 function closeMap() {
@@ -1333,6 +1342,7 @@ addEventListener('keydown', (e) => {
 }, true);
 (function mapLoop() {
   if (state.inWorld && !$('minimap').hidden && state.screen === 'game') drawMap($('minimap'), game, { range: 30 });
+  if (state.inWorld && !$('bigmap').hidden) drawBigMap(); // keeps your marker pulsing
   setTimeout(() => requestAnimationFrame(mapLoop), 120);
 })();
 
@@ -1374,9 +1384,9 @@ const mini = new MiniGames(game, {
   onMini: (m) => {
     const el = $('mini'); el.hidden = !m;
     if (m) { el.textContent = m.text; el.className = m.kind; }
-    document.body.classList.toggle('inmini', !!m);
+    document.body.classList.toggle('inmini', !!m && !game.combat); // Shape Peak keeps your weapons
     $('hStage').textContent = (m && game.inMini?.name) || WORLD.name;
-    if (m) { $('talkBtn').hidden = true; closeInv(); closeMap(); }
+    if (m && !game.combat) { $('talkBtn').hidden = true; closeInv(); closeMap(); } // races and the sweep: no bag or map
   },
   onRaceEnd: (res, course) => {
     const cb = game.combat;
@@ -1393,6 +1403,18 @@ const mini = new MiniGames(game, {
     cb.money += pay; bumpMoney();
     if (res.place === 1) game.celebrate(100);
     banner(res.place === 1 ? `Gold cup: ${course.name}!` : `${ordinal(res.place)} place · ${course.name}`, `${time.toFixed(2)}s · +$${pay}${!best || time < best ? ' · New best!' : ''}`, 'quest');
+    saveSoon(); checkRewards();
+  },
+  onClimbEnd: ({ summit, time, high }) => {
+    const cb = game.combat, mmss = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
+    cb.stats.peakHigh = Math.max(cb.stats.peakHigh || 0, high);
+    if (!summit) { toast(`Back in Shapetown. You climbed ${high}% of Shape Peak`, 'info', 2600); saveSoon(); checkRewards(); return; }
+    const first = !cb.stats.summits, best = cb.stats.peakBest;
+    cb.stats.summits = (cb.stats.summits || 0) + 1;
+    if (!best || time < best) cb.stats.peakBest = Math.round(time);
+    const pay = first ? 1000 : 300;
+    cb.money += pay; bumpMoney();
+    banner(first ? 'You conquered Shape Peak!' : 'Top of Shape Peak again!', `${mmss} · +$${pay}${best && time < best ? ' · New best!' : ''}`, 'quest');
     saveSoon(); checkRewards();
   },
   onSweepEnd: ({ got, total, left }) => {
@@ -1770,6 +1792,10 @@ function talkMenu(n, heard) {
     opts.push({ label: 'I would like to shop.', go: () => { closeDialog(); openShop(); } });
     opts.push({ label: 'Supermarket Sweep! (45 seconds)', go: () => { closeDialog(); mini.startSweep(); toast('Grab everything on the list!', 'good', 1800); } });
   }
+  if (n.id === 'peak') opts.push({ label: `Take me up Shape Peak!${game.combat?.stats.summits ? ` (climbed ${game.combat.stats.summits}×)` : ''}`, go: () => {
+    convSay(['Shape Peak! One path spirals all the way up. Enemies on every ledge, gaps, spikes and rolling boulders. Flags keep your place if you fall.', 'Double jump to the floating islands for treasure. The golden star waits at the top. Good luck!']);
+    convAsk([{ label: "I'm ready. Let's climb!", go: () => { closeDialog(); mini.startClimb(); } }, { label: 'Maybe later.', go: () => talkMenu(n, heard) }]);
+  } });
   if (n.id === 'tinker') opts.push({ label: 'Can you craft something for me?', go: () => craftMenu(n, heard) });
   if (n.id === 'dabble') opts.push({ label: 'Paint me a new look!', go: () => paintMenu(n, heard) });
   // friends you can team up with: they follow you and use their shape's talent

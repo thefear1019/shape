@@ -229,20 +229,30 @@ export function parseMap(d, index) {
   for (const dr of st.doors) { const b = nearest(st.buttons, dr); dr.link = b ? b.r + ',' + b.c : null; dr.kind = 'D'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
   for (const dr of st.holds) { const p = nearest(st.plates, dr); dr.link = p ? p.r + ',' + p.c : null; dr.kind = 'H'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
   // ground height: raised terrain, and things standing on it (a gem between two high cells is up there too)
-  const raw = (r, c) => HEIGHT[at(r, c)] || 0;
+  const lvl = d.levels, step = d.step || 0.8;
+  const raw = lvl ? (r, c) => (lvl[r]?.[c] || 0) * step || HEIGHT[at(r, c)] || 0 : (r, c) => HEIGHT[at(r, c)] || 0;
   const hs = new Map();
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     let h = raw(r, c);
-    if (!h && !TERRAIN.has(at(r, c))) {
+    if (!h && !lvl && !TERRAIN.has(at(r, c))) {
       const a = raw(r, c - 1), b = raw(r, c + 1), u = raw(r - 1, c), v = raw(r + 1, c);
       h = a && a === b ? a : u && u === v ? u : 0;
     }
     if (h) hs.set(r * 4096 + c, h);
   }
   st.height = (r, c) => hs.get(r * 4096 + c) || 0;
+  // a boulder rolls only along ground at its own height
+  if (lvl) for (const mv of st.movers) {
+    const [dr, dc] = mv.axis === 'x' ? [0, 1] : [1, 0], h0 = st.height(mv.r, mv.c);
+    const ok = (k) => roll(at(mv.r + dr * k, mv.c + dc * k)) && st.height(mv.r + dr * k, mv.c + dc * k) === h0;
+    let a = 0, b = 0;
+    while (ok(-(a + 1))) a++;
+    while (ok(b + 1)) b++;
+    mv.from = -a; mv.to = b;
+  }
   st.regionInfo = (r, c) => d.regions?.find((g) => r >= g.r0 && r <= g.r1 && c >= g.c0 && c <= g.c1) || null;
   st.regionAt = (r, c) => st.regionInfo(r, c)?.name || null;
-  st.tintAt = (r, c) => d.tint || st.regionInfo(r, c)?.tint || null; // ground colour of a town or a race course
+  st.tintAt = (r, c) => d.tintAt?.(r, c) || d.tint || st.regionInfo(r, c)?.tint || null; // ground colour of a town, a race course or a mountain
   st.townShape = (r, c) => { const g = st.regionInfo(r, c); return g?.kind === 'town' ? g.shape : null; };
   return st;
 }
@@ -324,7 +334,7 @@ const AREA_FOLK = {
   },
   'Misty Mountains': {
     '21,16': { id: 'rocky', name: 'Rocky', shape: 'cube', color: '#9aa6b2', buddy: true, lines: ["Rocky's the name, smashing rocks is my game!", "Team up with me and I'll break boulders and cracked walls for you.", "Can't cross the river? Build a bridge with logs or stones: stand at the water and press E."] },
-    '12,6': { id: 'peak', name: 'Peak', lines: ["The plateau up there needs a double jump. Level up!", "The old tunnel north of the river leads into the mountain. A rockfall blocks it."] },
+    '12,6': { id: 'peak', name: 'Peak', lines: ["The plateau up there needs a double jump. Level up!", "The old tunnel north of the river leads into the mountain. A rockfall blocks it.", "And if you want a real climb, ask me about Shape Peak!"] },
     '10,12': { id: 'pip', name: 'Pip', lines: ['Thanks for walking me home! I\'ll practise my jumps.'] },
   },
   'Ember Fields': {
@@ -681,4 +691,111 @@ export const MARKET_INSIDE = (() => {
   for (let c = 21; c <= 25; c++) g[20][c] = 'j';
   g[21][15] = 'S';
   return { name: 'Shape Supermarket', seed: 360, map: g.map((r) => r.join('')), npcs: {}, regions: [], mini: 'sweep' };
+})();
+
+
+// Shape Peak: a mountain you climb. One path spirals up around it, ring after ring, with stairs,
+// gaps, spikes, rolling boulders, stepping stones and enemies on the ledges, and treasure on
+// floating islands for those who dare. Falling means starting again from the last flag.
+export const PEAK_LEGS = ['Base Camp', 'Windy Ledges', 'Spike Ridge', 'Cloud Steps', 'The Summit'];
+export const CLIMB = (() => {
+  const N = 53, C = 26, h0 = 20;
+  const g = Array.from({ length: N }, () => Array(N).fill(' '));
+  const lv = Array.from({ length: N }, () => Array(N).fill(0));
+  // the path: a square spiral, legs getting shorter by 4 every two legs
+  const legs = [];
+  let r = C + h0, c = C - h0, len = 2 * h0, dir = 0, S = 0;
+  const D = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+  for (let i = 0; len >= 4; i++) {
+    const [dr, dc] = D[dir];
+    legs.push({ i, r0: r, c0: c, dr, dc, len, s0: S, ring: Math.floor((i + 1) / 4) });
+    r += dr * len; c += dc * len; S += len; dir = (dir + 1) % 4;
+    if (i >= 2 && i % 2 === 0) len -= 4;
+  }
+  // every cell near the path belongs to the nearest leg (ties: the inner, higher one)
+  const own = Array.from({ length: N }, () => Array(N).fill(null));
+  for (let rr = 0; rr < N; rr++) for (let cc = 0; cc < N; cc++) {
+    let best = null;
+    for (const L of legs) {
+      const t = Math.max(0, Math.min(L.len, (rr - L.r0) * L.dr + (cc - L.c0) * L.dc));
+      const pr = L.r0 + L.dr * t, pc = L.c0 + L.dc * t, d = Math.max(Math.abs(rr - pr), Math.abs(cc - pc));
+      if (d <= 2 && (!best || d < best.d || (d === best.d && L.i > best.L.i))) best = { L, d, t, across: (rr - pr) * -L.dc + (cc - pc) * L.dr };
+    }
+    if (best) own[rr][cc] = best;
+  }
+  // the height along the path: stairs, flat stretches for the hazards, and a double-height step
+  const HAZ = ['gap', 'spikes', 'boulder', 'stones', 'gap2', 'double', 'spikes', 'stones', 'boulder', 'gap2', 'double', 'spikes', 'stones'];
+  const levelAt = [];
+  let L0 = 0;
+  for (const L of legs) {
+    L.base = levelAt.length;
+    for (let t = 0; t <= L.len; t++) {
+      const f = t / L.len;
+      let up = 0;
+      if (f > 0.12 && f < 0.42 && t % 6 === 0) up = 1; // stairs
+      if (f >= 0.75 && f < 0.97 && t % 6 === 0) up = 1;
+      if (HAZ[L.i % HAZ.length] === 'double' && t === Math.round(L.len * 0.6)) up = 2; // needs a double jump
+      L0 += up;
+      levelAt.push(L0);
+    }
+    L.top = L0;
+  }
+  const lvAt = (L, t) => levelAt[L.base + Math.max(0, Math.min(L.len, Math.round(t)))];
+  for (let rr = 0; rr < N; rr++) for (let cc = 0; cc < N; cc++) {
+    const o = own[rr][cc];
+    if (!o) continue;
+    g[rr][cc] = '.';
+    lv[rr][cc] = lvAt(o.L, o.t);
+  }
+  const top = L0 + 1;
+  // the summit: a plateau in the middle
+  for (let rr = C - 3; rr <= C + 3; rr++) for (let cc = C - 3; cc <= C + 3; cc++) { g[rr][cc] = '.'; lv[rr][cc] = top; }
+  const cell = (L, t, across = 0) => [Math.round(L.r0 + L.dr * t - L.dc * across), Math.round(L.c0 + L.dc * t + L.dr * across)];
+  const put = (L, t, across, ch) => { const [rr, cc] = cell(L, t, across); if (own[rr]?.[cc]?.L === L) g[rr][cc] = ch; };
+  const pickups = [];
+  for (const L of legs) {
+    const hz = HAZ[L.i % HAZ.length], a = Math.round(L.len * 0.48), b = Math.round(L.len * 0.72), mid = Math.round((a + b) / 2);
+    if (L.i > 0) put(L, 1, 0, 'C'); // a flag at the start of every leg
+    if (hz === 'gap' || hz === 'gap2') for (let k = 0; k < (hz === 'gap2' && L.ring > 0 ? 2 : 1); k++) for (const x of [-2, -1, 0, 1, 2]) put(L, mid + k, x, ' ');
+    if (hz === 'spikes') for (const t of [a + 1, mid, b - 1]) for (const x of [-2, -1, 0, 1, 2]) put(L, t, x, '^');
+    if (hz === 'boulder') { put(L, a + 1, -1, L.dr ? 'N' : 'M'); put(L, b - 1, 1, L.dr ? 'N' : 'M'); }
+    if (hz === 'stones') for (let t = a; t <= b; t++) for (const x of [-2, -1, 0, 1, 2]) if ((t + x + 4) % 2) put(L, t, x, ' ');
+    // gems on the stairs, pickups between the hazards
+    put(L, Math.round(L.len * 0.3), (L.i % 3) - 1, '*');
+    put(L, Math.round(L.len * 0.86), 1 - (L.i % 3), '*');
+    const [pr, pc] = cell(L, Math.round(L.len * 0.08), 0);
+    if (L.i % 2 === 0) pickups.push({ kind: 'heart', r: pr, c: pc });
+    const [qr, qc] = cell(L, Math.round(L.len * 0.4), L.i % 2 ? -1 : 1);
+    pickups.push({ kind: L.i % 3 === 2 ? 'potion' : 'ammo', r: qr, c: qc });
+    const [cr, cc2] = cell(L, Math.round(L.len * 0.9), 0);
+    if (L.i % 3 === 1) pickups.push({ kind: 'coins', r: cr, c: cc2 });
+    // a floating island with a chest off the outer edge (a double jump across the gap)
+    if (L.i >= 1 && L.i <= 3) {
+      const t = Math.round(L.len * 0.55); // the spiral turns left, so right of travel (negative across) is outside
+      const [ir, ic] = cell(L, t, -5);
+      const base = lvAt(L, t) + 2;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = ir + dr, cc = ic + dc;
+        if (rr < 0 || cc < 0 || rr >= N || cc >= N || own[rr][cc]) continue;
+        g[rr][cc] = '.'; lv[rr][cc] = base;
+      }
+      if (!own[ir]?.[ic]) g[ir][ic] = '$';
+    }
+  }
+  // start
+  const L0g = legs[0];
+  const [sr, sc] = cell(L0g, 2, 0); g[sr][sc] = 'S';
+  g[C][C + 2] = '$'; // the summit treasure
+  // areas (inner first) and who lives there
+  const regions = PEAK_LEGS.map((name, k) => {
+    const h = [3.5, 9.5, 13.5, 17.5, 23][4 - k];
+    return { name, kind: 'wild', r0: Math.floor(C - h), c0: Math.floor(C - h), r1: Math.ceil(C + h), c1: Math.ceil(C + h) };
+  }).reverse();
+  return {
+    name: 'Shape Peak', seed: 410, map: g.map((x) => x.join('')), levels: lv, step: 0.8, npcs: {}, regions, mini: 'climb', combat: true,
+    tint: '#cfd8e3', cliff: 'mtn', chestValue: 150,
+    // grass at the bottom, then rock, then grey stone, snow at the top
+    tintAt: (r, c) => { const f = lv[r][c] / top; return f < 0.25 ? '#a6d67e' : f < 0.5 ? '#d2be9c' : f < 0.78 ? '#c9d0dc' : '#f4f8ff'; }, pickups, summit: { r: C, c: C, y: top * 0.8 }, top,
+    spawns: { 'Base Camp': { blob: 7 }, 'Windy Ledges': { blob: 5, spiker: 3 }, 'Spike Ridge': { blob: 4, spiker: 4, brute: 1 }, 'Cloud Steps': { blob: 3, spiker: 3, brute: 2 }, 'The Summit': { brute: 1 } },
+  };
 })();

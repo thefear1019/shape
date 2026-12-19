@@ -625,6 +625,11 @@ export class Game {
     this.isWorld = false; this.known = null;
     this.follower = null; this.buddy = null; this.npcMarks = {};
     this.load(parseMap(def, -2), {});
+    this.lv.visited = new Set((def.regions || []).map((g) => g.name)); // nothing hidden in the clouds here
+    if (def.combat) {
+      this.combat = new Combat(this);
+      this.combat.restore({ ...this.worldSnap, chests: [] }); // the chests here fill up again every climb
+    }
     this.camera.position.set(this.p.x, 20, this.p.z + 18);
     this.mode = 'play';
     this.setPet?.(this.pet);
@@ -632,6 +637,8 @@ export class Game {
   exitMini() {
     if (!this.inMini) return;
     const sv = this.worldSnap;
+    // money, ammo, kills, loot and health earned in there go home with you
+    if (this.combat && sv) Object.assign(sv, this.combat.getSave(), { chests: sv.chests });
     this.inMini = null; this.worldSnap = null;
     this.startWorld(sv);
   }
@@ -788,7 +795,7 @@ export class Game {
       const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }));
       cloth.position.set(-0.15, 1.85, -0.6);
       grp.add(pole, cloth);
-      grp.position.copy(at(cp));
+      grp.position.copy(at(cp, this.heightAt(cp.r, cp.c)));
       grp.userData = { cell: cp, cloth };
       grp.traverse((o) => { o.castShadow = true; });
       W.add(grp);
@@ -802,13 +809,14 @@ export class Game {
     const plateGeo = new THREE.BoxGeometry(1.9, 0.08, 1.9), plateMat = new THREE.MeshStandardMaterial({ color: '#6b6359', roughness: 0.8 });
     this.spikeObjs = st.spikes.map((sp) => {
       const base = new THREE.Mesh(plateGeo, plateMat);
-      base.position.copy(at(sp, 0.04));
+      const sh = this.heightAt(sp.r, sp.c);
+      base.position.copy(at(sp, 0.04 + sh));
       base.receiveShadow = true;
       const tips = new THREE.Mesh(tipsGeo, spikeMat);
       tips.castShadow = true;
-      tips.position.copy(at(sp, -0.6));
+      tips.position.copy(at(sp, -0.6 + sh));
       W.add(base, tips);
-      return { tips, cell: sp };
+      return { tips, cell: sp, base: sh };
     });
 
     // rolling boulders
@@ -1303,7 +1311,8 @@ export class Game {
 
   respawn(why) {
     const p = this.p, c = this.center(this.lv.check);
-    p.x = c.x; p.z = c.z; p.y = 0; p.vx = p.vz = p.vy = 0; p.stun = 0.5; p.grounded = true; p.slide = 0;
+    p.x = c.x; p.z = c.z; p.y = this.floorAt(c.x, c.z); p.vx = p.vz = p.vy = 0; p.stun = 0.5; p.grounded = true; p.slide = 0;
+    this.lv.groundY = p.y;
     p.crush = 0; p.pound = false; p.long = false; p.dj = false;
     this.shake = 0.35;
     this.pop = 1;
@@ -1460,7 +1469,8 @@ export class Game {
     }
     if (wet && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 10) this.sparks(this.feet(WADE), ['#ffffff', '#bfeaff'], 1, { speed: 1.2, up: 1.2, life: 0.4, gravity: 3 });
     p.wet = wet;
-    if (p.y < -6) return this.respawn('Whoops! Press Space to jump gaps');
+    if (p.grounded) lv.groundY = p.y;
+    if (p.y < -6 || (lv.groundY != null && p.y < lv.groundY - 8)) return this.respawn(this.inMini?.mini === 'climb' ? 'You fell! Back to your flag' : 'Whoops! Press Space to jump gaps');
     if (river && !water && p.y < 0.05) {
       sfx.splash?.();
       this.sparks(this.feet(0), ['#bfeaff', '#ffffff', '#4cc3ff'], 26, { speed: 3.5, up: 5, life: 0.7 });
@@ -1474,7 +1484,7 @@ export class Game {
     if (p.grounded && !river && here !== '~' && here !== 'w' && supported && !this.cellsUnder(p.x, p.z).some(([a, b]) => st.at(a, b) === 'w' && !lv.bridges.has(key(a, b)))) lv.safe = { x: p.x, z: p.z, y: p.y };
 
     // things you touch
-    const low = p.y < 0.5;
+    const low = p.y - this.heightAt(r0, c0) < 0.5;
     const inSpecial = here === 'Y' || here === '=' ? here + key(r0, c0) : null;
     if (inSpecial && inSpecial !== lv.inSpecial && this.combat) {
       if (here === '=') { this.combat.stats.bars++; this.msg('Slid under!', 'good'); }
@@ -1546,7 +1556,7 @@ export class Game {
     }
     for (const mv of st.movers) {
       const m = this.moverPos(mv);
-      if (Math.hypot(p.x - m.x, p.z - m.z) < BOULDER_R + 0.45 && p.y < 1.2) {
+      if (Math.hypot(p.x - m.x, p.z - m.z) < BOULDER_R + 0.45 && p.y - this.heightAt(mv.r, mv.c) < 1.2 && p.y > this.heightAt(mv.r, mv.c) - 0.5) {
         if (!this.combat) return this.respawn('Bonk! Dodge the boulders');
         if (this.combat.hurt(30, m.x, m.z, 'Boulder')) this.msg('Bonk! Dodge the boulders', 'bad');
       }
@@ -1727,14 +1737,14 @@ export class Game {
       const up = this.spikeUp(s.cell);
       const ph = (t + s.cell.r * 0.35 + s.cell.c * 0.12) % SPIKE_PERIOD;
       const warn = !up && ph > SPIKE_PERIOD - 0.35; // peek out just before rising
-      const want = up ? 0 : warn ? -0.4 : -0.7;
+      const want = (up ? 0 : warn ? -0.4 : -0.7) + s.base;
       s.tips.position.y += (want - s.tips.position.y) * Math.min(1, dt * 20);
-      s.tips.visible = s.tips.position.y > -0.68; // fully sunk tips are under the floor: skip drawing them
+      s.tips.visible = s.tips.position.y > s.base - 0.68; // fully sunk tips are under the floor: skip drawing them
     }
     st.movers.forEach((mv, i) => {
       const m = this.moverPos(mv), o = this.moverObjs[i];
       const prev = o.position.clone();
-      o.position.set(m.x, BOULDER_R, m.z);
+      o.position.set(m.x, BOULDER_R + this.heightAt(mv.r, mv.c), m.z);
       const d = o.position.clone().sub(prev);
       o.rotation.x += d.z / BOULDER_R;
       o.rotation.z -= d.x / BOULDER_R;
@@ -1825,6 +1835,7 @@ export class Game {
           for (let t = 0.8; t < d; t += 0.25) {
             const y = ty - 1 + sp * t, r = idx(tz + oz * t), cc = idx(tx + ox * t), ch = this.stage.at(r, cc);
             if (ch === 'm' && y < 6.3) return t;
+            if (this.stage.def.levels && y < this.heightAt(r, cc) + 0.6) return t; // a mountain's cliffs
             if ((ch === 'R' || ch === 'Z' || ch === 'L' || ch === 'k') && y < 4.4) return t; // town houses, statues, shelves
             if (y < (ch === 'T' ? 3.6 : 2.8) && (ch === '#' || ch === 'R' || ch === 'n' || ((ch === 'T' || ch === 'r' || ch === 'x') && !lvb?.broken.has(key(r, cc))) || (ch === 'q' && !lvb?.revealed.has(key(r, cc))))) return t;
           }

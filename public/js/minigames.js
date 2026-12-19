@@ -2,7 +2,8 @@
 // it is all conversation.) Each one takes you into its own little world: a race course, the inside
 // of the supermarket. The game ticks them every frame.
 import * as THREE from 'three';
-import { CELL, COURSES, MARKET_INSIDE } from './stages.js';
+import { CELL, COURSES, MARKET_INSIDE, CLIMB } from './stages.js';
+import { WEAPONS } from './combat.js';
 import { fillPiece } from './game.js';
 import { R } from './shapes.js';
 import { sfx } from './audio.js';
@@ -30,7 +31,7 @@ function tag(text, color) {
 
 export class MiniGames {
   constructor(game, ui) { this.g = game; this.ui = ui; this.race = null; this.sweep = null; }
-  get busy() { return !!(this.race || this.sweep); }
+  get busy() { return !!(this.race || this.sweep || this.climb); }
 
   // ---------- Shape Race: two laps of a course, against three racers ----------
   // course: one of COURSES. The race happens in the course's own world.
@@ -200,18 +201,94 @@ export class MiniGames {
     }
   }
 
+  // ---------- Shape Peak: climb the mountain, fight on the ledges, grab what you find ----------
+  startClimb() {
+    if (this.busy) return;
+    const g = this.g;
+    g.enterMini(CLIMB);
+    const look = {
+      heart: () => new THREE.Mesh(new THREE.OctahedronGeometry(0.4, 0), new THREE.MeshStandardMaterial({ color: '#ff4f6d', emissive: '#d6335a', emissiveIntensity: 0.6 })),
+      ammo: () => new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: '#6b8f3a', emissive: '#3c5a1a', emissiveIntensity: 0.4 })),
+      potion: () => new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 0.6, 10), new THREE.MeshStandardMaterial({ color: '#c77dff', emissive: '#9b5de5', emissiveIntensity: 0.6, transparent: true, opacity: 0.9 })),
+      coins: () => new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 14).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#e0a400', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.3 })),
+    };
+    const label = { heart: 'Heart', ammo: 'Ammo', potion: 'Potion', coins: '$60' };
+    const items = CLIMB.pickups.filter((pk) => !g.isVoid(pk.r, pk.c)).map((pk) => {
+      const grp = new THREE.Group(), m = look[pk.kind]();
+      m.castShadow = true;
+      const t = tag(label[pk.kind], '#ffffff'); t.position.y = 1.2; t.scale.set(1.2, 0.3, 1);
+      grp.add(m, t);
+      const base = g.heightAt(pk.r, pk.c);
+      grp.position.set(pk.c * CELL, base + 0.7, pk.r * CELL);
+      g.world.add(grp);
+      return { ...pk, grp, m, base, got: false };
+    });
+    // the prize on top: a giant golden star in a beam of light
+    const sm = CLIMB.summit, trophy = new THREE.Group(), star = new THREE.Group();
+    fillPiece(star, { color: '#ffd23f', finish: 'metal', eyes: true }, 'star');
+    star.scale.setScalar(2.2); star.position.y = 2.6;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.6, 30, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 15;
+    trophy.add(star, beam);
+    trophy.position.set(sm.c * CELL, sm.y, sm.r * CELL);
+    g.world.add(trophy);
+    this.climb = { items, t: 0, high: 0, leave: 0, star, summit: false };
+    this.ui.onMini?.({ kind: 'climb', text: 'Shape Peak · climb to the golden star!' });
+    sfx.go?.();
+  }
+  updateClimb(dt) {
+    const c = this.climb, g = this.g, p = g.p, cb = g.combat;
+    c.star.rotation.y += dt * 1.2;
+    if (c.leave) { if (performance.now() > c.leave) this.endClimb(true); return; } // real seconds
+    c.t += dt;
+    for (const it of c.items) {
+      if (it.got) continue;
+      it.m.rotation.y += dt * 2.5;
+      it.m.position.y = Math.sin(c.t * 3 + it.r) * 0.12;
+      if (Math.hypot(p.x - it.grp.position.x, p.z - it.grp.position.z) > 1.3 || Math.abs(p.y - it.base) > 1.6 || !cb) continue;
+      it.got = true;
+      g.world.remove(it.grp);
+      if (it.kind === 'heart') { cb.hp = Math.min(cb.maxHp, cb.hp + 40); sfx.heal?.(); g.msg('+40 health', 'good'); }
+      if (it.kind === 'ammo') { for (const w of cb.owned) { const W = WEAPONS[w], a = cb.ammo[w]; if (W.mag && a) a[1] = Math.min(W.reserve * 2, a[1] + W.mag * 2); } sfx.reloaded?.(); g.msg('Ammo for every gun!', 'good'); }
+      if (it.kind === 'potion') { cb.bag.potion = (cb.bag.potion || 0) + 1; sfx.coin?.(); g.msg('A health potion! (H to drink)', 'good'); }
+      if (it.kind === 'coins') { cb.money += 60; sfx.coin?.(); g.msg('+$60', 'good'); }
+      g.sparks(it.grp.position.clone(), ['#ffffff', '#ffd23f'], 16, { speed: 3, up: 3, life: 0.5 });
+      g.ui.onCombat?.(cb.hud());
+    }
+    const sm = CLIMB.summit, pct = Math.max(0, Math.min(100, Math.round((p.y / sm.y) * 100)));
+    if (p.grounded) c.high = Math.max(c.high, pct);
+    const area = g.stage.regionAt(Math.floor(p.z / CELL + 0.5), Math.floor(p.x / CELL + 0.5)) || 'Shape Peak';
+    const m = Math.floor(c.t / 60), sec = Math.floor(c.t % 60);
+    this.ui.onMini?.({ kind: 'climb', text: `${area} · ${pct}% up · ${m}:${String(sec).padStart(2, '0')}` });
+    // made it to the top
+    if (Math.hypot(p.x - sm.c * CELL, p.z - sm.r * CELL) < 6 && p.y > sm.y - 0.3 && p.grounded) {
+      c.summit = true; c.high = 100; c.leave = performance.now() + 4500;
+      this.ui.onCount?.('Summit!'); sfx.fanfare?.(); g.celebrate(200); g.shake = 0.3;
+      this.ui.onMini?.({ kind: 'climb', text: `You reached the top of Shape Peak in ${m}:${String(sec).padStart(2, '0')}!` });
+    }
+  }
+  endClimb(summit) {
+    const c = this.climb;
+    this.climb = null;
+    this.ui.onMini?.(null);
+    this.g.exitMini();
+    this.ui.onClimbEnd?.({ summit, time: c.t, high: c.high });
+  }
+
   update(dt) {
     if (this.race) this.updateRace(dt);
     if (this.sweep) this.updateSweep(dt);
+    if (this.climb) this.updateClimb(dt);
   }
   // leaving the game altogether: nothing to clean up, the world is cleared anyway
   cancel() {
-    this.race = null; this.sweep = null;
+    this.race = null; this.sweep = null; this.climb = null;
     this.ui.onMini?.(null);
   }
   // give up and go back to Shapetown
   quit() {
     if (this.race) this.endRace(null);
+    else if (this.climb) this.endClimb(false);
     else if (this.sweep) { const got = this.sweep.items.filter((i) => i.got).length, total = this.sweep.items.length; this.sweep = null; this.ui.onMini?.(null); this.g.exitMini(); this.ui.onSweepEnd?.({ got, total, left: 0, quit: true }); }
     else this.g.exitMini();
   }

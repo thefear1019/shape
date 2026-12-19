@@ -226,9 +226,9 @@ export class Combat {
   get kills() { return Object.values(this.stats.kills).reduce((a, b) => a + b, 0); }
 
   // ---------- enemies ----------
-  enemyCanEnter(r, c) {
+  enemyCanEnter(r, c, base = 0) {
     const st = this.g.stage, ch = st.at(r, c);
-    if (this.g.solidAt(r, c) || GATE_CH.has(ch) || ch === 'w' || this.g.heightAt(r, c) > 0 || this.g.isVoid(r, c) || this.g.crateAt(r, c)) return false;
+    if (this.g.solidAt(r, c) || GATE_CH.has(ch) || ch === 'w' || Math.abs(this.g.heightAt(r, c) - base) > 0.05 || this.g.isVoid(r, c) || this.g.crateAt(r, c)) return false;
     const kind = st.regionInfo?.(r, c)?.kind;
     return kind === 'wild' || kind === 'boss';
   }
@@ -239,7 +239,7 @@ export class Combat {
     const taken = [];
     this.enemies = [];
     for (const reg of st.def.regions || []) {
-      const plan = SPAWNS[reg.name];
+      const plan = st.def.spawns?.[reg.name] || SPAWNS[reg.name];
       if (!plan) continue;
       const cells = [];
       for (let r = reg.r0; r <= reg.r1; r++) for (let c = reg.c0; c <= reg.c1; c++) {
@@ -318,8 +318,8 @@ export class Combat {
     bar.add(bg, fg); bar.position.y = type === 'titan' ? 4.6 : type === 'brute' ? 2.4 : type === 'spiker' ? 2.0 : 1.4;
     if (type === 'titan') bar.scale.set(2.5, 1.6, 1);
     g.add(bar);
-    const p = this.g.center(cell);
-    g.position.set(p.x, 0, p.z);
+    const p = this.g.center(cell), base = this.g.heightAt(cell.r, cell.c);
+    g.position.set(p.x, base, p.z);
     this.group.add(g);
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: nameTex(def.name, def.color), depthTest: false, transparent: true }));
     label.scale.set(2.2, 0.55, 1); label.position.y = bar.position.y + 0.4; label.renderOrder = 12;
@@ -327,7 +327,7 @@ export class Combat {
     const max = Math.round(def.hp * D().hp);
     return { type, def, hp: max, max, label, alive: true, x: p.x, z: p.z, hx: p.x, hz: p.z, g, body, bar, fg, mats: [mat],
       kx: 0, kz: 0, flash: 0, fireT: 1 + Math.random(), respawn: 0, los: false, losT: 0, hop: Math.random() * 6, slideHit: -1, spinHit: -1,
-      stun: 0, atkT: 3, state: null, stateT: 0, chargeT: 2 + Math.random() * 3, y: 0 };
+      stun: 0, atkT: 3, state: null, stateT: 0, chargeT: 2 + Math.random() * 3, y: 0, base };
   }
 
   // can a bullet travel through this cell?
@@ -559,7 +559,7 @@ export class Combat {
       ? new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: '#ff4f6d', emissive: '#d6335a', emissiveIntensity: 0.6 }))
       : new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 14), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#e0a400', emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.3 }));
     if (!heart) m.rotation.x = Math.PI / 2;
-    m.position.set(x, 0.8, z);
+    m.position.set(x, 0.8 + this.g.floorAt(x, z), z);
     this.group.add(m);
     const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 2;
     this.coins.push({ m, value, heart, vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: 5 + Math.random() * 3, age: 0 });
@@ -716,10 +716,11 @@ export class Combat {
       if (Math.hypot(c.x - p.x, c.z - p.z) < 1.4 && Math.abs(p.y - ch.grp.position.y) < 1.2) {
         this.chests.add(key(ch.cell.r, ch.cell.c));
         this.openChestMesh(ch, false);
-        this.money += 500; this.stats.chests++;
+        const val = g.stage.def.chestValue || 500;
+        this.money += val; this.stats.chests++;
         sfx.chest?.(); g.celebrate(70);
-        g.ui.onMoney?.({ amount: 500, at: g.screenPos(new THREE.Vector3(c.x, 1.2, c.z)) });
-        g.msg('Treasure! +$500', 'good');
+        g.ui.onMoney?.({ amount: val, at: g.screenPos(new THREE.Vector3(c.x, 1.2 + ch.grp.position.y, c.z)) });
+        g.msg(`Treasure! +$${val}`, 'good');
         g.ui.onSave?.();
       }
     }
@@ -798,7 +799,7 @@ export class Combat {
         }
         continue;
       }
-      const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz);
+      const dx = p.x - e.x, dz = p.z - e.z, py = p.y - (e.base || 0), d = py < -1.5 || py > 4 ? Math.hypot(dx, dz) + 8 : Math.hypot(dx, dz);
       const aggro = e.def.aggro * D().aggro;
       let speed = e.def.speed * D().speed;
       let vx = 0, vz = 0;
@@ -829,11 +830,11 @@ export class Combat {
       this.moveEnemy(e, vx * dt, vz * dt);
       // stomp: land on top of an enemy
       const top = e.type === 'blob' ? 0.9 : e.def.boss ? 3.2 : 1.6, reach = e.def.r + 0.5;
-      if (p.vy < -1 && p.y > top * 0.4 && p.y < top + 1.3 && d < e.def.r + 0.6) {
+      if (p.vy < -1 && py > top * 0.4 && py < top + 1.3 && d < e.def.r + 0.6) {
         this.damage(e, p.pound ? 60 : 35, 0, 0);
         p.vy = 9.5; p.dj = false; p.pound = false; p.long = false; this.invuln = Math.max(this.invuln, 0.25);
         g.pop = 0.8; sfx.stomp?.(); this.stats.stomps++;
-        g.sparks(new THREE.Vector3(e.x, top, e.z), ['#ffffff', e.def.color], 14, { speed: 3, up: 3, life: 0.4 });
+        g.sparks(new THREE.Vector3(e.x, top + (e.base || 0), e.z), ['#ffffff', e.def.color], 14, { speed: 3, up: 3, life: 0.4 });
         g.ui.onSave?.();
         continue;
       }
@@ -843,7 +844,7 @@ export class Combat {
         g.ui.onSave?.();
       }
       // touching you
-      if (d < reach && p.y < 1.2 && !(p.crush > 0) && (e.y || 0) < 1) {
+      if (d < reach && py < 1.2 && py > -0.6 && !(p.crush > 0) && (e.y || 0) < 1) {
         if (p.slide > 0 && this.skillLv.sphere >= 2 && e.slideHit !== this.slideId) { e.slideHit = this.slideId; this.damage(e, 35, (dx / d) * -10, (dz / d) * -10); }
         else if (p.slide > 0) { /* level 1 slide: no hit, no harm */ }
         else if (e.def.speed && this.hurt(e.def.dmg, e.x, e.z, e.def.name)) { e.kx -= (dx / (d || 1)) * 6; e.kz -= (dz / (d || 1)) * 6; }
@@ -863,9 +864,9 @@ export class Combat {
       o.life -= dt;
       o.m.position.x += o.vx * dt; o.m.position.z += o.vz * dt;
       const x = o.m.position.x, z = o.m.position.z;
-      let dead = o.life <= 0 || this.bulletStops(idx(z), idx(x));
+      let dead = o.life <= 0 || this.bulletStops(idx(z), idx(x)) || this.g.heightAt(idx(z), idx(x)) > (o.base || 0) + 1;
       if (!dead && this.spin > 0 && Math.hypot(x - p.x, z - p.z) < 2.6) { dead = true; this.stats.blocks++; }
-      if (!dead && Math.hypot(x - p.x, z - p.z) < (o.big ? 1 : 0.7) && p.y < 1.5) { dead = true; this.hurt(o.dmg, x - o.vx, z - o.vz, o.from || 'Spiker'); }
+      if (!dead && Math.hypot(x - p.x, z - p.z) < (o.big ? 1 : 0.7) && p.y - (o.base || 0) < 1.5 && p.y > (o.base || 0) - 1) { dead = true; this.hurt(o.dmg, x - o.vx, z - o.vz, o.from || 'Spiker'); }
       if (dead) { this.group.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); g.sparks(o.m.position, ['#c77dff', '#ffffff'], 6, { speed: 2, up: 2, life: 0.3 }); }
       return !dead;
     });
@@ -878,14 +879,16 @@ export class Combat {
       if (c.age > 0.5 && d < 4.5) {
         const s = 14 * dt;
         m.position.x += (dx / d) * s * Math.max(1, 4 - d); m.position.z += (dz / d) * s * Math.max(1, 4 - d);
-        m.position.y += (0.8 - m.position.y) * Math.min(1, dt * 8);
+        m.position.y += (p.y + 0.8 - m.position.y) * Math.min(1, dt * 8);
       } else {
         c.vy -= 20 * dt;
         m.position.x += c.vx * dt; m.position.z += c.vz * dt; m.position.y += c.vy * dt;
-        if (m.position.y < 0.3) { m.position.y = 0.3; c.vy = Math.abs(c.vy) * 0.4; c.vx *= 0.6; c.vz *= 0.6; }
+        const fl = this.g.floorAt(m.position.x, m.position.z) + 0.3;
+        if (m.position.y < fl && m.position.y > fl - 1.2) { m.position.y = fl; c.vy = Math.abs(c.vy) * 0.4; c.vx *= 0.6; c.vz *= 0.6; }
+        else if (m.position.y < fl) { c.vx = -c.vx; c.vz = -c.vz; } // bounced off a cliff
       }
       m.rotation.z += dt * 6; m.rotation.y += dt * 4;
-      if (c.age > 0.4 && d < 0.8) {
+      if (c.age > 0.4 && d < 0.8 && Math.abs(m.position.y - p.y - 0.8) < 1.6) {
         this.group.remove(m); m.geometry.dispose(); m.material.dispose();
         if (c.heart) { this.hp = Math.min(this.maxHp, this.hp + 25); sfx.heal?.(); g.ui.onMoney?.({ heal: 25, at: g.screenPos(m.position) }); }
         else { const v = Math.round(c.value); this.money += v; sfx.coin?.(); g.ui.onMoney?.({ amount: v, at: g.screenPos(m.position) }); }
@@ -1055,7 +1058,7 @@ export class Combat {
   moveEnemy(e, mx, mz) {
     const r = e.def.r * 0.8;
     const ok = (x, z) => {
-      for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) if (!this.enemyCanEnter(idx(z + oz), idx(x + ox))) return false;
+      for (const [ox, oz] of [[-r, -r], [r, -r], [-r, r], [r, r]]) if (!this.enemyCanEnter(idx(z + oz), idx(x + ox), e.base)) return false;
       return true;
     };
     if (ok(e.x + mx, e.z)) e.x += mx; else e.kx = 0;
@@ -1065,10 +1068,10 @@ export class Combat {
   shootOrb(e, dx, dz, o = {}) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(o.big ? 0.36 : 0.22, 12, 8), new THREE.MeshBasicMaterial({ color: o.color || '#c77dff' }));
     const off = e.def.r * 0.8 + 0.3;
-    m.position.set(e.x + dx * off, o.big ? 1.2 : 1.05, e.z + dz * off);
+    m.position.set(e.x + dx * off, (o.big ? 1.2 : 1.05) + (e.base || 0), e.z + dz * off);
     this.group.add(m);
     const sp = o.speed || 7.5;
-    this.orbs.push({ m, vx: dx * sp, vz: dz * sp, life: 3.5, dmg: o.dmg || e.def.dmg, from: o.from, big: o.big });
+    this.orbs.push({ m, vx: dx * sp, vz: dz * sp, life: 3.5, dmg: o.dmg || e.def.dmg, from: o.from, big: o.big, base: e.base || 0 });
     sfx.enemyShot?.();
   }
 
@@ -1124,7 +1127,7 @@ export class Combat {
 
     for (const e of this.enemies) {
       if (!e.alive) continue;
-      e.g.position.set(e.x, e.y || 0, e.z);
+      e.g.position.set(e.x, (e.base || 0) + (e.y || 0), e.z);
       e.hop += dt * (e.aggro ? 9 : 4);
       if (e.type === 'blob') { const s = Math.abs(Math.sin(e.hop)); e.body.position.y = s * 0.35; e.body.scale.set(1 + (1 - s) * 0.15, 0.85 + s * 0.25, 1 + (1 - s) * 0.15); }
       else if (e.type === 'brute') { e.body.position.y = Math.abs(Math.sin(e.hop * 0.7)) * 0.12; e.body.scale.setScalar(e.state === 'wind' ? 1.12 : 1); }

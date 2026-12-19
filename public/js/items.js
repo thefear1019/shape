@@ -164,6 +164,7 @@ export const PETS = [
   { id: 'cartie', name: 'Cartie', shape: 'cube', color: '#8ac926', finish: 'gloss', how: 'Finish 3 Supermarket Sweeps', w: (sv) => (sv.stats?.sweeps || 0) >= 3 },
   { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit all six shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town', 'Hex Town', 'Gem Town'].every((t) => (sv.visited || []).includes(t)) },
   { id: 'goldie', name: 'Goldie', shape: 'star', color: '#ffd23f', finish: 'metal', how: 'Win all six race courses', w: (sv) => ['square', 'circle', 'triangle', 'star', 'hex', 'gem'].every((id) => sv.stats?.courses?.[id]?.won) },
+  { id: 'peaky', name: 'Peaky', shape: 'prism', color: '#e8f1ff', color2: '#7fb8ff', mix: 2, how: 'Climb to the top of Shape Peak', w: (sv) => (sv.stats?.summits || 0) >= 1 },
   { id: 'titanjr', name: 'Titan Jr', shape: 'cube', color: '#5a5f73', finish: 'metal', how: 'Defeat the Titan', w: (sv) => (sv.stats?.titan || 0) >= 1 },
 ];
 export const PET = Object.fromEntries(PETS.map((p) => [p.id, p]));

@@ -34,7 +34,9 @@ Everything the Play Console asks for, in the order it asks.
 >
 > Race other shapes on six sky courses, each shaped like a shape: hedge chicanes, ponds, dunes, spikes, gaps and rolling boulders. Craft armour and bombs from logs and stones, or get repainted, at the DIY Workshop. Shop for gear at the Shape Supermarket, or beat the clock in the Supermarket Sweep.
 >
-> Earn pets: little shapes that follow you everywhere and fetch gems. Win races, finish sweeps and explore to collect all ten.
+> Climb Shape Peak: a spiral mountain path with enemies on every ledge, gaps, spikes, rolling boulders and treasure on floating islands.
+>
+> Earn pets: little shapes that follow you everywhere and fetch gems. Win races, finish sweeps, climb and explore to collect all eleven.
 >
 > THE WILD
 > The Whisper Woods, the Misty Mountains and the Ember Fields hide gems, chests, secret passages, rivers to bridge and boulders to smash. Team up with friendly shapes who help you along, run errands for villagers, and take on the mighty Titan.
@@ -80,7 +82,7 @@ Everything the Play Console asks for, in the order it asks.
 2. Testing > **Closed testing** (or Internal testing for a quick try) > Create track > Create new release.
 3. Accept **Play App Signing** (Google keeps the app signing key; your file is only the *upload* key).
 4. Upload `shape-release.aab`, signed with `shape-upload-key.jks`.
-5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "Every town now has its own layout. Six new race courses, each its own world. Earn ten pets that follow you and fetch gems."
+5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "New: Shape Peak, a mountain to climb with enemies on every ledge, pickups and treasure islands. A clearer, nicer map that always shows where you are."
 6. Save, Review release, Start rollout.
 
 New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before Google allows a production release. Invite testers by email list or Google Group, ask them to opt in from the test link, then apply for production under Dashboard.

@@ -698,3 +698,5 @@ body.world #shapebar{display:none}
 body.inmini #cbar,body.inmini #wheel,body.inmini #quests,body.inmini #shopBtn,body.inmini #talkBtn,body.inmini #bossbar,body.inmini #xp,body.inmini .pill.gems,body.inmini #touch .fire,body.inmini #tSkill,body.inmini #target,body.inmini #reload{display:none!important}
 .pets .item.locked{opacity:.62}
 .pets .item .ic svg{width:30px;height:30px}
+#bigmap .where{flex:1;text-align:center;font-weight:700;color:#3d4a5c;font-size:15px}#bigmap .where b{color:#ff5a5f}
+body:has(.overlay:not([hidden])) #mini{display:none}

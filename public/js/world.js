@@ -224,9 +224,10 @@ export class Scenery {
 export function buildMapScenery(st, parent) {
   const sc = new Scenery(CELL), roof = new Scenery(CELL), brk = new Breakables(), town3d = [];
   // ground in a town's (or race course's) own colour: a light block, tinted, over dirt
+  const under = st.def.cliff || 'dirt'; // what the ground is made of below the top (Shape Peak: mountain stone)
   const tinted = (x, y, z, depth, color, r, c) => {
     (sc.blocks.tile ||= []).push({ x, y, z, s: CELL, c: color.clone().offsetHSL(0, 0, (hash(r, c, 7) - 0.5) * 0.06) });
-    for (let d = 1; d <= depth; d++) sc.block('dirt', x, y - d * CELL, z, 0.82 + hash(x, z, d) * 0.2);
+    for (let d = 1; d <= depth; d++) sc.block(under, x, y - d * CELL, z, 0.82 + hash(x, z, d) * 0.2);
   };
   const { W, H, at } = st;
   // distance (in cells) from the island edge, so the underside tapers like a floating rock
@@ -291,8 +292,12 @@ export function buildMapScenery(st, parent) {
     } else if (HEIGHT[ch] || st.height?.(r, c)) {
       // raised ground: a step of stone, or a grassy cliff (in a coloured town: its own ground colour)
       const h = st.height(r, c), tint = st.tintAt?.(r, c);
-      if (tint) tinted(x, h - CELL / 2, z, depth + 1, new THREE.Color(tint).offsetHSL(0, 0, h < 1 ? -0.06 : -0.12), r, c);
-      else sc.column(h < 1 ? 'stone' : 'grass', x, h - CELL / 2, z, depth + 1, r * 31 + c);
+      // tall ground (a mountain's ledges) reaches down to the ledge below, so cliffs have no holes
+      let low = h - (depth + 1) * CELL;
+      if (st.def.levels) for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (at(r + dr, c + dc) !== ' ') low = Math.min(low, st.height(r + dr, c + dc) - CELL);
+      const n = Math.max(depth + 1, Math.ceil((h - low) / CELL));
+      if (tint) tinted(x, h - CELL / 2, z, n, new THREE.Color(tint).offsetHSL(0, 0, st.def.levels ? (hash(r, c, 2) - 0.5) * 0.05 - Math.min(0.12, h * 0.002) : h < 1 ? -0.06 : -0.12), r, c);
+      else sc.column(h < 1 ? 'stone' : 'grass', x, h - CELL / 2, z, n, r * 31 + c);
     } else {
       const top = ch === ',' || ch === 'S' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
       const tint = top === 'grass' && st.tintAt?.(r, c);

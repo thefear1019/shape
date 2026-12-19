@@ -49,6 +49,12 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
 
   Race Zoom, Dash and Bolt over two laps. Fall off and you're back at the last flag. 1st place pays $300 (2nd $150, 3rd $80). Each course keeps your best time and cup, and you come back to Shapetown when the race ends. Esc or Quit gives up and takes you back.
 - **Shape Supermarket** (talk to Penny, or press B inside): the shop, plus the **Supermarket Sweep**, which takes you inside the store: grab the 5 products on the list from beside the shelves in 45 seconds. A full sweep pays $250 plus $5 per second left.
+- **Shape Peak** (talk to Peak in the Misty Mountains): a mountain world you climb. One path spirals up around it through five areas: Base Camp, Windy Ledges, Spike Ridge, Cloud Steps and The Summit. The ground changes from grass to rock to snow as you climb.
+  - Hazards: stairs, double-height steps (double jump), gaps, stepping stones, spike bands and rolling boulders.
+  - Enemies on every ledge: Blobs, Spikers and Brutes. Your weapons, gear and potions come with you.
+  - Pickups: hearts, ammo for every gun, potions, coin bags, and gems worth $25. Floating islands off the edge hold chests (a double jump across).
+  - Flags at the start of every stretch: fall off and you go back to the last one.
+  - Reach the golden star on top: $1000 the first time, $300 after that, plus a pet. Esc or Quit takes you home, keeping what you picked up.
 - **Pets**: little shapes that follow you around, hop along and fetch gems near you. You can't buy them: you earn them.
 
   | Pet | How to earn it |
@@ -57,6 +63,7 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
   | Cartie | Finish 3 Supermarket Sweeps |
   | Rainbow | Visit all six towns |
   | Goldie | Win all six courses |
+  | Peaky | Climb to the top of Shape Peak |
   | Titan Jr | Defeat the Titan |
 
   A new pet comes along straight away. Swap or send pets home in the Bag's **Pets** tab (P).
@@ -148,10 +155,15 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Bag** (I): wear or take off equipment, use items, hold a weapon, level up skills, and see all your stats.
 
 ## Maps
-A round **minimap** in the top right shows the land around you, gems, chests, enemies, villagers and friends. Click it, or press **Tab**, for the whole of Shapetown with area names. Town walls show in each town's colour. Areas you haven't found yet stay hidden in the clouds.
+A round **minimap** in the top right shows the land around you, with north always up and the name of the area you're in at the bottom. Click it, or press **Tab**, for the whole map.
+
+- **You** are a big marker in your own colour, with a pulsing ring and a cone showing which way you face. On the whole map a red "You" tag sits above you, and the title bar says where you are ("You are here: Circle Town").
+- The land is shaded so walls, ledges, mountains and coasts stand out. Trees, water, crystals and spikes have their own look, and town walls show in each town's colour.
+- Gems are diamonds, chests are little boxes, villagers white dots, enemies red, friends blue and your pet pink. The whole map has area names, a compass and a legend.
+- Areas you haven't found yet stay hidden in the clouds. The map works inside Shape Peak too.
 
 ## Quests
-30 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *Best friends*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+31 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *King of the hill*, *Best friends*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shapetown. Gems give 10 XP, villagers 5, new areas 20, a race win 30, a full sweep 20 and crafting 10. Levelling up sets off a banner, a fanfare and confetti.
