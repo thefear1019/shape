@@ -795,6 +795,32 @@ export function houseInterior(shape, r0, c0) {
     npcs: { '4,5': { id: `res-${r0},${c0}`, name, lines: HOME_LINES[k], shape, color: TOWNS[shape].color } } };
 }
 
+// Palm Island: a little island village in a turquoise lagoon. Sand, a grassy corner, palm trees,
+// a hut on stilts, a campfire and a raft. The lagoon is shallow: everyone can wade, the Ball floats.
+// R marks something solid you can't walk through (palms, the hut, big rocks); the 3D island is drawn in game.js.
+export const PALM_ISLAND = (() => {
+  const H = 30, W = 40, CRr = 14.5, CCc = 19, g = Array.from({ length: H }, () => Array(W).fill('~'));
+  const inIsle = (r, c, k = 1) => ((r - CRr) / (7.2 * k)) ** 2 + ((c - CCc) / (13 * k)) ** 2 <= 1;
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (inIsle(r, c)) g[r][c] = '.';
+  const solid = [[10, 10], [8, 16], [9, 25], [13, 8], [17, 11], [19, 26], [10, 29], [16, 30]]; // palms and rocks
+  for (const [r, c] of solid) g[r][c] = 'R';
+  for (const [r, c] of [[11, 20], [11, 21], [12, 20], [12, 21]]) g[r][c] = 'R'; // the hut
+  g[16][24] = 'R'; // the campfire
+  g[19][15] = 'S';
+  for (const [r, c] of [[18, 8], [8, 20], [20, 22]]) g[r][c] = '*'; // shells with gems in them
+  g[17][19] = 'n'; g[14][12] = 'n'; g[13][27] = 'n';
+  return {
+    name: 'Palm Island', id: 'island', seed: 777, mini: 'island', decor: 'island', diff: 'easy', yaw: 0, tint: '#f2dca4',
+    tintAt: (r, c) => (r >= 9 && r <= 17 && c >= 8 && c <= 17 && inIsle(r, c, 0.82) ? '#7cc95a' : '#f2dca4'), // a grassy corner on the sand
+    map: g.map((r) => r.join('')), regions: [],
+    npcs: {
+      '17,19': { id: 'isle-sandy', name: 'Sandy', shape: 'sphere', color: '#ffb703', lines: ['Welcome to Palm Island! Kick off your shoes. Oh, you have no feet. Never mind!', 'The water round the island is shallow. Wade in, or float if you are a Ball.', 'There are three shells with gems hidden on the beach. Can you find them?'] },
+      '14,12': { id: 'isle-coco', name: 'Coco', shape: 'prism', color: '#8ac926', lines: ['I grow the coconuts. Well, the palms do. I just watch.', 'See the stone arch out in the water? The waves carved it, one splash at a time.'] },
+      '13,27': { id: 'isle-shelly', name: 'Shelly', shape: 'star', color: '#ff7aa8', lines: ['Hi! I keep the campfire going. At night we tell stories round it.', 'One day I will sail that raft all the way to the far island. One day!'] },
+    },
+  };
+})();
+
 // Shape Peak: a mountain you climb. One path spirals up around it, ring after ring, with stairs,
 // gaps, spikes, rolling boulders, stepping stones and enemies on the ledges, and treasure on
 // floating islands for those who dare. Falling means starting again from the last flag.

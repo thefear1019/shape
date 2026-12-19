@@ -315,11 +315,11 @@ export function buildMapScenery(st, parent) {
   }
   // distant islands and clouds around the map
   const cx = ((W - 1) * CELL) / 2, cz = ((H - 1) * CELL) / 2, rad = Math.max(W, H) * CELL * 0.75;
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < (st.def.decor ? 0 : 12); i++) { // (Palm Island has its own sea and far island)
     const a = (i / 12) * Math.PI * 2 + hash(i, 1) * 0.4, d = rad + 8 + hash(i, 2) * 18;
     sc.island(Math.round(cx + Math.cos(a) * d), Math.round(-8 + hash(i, 3) * 10), Math.round(cz + Math.sin(a) * d), 1 + Math.floor(hash(i, 4) * 2));
   }
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < (st.def.decor ? 0 : 16); i++) {
     const a = (i / 16) * Math.PI * 2, d = rad + hash(i, 7) * 30;
     sc.cloud(cx + Math.cos(a) * d, -16 + hash(i, 8) * 14, cz + Math.sin(a) * d, 1.5 + hash(i, 9) * 1.5);
   }

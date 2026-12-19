@@ -1,7 +1,7 @@
 import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, PALM_ISLAND } from './stages.js';
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
@@ -184,7 +184,7 @@ function startSolo(i) {
 }
 
 function quit() {
-  if (state.inWorld && game.inMini?.mini === 'house') { game.ui.onHouseExit(); return; }
+  if (state.inWorld && ['house', 'island'].includes(game.inMini?.mini)) { game.ui.onHouseExit(); return; }
   if (state.inWorld && game.inMini) { closeDialog(); mini.quit(); return; } // back to Shapetown
   if (state.inWorld) { leaveExplore(); return; }
   if (state.room) {
@@ -1533,6 +1533,7 @@ const WORLDS = [
   { id: 'sky', kind: 'solo', diff: 'easy', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
   { id: 'rush', kind: 'solo', diff: 'hard', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
   { id: 'peak', kind: 'solo', diff: 'hard', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
+  { id: 'island', kind: 'solo', diff: 'easy', name: 'Palm Island', desc: 'A little island village in a turquoise lagoon: palm trees, a hut on stilts, a campfire and a raft. Meet the islanders and find the shells.', def: PALM_ISLAND, tag: 'Island town', go: () => { game.enterMini(PALM_ISLAND); mini.ui.onMini?.({ kind: 'house', text: 'Palm Island · Quit takes you home' }); } },
   { id: 'sweep', kind: 'solo', diff: 'easy', name: 'Mart Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
   ...COURSES.map((c, i) => ({ id: 'race-' + c.id, kind: 'race', diff: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard'][i] || 'normal', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
 ];

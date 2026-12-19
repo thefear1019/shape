@@ -670,7 +670,7 @@ export class Game {
   enterMini(def) {
     if (!this.isWorld && !this.inMini) return;
     if (!this.inMini) this.worldSnap = this.getSave();
-    this.inMini = def; this.leaving = false;
+    this.inMini = def; this.leaving = false; this.isleAnim = null;
     setDifficulty(def.diff || 'normal');
     this.yaw = def.yaw ?? 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = false; this.known = null;
@@ -683,6 +683,7 @@ export class Game {
       glow.rotation.x = -Math.PI / 2; glow.position.set(this.stage.W, -3.45, this.stage.H); this.world.add(glow); this.lavaGlow = glow;
     }
     this.lv.visited = new Set((def.regions || []).map((g) => g.name)); // nothing hidden in the clouds here
+    if (def.decor === 'island') this.buildIsland();
     if (def.combat) {
       this.combat = new Combat(this);
       this.combat.restore({ ...this.worldSnap, chests: [] }); // the chests here fill up again every climb
@@ -947,7 +948,7 @@ export class Game {
     const wallM = new THREE.MeshStandardMaterial({ map: M.blockTex, color: '#fff3dc', roughness: 0.8 });
     const roofM = new THREE.MeshStandardMaterial({ color: '#d9534f', roughness: 0.6, flatShading: true });
     const doorM = new THREE.MeshStandardMaterial({ color: '#7a4a28' });
-    for (const h of this.isWorld ? [] : st.houses) {
+    for (const h of this.isWorld || st.def.decor ? [] : st.houses) {
       const grp = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.8), wallM);
       body.position.y = 0.7;
@@ -1233,7 +1234,124 @@ export class Game {
     this.flowers.visible = false;
     this.world.add(this.flowers);
   }
+  // ---------- Palm Island: a low-poly island in a turquoise lagoon ----------
+  buildIsland() {
+    const W = this.world, anim = (this.isleAnim = { palms: [], raft: null, fire: null, light: null });
+    const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, flatShading: true, ...o });
+    const at = (r, c) => ({ x: c * CELL, z: r * CELL });
+    const add = (m, x, y, z, cast = true) => { m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = true; W.add(m); return m; };
+    // the sea all round, a lighter shallow ring round the beach, and a soft sandy shore
+    const sea = new THREE.Mesh(new THREE.CircleGeometry(400, 48).rotateX(-Math.PI / 2), M('#2fb4d6', { roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.88, flatShading: false }));
+    add(sea, 19 * CELL, -0.17, 14.5 * CELL, false);
+    const shallow = new THREE.Mesh(new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), M('#79e0dc', { transparent: true, opacity: 0.55, roughness: 0.3, flatShading: false }));
+    shallow.scale.set(31, 1, 19); add(shallow, 19 * CELL, -0.16, 14.5 * CELL, false);
+    // smooth sand over the whole island (it hides the square tiles), with a soft green on the grassy corner
+    const shore = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.08, 0.6, 48), M('#f4e0a8', { flatShading: false, roughness: 0.95 }));
+    shore.scale.set(27.2, 1, 15.6); add(shore, 19 * CELL, -0.29, 14.5 * CELL, false);
+    const green = new THREE.Mesh(new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2), M('#7cc95a', { flatShading: false }));
+    green.scale.set(9.5, 1, 7.5); add(green, 12.7 * CELL, 0.02, 13 * CELL, false);
+    // a few darker sand patches so the beach isn't flat
+    for (let i = 0; i < 9; i++) { const d = new THREE.Mesh(new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), M('#e9d197', { flatShading: false })); d.scale.set(1.5 + hash(i, 4) * 2, 1, 1 + hash(i, 5) * 1.5); add(d, (14 + hash(i, 6) * 18) * CELL, 0.015, (10 + hash(i, 7) * 9) * CELL, false); }
+    // palm trees: a curved trunk of rings, a crown of drooping fronds, coconuts
+    const trunkM = [M('#a86f3c'), M('#8a5a2e')], frondM = [M('#4cae4f'), M('#3b9440')], nutM = M('#6b4423');
+    const frondGeo = (() => { const g = new THREE.ConeGeometry(0.45, 2.6, 4, 1); g.scale(1, 1, 0.25); g.translate(0, 1.3, 0); return g; })();
+    const palm = (r, c, h, lean, rot) => {
+      const { x, z } = at(r, c), grp = new THREE.Group();
+      let px = 0, py = 0;
+      for (let i = 0; i < h; i++) {
+        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.26 - i * 0.012, 0.3 - i * 0.012, 0.6, 7), trunkM[i % 2]);
+        seg.position.set(px, py + 0.3, 0); seg.rotation.z = -lean * (i / h); seg.castShadow = true; grp.add(seg);
+        px += Math.sin(lean * (i / h)) * 0.6; py += 0.56;
+      }
+      const crown = new THREE.Group(); crown.position.set(px, py, 0);
+      for (let i = 0; i < 7; i++) {
+        const f = new THREE.Mesh(frondGeo, frondM[i % 2]); f.rotation.set(0, (i / 7) * Math.PI * 2, 1.15 + (i % 2) * 0.25, 'YXZ'); f.castShadow = true; crown.add(f);
+      }
+      for (let i = 0; i < 3; i++) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.17, 6, 5), nutM); n.position.set(Math.cos(i * 2.1) * 0.25, -0.2, Math.sin(i * 2.1) * 0.25); crown.add(n); }
+      grp.add(crown); grp.rotation.y = rot;
+      add(grp, x, 0, z);
+      anim.palms.push({ crown, ph: r + c });
+    };
+    palm(10, 10, 9, 0.35, 0.4); palm(8, 16, 11, 0.25, 2.2); palm(9, 25, 10, 0.4, 1.2); palm(13, 8, 7, 0.5, -0.3); palm(17, 11, 8, 0.3, 3.4); palm(19, 26, 9, 0.45, -1.4);
+    // the hut on stilts: wooden walls, a green roof, steps down to the sand and a little porch
+    {
+      const hx = 20.5 * CELL, hz = 11.5 * CELL, wood = M('#d9a066'), dark = M('#9c6a3a'), roofM = M('#5cbf55');
+      for (const [dx, dz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.2, 6), dark), hx + dx, 0.6, hz + dz);
+      add(new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 4.6), dark), hx, 1.25, hz + 0.3);
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.2, 3.4), wood), hx, 2.45, hz - 0.2);
+      for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.06, 3.45), dark), hx, 1.7 + i * 0.5, hz - 0.2, false); // plank lines
+      const roof = add(new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.9, 4), roofM), hx, 4.5, hz - 0.2); roof.rotation.y = Math.PI / 4;
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 0.08), M('#5a3a1e')), hx, 2.1, hz + 1.53, false); // door
+      add(new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.08), M('#bfe6ff', { emissive: '#ffd27a', emissiveIntensity: 0.2 })), hx + 1.72, 2.6, hz - 0.2, false).rotation.y = Math.PI / 2;
+      for (let i = 0; i < 4; i++) add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.45), wood), hx, 1.1 - i * 0.3, hz + 2.75 + i * 0.42); // steps
+      for (const dx of [-1.9, 1.9]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 5), dark), hx + dx, 1.9, hz + 2.5);
+      add(new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.08, 0.08), dark), hx, 2.4, hz + 2.5);
+    }
+    // a little frame of posts and beams by the grass, and a fence
+    {
+      const dark = M('#9c6a3a'), { x, z } = at(15, 15);
+      for (const [dx, dz] of [[-1.2, -0.8], [1.2, -0.8], [-1.2, 0.8], [1.2, 0.8]]) add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 2, 0.16), dark), x + dx, 1, z + dz);
+      for (const dz of [-0.8, 0.8]) add(new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, 0.16), dark), x, 2, z + dz);
+      for (let i = 0; i < 6; i++) add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.7, 0.12), dark), (7.5 + i * 0.9) * CELL / 1.6 + 6, 0.35, 18.6 * CELL);
+    }
+    // rocks: chunky low-poly boulders in a warm stone colour, on the beach and out in the water
+    const rockM = [M('#c98a74'), M('#b97a66'), M('#d79c86')];
+    const rock = (x, z, s, sy = 1, ry = 0) => { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rockM[Math.floor(Math.abs(x * 7 + z) % 3)]); m.scale.set(s, s * sy, s * 0.9); m.rotation.set(0.3, ry, 0.2); add(m, x, s * sy * 0.45 - 0.2, z); };
+    rock(29 * CELL, 10 * CELL, 1.5, 1.3, 0.4); rock(30 * CELL, 16 * CELL, 1.2, 1.1, 1.1); rock(9 * CELL, 9 * CELL, 0.8); rock(25 * CELL, 20.5 * CELL, 0.7);
+    rock(35 * CELL, 19 * CELL, 1.3, 2.2, 0.3); rock(31 * CELL, 23 * CELL, 0.9, 2.6, 1.2); rock(5 * CELL, 12 * CELL, 1.1, 0.7); rock(12 * CELL, 23.5 * CELL, 0.6, 1.8);
+    // the stone arch the waves carved, standing in the lagoon
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(4.2, 1.15, 5, 9, Math.PI), rockM[0]);
+    arch.rotation.y = -0.5; arch.castShadow = true; add(arch, 35 * CELL, -0.3, 11 * CELL);
+    // a raft with a sail, bobbing by the beach
+    {
+      const raft = new THREE.Group(), logM = M('#b8814a');
+      for (let i = 0; i < 6; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.2, 7).rotateZ(Math.PI / 2), logM); l.position.z = (i - 2.5) * 0.44; l.castShadow = true; raft.add(l); }
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 3.2, 6), M('#8a5a2e')); mast.position.set(0.3, 1.7, 0); raft.add(mast);
+      const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.9, 4, 1), M('#f1e3c2', { side: THREE.DoubleSide }));
+      sail.geometry.attributes.position.array.forEach((v, i, a) => { if (i % 3 === 2) a[i] = Math.sin(((a[i - 2] + 0.8) / 1.6) * Math.PI) * 0.3; });
+      sail.geometry.computeVertexNormals(); sail.rotation.y = Math.PI / 2; sail.position.set(0.3, 2.1, 0); raft.add(sail);
+      raft.position.set(4 * CELL, 0, 15 * CELL); raft.rotation.y = 0.2; W.add(raft);
+      anim.raft = raft;
+    }
+    // the campfire: a ring of stones, crossed logs, flames and a warm flickering light
+    {
+      const { x, z } = at(16, 24);
+      for (let i = 0; i < 7; i++) { const s = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), rockM[2]); s.position.set(x + Math.cos(i * 0.9) * 0.6, 0.1, z + Math.sin(i * 0.9) * 0.6); W.add(s); }
+      for (const a of [0.5, -0.5]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1, 6).rotateZ(Math.PI / 2), M('#8a5a2e')); l.rotation.y = a; l.position.set(x, 0.12, z); W.add(l); }
+      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.9, 6), new THREE.MeshBasicMaterial({ color: '#ff9a2a' }));
+      fire.position.set(x, 0.55, z); W.add(fire);
+      const light = new THREE.PointLight('#ffb35a', 6, 8, 1.6); light.position.set(x, 1.2, z); W.add(light);
+      anim.fire = fire; anim.light = light;
+      // logs to sit on
+      for (const [dx, dz, ry] of [[-1.5, 0.3, 0.3], [1.4, -0.4, -0.2]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.4, 7).rotateZ(Math.PI / 2), M('#a5703c')); l.rotation.y = ry; add(l, x + dx, 0.2, z + dz); }
+    }
+    // grass tufts and flowers on the green, shells on the sand
+    const tuft = new THREE.ConeGeometry(0.12, 0.45, 4), grassM = M('#3f9e3a');
+    for (let i = 0; i < 60; i++) {
+      const r = 9.5 + hash(i, 1) * 7.5, c = 8.5 + hash(i, 2) * 8.5;
+      if (this.stage.at(Math.round(r), Math.round(c)) !== '.') continue;
+      add(new THREE.Mesh(tuft, grassM), c * CELL, 0.2, r * CELL, false);
+      if (i % 4 === 0) add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 5, 4), M(['#ff6b8b', '#ffffff', '#ffd23f'][i % 3])), c * CELL + 0.2, 0.42, r * CELL, false);
+    }
+    // the far island on the horizon
+    {
+      const far = new THREE.Group();
+      const sand = new THREE.Mesh(new THREE.CylinderGeometry(9, 11, 1.2, 16), M('#f2dca4')); far.add(sand);
+      const green = new THREE.Mesh(new THREE.SphereGeometry(7, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('#3d9a4a')); green.scale.y = 0.45; green.position.y = 0.5; far.add(green);
+      far.position.set(19 * CELL + 120, -0.3, 14.5 * CELL - 150); W.add(far);
+    }
+  }
+  tickIsland(dt, now) {
+    const a = this.isleAnim;
+    if (!a) return;
+    for (const p of a.palms) p.crown.rotation.z = Math.sin(now * 1.2 + p.ph) * 0.05;
+    if (a.raft) { a.raft.position.y = -0.05 + Math.sin(now * 1.3) * 0.08; a.raft.rotation.z = Math.sin(now * 1.1) * 0.04; }
+    if (a.fire) { const f = 0.85 + Math.sin(now * 13) * 0.08 + Math.sin(now * 7.3) * 0.07; a.fire.scale.set(f, 0.8 + f * 0.3, f); a.light.intensity = 5 + f * 2; }
+    // the lagoon goes on as far as you can see, but you stay near the island
+    if (this.inMini?.mini === 'island') { const p = this.p; p.x = Math.min(Math.max(p.x, 2), (this.stage.W - 3) * CELL); p.z = Math.min(Math.max(p.z, 2), (this.stage.H - 3) * CELL); }
+  }
   updateHouse() {
+    this.tickIsland(this.dt || 0.016, performance.now() / 1000);
     if (this.flowers) this.flowers.visible = this.isWorld && this.sky.clock?.season?.id === 'spring';
     if (this.inMini?.mini !== 'house' || this.leaving) return;
     if (idx(this.p.z) >= this.stage.H - 1) { this.leaving = true; this.ui.onHouseExit?.(); }
