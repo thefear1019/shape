@@ -2056,7 +2056,8 @@ let dlg = null;
 const INFO_FACE = '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.6 7.6 8.4 1-6.2 5.7 1.7 8.3L16 21.5 8.5 25.6l1.7-8.3L4 11.6l8.4-1z" fill="#ffd23f" stroke="#b88a00" stroke-width="1.5"/></svg>';
 // A conversation only holds you still while there are replies to pick; lines on their own let you keep walking.
 // A greeting (passive) pops up by itself when you walk up to a villager and closes when you walk away.
-const blockDlg = () => { if (dlg?.passive) closeDialog(); return !!dlg; };
+// talk that isn't waiting for a reply just ends when you do something else (Worlds, a portal, a door...)
+const blockDlg = () => { if (dlg && (dlg.passive || !game.paused)) closeDialog(); return !!dlg; };
 function setModal(on) {
   $('dialog').classList.toggle('free', !on);
   if (on === game.paused) return;
