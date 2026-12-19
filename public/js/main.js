@@ -1,8 +1,8 @@
 import { Game, GFX, mixColors, migrateSave } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES } from './stages.js';
-import { MiniGames, ordinal } from './minigames.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS } from './stages.js';
+import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
@@ -65,6 +65,7 @@ window.shapeGame = game; // handy for debugging in the console
 $('loading').remove();
 
 const net = new Net();
+window.shapeNet = net; // handy for debugging in the console
 
 // ---------- screens ----------
 function show(name) {
@@ -147,7 +148,7 @@ document.querySelectorAll('.mode').forEach((b) => b.addEventListener('click', as
   if (m === 'explore') { startExplore(); return; }
   state.wantMode = m;
   if (!net.online && !(await connect())) {
-    toast('Team and Competition need the Shape server. Run "npm start" and open it from there.', 'info', 4000);
+    toast(net.allowed ? "Couldn't reach other players right now. Check your internet and try again." : 'Online play is off. Switch it on in Settings.', 'info', 4000);
     return;
   }
   renderCreateMode();
@@ -347,8 +348,8 @@ async function connect() {
 }
 function updateNetStatus() {
   $('netStatus').innerHTML = net.online
-    ? '<b>Online</b> · chat and multiplayer ready'
-    : 'Offline · Solo works anywhere. Team and Competition need the Shape server.';
+    ? `<b>Online</b> · chat and multiplayer ready${net.mode === 'ws' ? '' : ' (peer to peer)'}`
+    : !net.allowed ? 'Online play is off (Settings). Solo works anywhere.' : 'Offline · Solo works anywhere. Online play connects when other players can be reached.';
 }
 
 function renderCreateMode() {
@@ -412,8 +413,9 @@ net.on('welcome', (m) => { state.myId = m.id; updateNetStatus(); });
 net.on('rooms', (m) => renderRooms(m.rooms));
 net.on('error', (m) => toast(m.text, 'bad', 2500));
 net.on('left', () => { state.room = null; updateChatTabs(); });
-net.on('offline', () => {
+net.on('offline', (m) => {
   updateNetStatus();
+  if (m?.quiet) { updateChatTabs(); return; }
   if (state.room) {
     state.room = null;
     game.clearRemotes();
@@ -421,15 +423,18 @@ net.on('offline', () => {
     show('menu');
   }
   updateChatTabs();
-  toast('Lost connection to the server. Reconnecting…', 'bad', 3000);
+  game.clearRemotes();
+  toast('Lost connection to the other players. Reconnecting…', 'bad', 3000);
 });
 net.on('reconnected', () => {
   updateNetStatus();
   toast('Back online', 'good');
-  if (state.inWorld) { game.online = true; net.send('world', { join: true }); }
+  if (state.inWorld) { game.online = true; net.send('world', { join: true, place: myPlace }); }
 });
 net.on('wroster', (m) => {
-  if (!state.inWorld) return;
+  placeCounts = m.counts || {};
+  if (!$('worlds').hidden) renderWorlds();
+  if (!state.inWorld || (m.place && m.place !== myPlace)) return;
   const ids = new Set();
   for (const p of m.players) {
     if (p.id === state.myId) continue;
@@ -511,7 +516,7 @@ function renderChat() {
   if ($('chat').hidden) return;
   const box = $('msgs');
   if (!net.online) {
-    box.innerHTML = '<p class="msg none">Chat needs the Shape server. Run "npm start" and open the game from it to talk with other players.</p>';
+    box.innerHTML = `<p class="msg none">${net.allowed ? 'Connecting to other players… (chat needs the internet)' : 'Online play is off. Switch it on in Settings to chat.'}</p>`;
     return;
   }
   const list = chat.msgs[chat.tab].filter((m) => !chat.muted.has(m.name) || m.from === state.myId);
@@ -594,7 +599,7 @@ function checkRewards() {
   for (const b of BADGES) if (b.w && b.w(sv)) award(b.id);
 }
 
-const earned = (pt) => pt.how.replace(/^Win/, 'You won').replace(/^Finish/, 'You finished').replace(/^Visit/, 'You visited').replace(/^Defeat/, 'You defeated').replace(/^Climb/, 'You climbed');
+const earned = (pt) => pt.how.replace(/^Win/, 'You won').replace(/^Finish/, 'You finished').replace(/^Visit/, 'You visited').replace(/^Defeat/, 'You defeated').replace(/^Climb/, 'You climbed').replace(/^Complete/, 'You completed');
 // a new pet: it comes along straight away
 function checkPets(sv) {
   const cb = game.combat;
@@ -622,6 +627,8 @@ const BADGES = [
   { id: 'racewin', name: 'Speed demon', desc: 'Win a Shape Race', w: (s) => (s.stats?.wins || 0) >= 1 },
   { id: 'cups3', title: 'Cup collector', desc: 'Win 3 different race courses', goal: 3, p: (s) => Object.values(s.stats.courses || {}).filter((c) => c.won).length, reward: 600, hint: 'Zoom at the Shape Race has six courses, each shaped like a shape. Every win also earns that course\'s pet.' },
   { id: 'summit', title: 'King of the hill', desc: 'Climb to the top of Shape Peak', goal: 1, p: (s) => s.stats.summits || 0, reward: 500, hint: 'Talk to Peak in the Misty Mountains. Follow the path as it spirals up; flags keep your place. Double jump onto the floating islands for treasure.' },
+  { id: 'team1', title: 'Better together', desc: 'Complete a team mission with friends', goal: 1, p: (s) => s.stats.missions || 0, reward: 500, hint: 'Open Worlds (the 🌐 button, or O). Team missions need friends of the right shapes, online at the same time.' },
+  { id: 'hopper', title: 'World hopper', desc: 'Beat 3 different worlds from the Worlds board', goal: 3, p: (s) => Object.keys(s.stats.worlds || {}).length, reward: 400, hint: 'Open Worlds (the 🌐 button, or O): Lava Leap, Sky Treasure, Blob Rush and the team missions all count.' },
   { id: 'pet', title: 'Best friends', desc: 'Earn a pet', goal: 1, p: (s) => (s.stats.pets || []).length, reward: 200, hint: 'Win a race course, finish 3 Supermarket Sweeps or visit all six towns. Pets are in your Bag (P).' },
   { id: 'sweep', name: 'Super shopper', desc: 'Finish a Supermarket Sweep', w: (s) => (s.stats?.sweeps || 0) >= 1 },
   { id: 'craft', name: 'Handy', desc: 'Craft something at the DIY Workshop', w: (s) => (s.stats?.crafts || 0) >= 1 },
@@ -681,7 +688,7 @@ function banner(top, main, cls = '') {
 // a gem flies from where you picked it up into the gem counter
 function onGem({ combo, at }) {
   // on Shape Peak gems are worth money (they don't count towards Shapetown's gems)
-  if (game.inMini?.mini === 'climb' && game.combat) { game.combat.money += 25; bumpMoney(); floater('+$25', at, 'combo c1'); sfx.coin?.(); return; }
+  if ((game.inMini?.mini === 'climb' || game.inMini?.mini === 'gems') && game.combat) { game.combat.money += 25; bumpMoney(); floater('+$25', at, 'combo c1'); sfx.coin?.(); return; }
   const box = $('hGems').closest('.pill'), r = box.getBoundingClientRect();
   const el = document.createElement('span');
   el.className = 'ico gem-ico flygem';
@@ -1077,6 +1084,7 @@ let settingsPaused = false;
 function openSettings() {
   renderDiff(); renderBinds(); renderGfx(); renderView();
   $('settings').hidden = false;
+  renderOnline();
   if (state.screen === 'game' && !game.paused) { game.paused = true; settingsPaused = true; for (const k in game.input) game.input[k] = false; }
 }
 function closeSettings() {
@@ -1331,6 +1339,7 @@ function onKey(what) {
   if (what === 'inventory') { if ($('inv').hidden) openInv(); else closeInv(); }
   if (what === 'tree') { if ($('inv').hidden || invTab !== 'skills') { if (!$('inv').hidden) { invTab = 'skills'; renderInv(); } else openInv('skills'); } else closeInv(); }
   if (what === 'map') { if ($('bigmap').hidden) openMap(); else closeMap(); }
+  if (what === 'worlds') { if ($('worlds').hidden) openWorlds(); else closeWorlds(); }
   if (what === 'pets') { if ($('inv').hidden || invTab !== 'pets') { if (!$('inv').hidden) { invTab = 'pets'; renderInv(); } else openInv('pets'); } else closeInv(); }
 }
 // the inventory and map keys also close their own windows while the game is paused
@@ -1339,6 +1348,7 @@ addEventListener('keydown', (e) => {
   if (is('inventory', e.code) && !$('inv').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeInv(); }
   if (is('tree', e.code) && !$('inv').hidden) { e.preventDefault(); e.stopImmediatePropagation(); if (invTab === 'skills') closeInv(); else { invTab = 'skills'; renderInv(); } }
   else if (is('map', e.code) && !$('bigmap').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeMap(); }
+  else if (is('worlds', e.code) && !$('worlds').hidden) { e.preventDefault(); e.stopImmediatePropagation(); closeWorlds(); }
 }, true);
 (function mapLoop() {
   if (state.inWorld && !$('minimap').hidden && state.screen === 'game') drawMap($('minimap'), game, { range: 30 });
@@ -1387,7 +1397,10 @@ const mini = new MiniGames(game, {
     document.body.classList.toggle('inmini', !!m && !game.combat); // Shape Peak keeps your weapons
     $('hStage').textContent = (m && game.inMini?.name) || WORLD.name;
     if (m && !game.combat) { $('talkBtn').hidden = true; closeInv(); closeMap(); } // races and the sweep: no bag or map
+    $('worldsBtn').hidden = !state.inWorld || !!game.inMini;
   },
+  onAct: (a) => net.send('act', a),
+  onTrialEnd: (r) => onTrialEnd(r),
   onRaceEnd: (res, course) => {
     const cb = game.combat;
     if (!res) { toast('Race abandoned', 'bad', 1600); return; }
@@ -1427,6 +1440,131 @@ const mini = new MiniGames(game, {
   },
 });
 game.onTick = (dt) => mini.update(dt);
+game.ui.onMiniFinish = (def) => { if (mini.trial) mini.winTrial(def.mini === 'team' ? 'Mission complete!' : 'You made it!'); };
+game.ui.onTeamOpen = () => banner('Teamwork!', 'The golden gate is open. Everyone to the portal!', 'quest');
+game.ui.onMateDone = (name) => toast(`${name} reached the portal!`, 'good', 2000);
+
+// ---------- Worlds: a board of every world to visit, with who's playing where ----------
+const placeOf = (def) => (def === CLIMB ? 'peak' : def === MARKET_INSIDE ? 'sweep' : def.id ? (def.mini === 'race' ? 'race-' + def.id : def.id) : def.name);
+const WORLDS = [
+  ...MISSIONS.map((m) => ({ id: m.world.id, kind: 'team', name: m.name, desc: m.desc, def: m.world, need: m.need, reward: m.reward, go: () => mini.startTrial(m.world) })),
+  { id: 'lava', kind: 'solo', name: 'Lava Leap', desc: 'An obstacle course of floating platforms over lava. Flags save your place.', def: LAVA_LEAP, tag: 'Obby', go: () => mini.startTrial(LAVA_LEAP) },
+  { id: 'sky', kind: 'solo', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
+  { id: 'rush', kind: 'solo', name: 'Blob Rush', desc: 'A walled arena full of enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
+  { id: 'peak', kind: 'solo', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
+  { id: 'sweep', kind: 'solo', name: 'Supermarket Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
+  ...COURSES.map((c) => ({ id: 'race-' + c.id, kind: 'race', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
+];
+let worldsTab = 'all', placeCounts = {}, myPlace = 'world';
+const thumbs = new Map();
+function thumb(def) {
+  if (thumbs.has(def)) return thumbs.get(def);
+  const rows = def.map, H = rows.length, W = rows[0].length, cv = document.createElement('canvas'), k = Math.max(2, Math.floor(Math.min(240 / W, 150 / H)));
+  cv.width = W * k; cv.height = H * k;
+  const g = cv.getContext('2d'), top = Math.max(1, ...((def.levels || []).flat()));
+  const GC = { c: SHAPE_INFO.cube.color, o: SHAPE_INFO.sphere.color, p: SHAPE_INFO.prism.color, s: SHAPE_INFO.star.color, h: SHAPE_INFO.hex.color, g: SHAPE_INFO.gem.color };
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = rows[r][c];
+    if (ch === ' ') continue;
+    const lvl = def.levels?.[r]?.[c] || 0;
+    g.fillStyle = '##TRLjkmrnxZ~'.includes(ch) && ch !== ' ' ? (ch === '~' ? '#5ab8f0' : '#3f6b4a') : GC[ch] || { W: '#ffc93c', A: '#ffffff', F: '#9b5de5', '*': '#4cc3ff', '^': '#ff5a5f', S: '#ffffff', D: '#e86a3a', B: '#e86a3a', C: '#ff8fa3', M: '#7a6a5a', N: '#7a6a5a', k: '#bcaee6' }[ch]
+      || (def.lava ? `hsl(330,8%,${30 + (lvl / top) * 30}%)` : def.levels ? `hsl(${120 - (lvl / top) * 90},${40 - (lvl / top) * 30}%,${55 + (lvl / top) * 30}%)` : def.tint || '#8fd18f');
+    g.fillRect(c * k, r * k, k, k);
+  }
+  const url = cv.toDataURL();
+  thumbs.set(def, url);
+  return url;
+}
+function renderWorlds() {
+  const cb = game.combat, done = cb?.stats.worlds || {};
+  for (const b of $('worldsTabs').children) b.classList.toggle('on', b.dataset.t === worldsTab);
+  const n = (id) => placeCounts[id] || 0;
+  const online = net.online, me = profile.shape;
+  $('worldsNet').innerHTML = online ? `<b class="ok">● Online</b> · ${Object.values(placeCounts).reduce((a, b) => a + b, 0)} playing` : '<b class="off">● Offline</b> · team missions need friends online';
+  const list = WORLDS.filter((w) => worldsTab === 'all' || w.kind === worldsTab).sort((a, b) => n(b.id) - n(a.id));
+  $('worldsList').innerHTML = list.map((w) => {
+    const fits = w.kind !== 'team' || w.need.includes(me) || w.need.includes('any');
+    const needTxt = w.kind === 'team' ? w.need.map((s) => SHAPE_EMOJI[s]).join(' + ') : '';
+    const tags = [w.kind === 'team' ? `<span class="wtag team">👥 ${w.need.length} players: ${needTxt}</span>` : `<span class="wtag">${w.tag}</span>`,
+      n(w.id) ? `<span class="wtag live">● ${n(w.id)} here now</span>` : '',
+      done[w.id] ? `<span class="wtag done">✓ ${done[w.id]}×</span>` : '',
+      w.kind === 'team' ? `<span class="wtag">$${w.reward}</span>` : ''].join('');
+    return `<div class="wcard ${w.kind}"><img alt="" src="${thumb(w.def)}"><div class="wbody"><b>${w.name}</b><small>${w.desc}</small><div class="wtags">${tags}</div>
+      <button class="btn small" data-go="${w.id}" ${fits ? '' : 'disabled'}>${fits ? 'Play' : `Not for a ${SHAPE_INFO[me].label}`}</button></div></div>`;
+  }).join('');
+}
+function openWorlds() {
+  if (!state.inWorld || game.inMini || dlg) return;
+  closeShop(); closeInv(); closeMap();
+  if (!game.paused) { game.paused = true; worldsPaused = true; for (const k in game.input) game.input[k] = false; }
+  $('worlds').hidden = false;
+  renderWorlds();
+  if (!net.online) connect().then(() => { if (!$('worlds').hidden) renderWorlds(); });
+}
+let worldsPaused = false;
+function closeWorlds() {
+  if ($('worlds').hidden) return;
+  $('worlds').hidden = true;
+  if (worldsPaused) { game.paused = false; worldsPaused = false; }
+}
+$('worldsBtn').addEventListener('click', openWorlds);
+$('worldsClose').addEventListener('click', closeWorlds);
+$('worldsTabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { worldsTab = b.dataset.t; renderWorlds(); } });
+$('worldsList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-go]'), w = b && WORLDS.find((x) => x.id === b.dataset.go);
+  if (!w || mini.busy) return;
+  closeWorlds();
+  saveNow();
+  w.go();
+  if (w.kind === 'team') toast(net.online ? `Team mission! You need ${w.need.map((s) => SHAPE_EMOJI[s]).join(' + ')}. Invite friends to Worlds → ${w.name}` : 'You are offline: friends can\'t join you right now', net.online ? 'info' : 'bad', 3500);
+});
+// which world you are in, so you see (and only see) the players there
+function setPlace(id) {
+  myPlace = id;
+  game.clearRemotes();
+  if (net.online && state.inWorld) net.send('place', { id });
+}
+{
+  const enter = game.enterMini.bind(game), exit = game.exitMini.bind(game);
+  game.enterMini = (def) => { enter(def); setPlace(placeOf(def)); };
+  game.exitMini = () => { exit(); setPlace('world'); };
+}
+
+function onTrialEnd({ def, win, time, gems, total }) {
+  const cb = game.combat;
+  if (!cb) return;
+  const id = placeOf(def), worlds = (cb.stats.worlds ||= {}), first = !worlds[id];
+  if (!win) { toast(gems ? `Back in Shapetown with $${gems * 25} from ${gems} gems` : 'Back in Shapetown', 'info', 2200); saveSoon(); checkRewards(); return; }
+  worlds[id] = (worlds[id] || 0) + 1;
+  const mmss = `${Math.floor(time / 60)}:${String(Math.floor(time % 60)).padStart(2, '0')}`;
+  let pay = 0, title = '';
+  if (def.mini === 'team') {
+    cb.stats.missions = (cb.stats.missions || 0) + 1;
+    pay = first ? def.reward : Math.round(def.reward / 3);
+    title = first ? `Mission complete: ${def.name}!` : `${def.name} again!`;
+  } else if (def.mini === 'gems') { pay = gems >= total ? 300 : 0; title = gems >= total ? 'Every gem in the sky!' : `Sky Treasure: ${gems}/${total} gems`; }
+  else if (def.mini === 'rush') { pay = first ? 600 : 150; title = 'Blob Rush cleared!'; }
+  else { pay = first ? 800 : 200; title = `${def.name} complete!`; }
+  cb.money += pay; bumpMoney();
+  banner(title, def.mini === 'gems' ? `${gems} gems · +$${gems * 25 + pay}` : `${mmss} · +$${pay}`, 'quest');
+  saveSoon(); checkRewards();
+}
+
+// ---------- online play on/off ----------
+const onlineOn = () => net.allowed;
+function renderOnline() {
+  $('onlineSet').innerHTML = [['on', 'On'], ['off', 'Off']].map(([v, l]) => `<button data-v="${v}" class="${(v === 'on') === onlineOn() ? 'on' : ''}">${l}</button>`).join('');
+  $('onlineDesc').textContent = onlineOn()
+    ? (net.online ? 'Online: you can see, chat and team up with other players in Shapetown.' : 'On: the game looks for other players when you play.') + ' Without a Shape server, players connect to each other directly (peer to peer), so they can see your internet address.'
+    : 'Off: you play alone, and nothing is sent over the internet.';
+}
+$('onlineSet').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  try { localStorage.setItem('shape.online', b.dataset.v); } catch {}
+  if (b.dataset.v === 'off') { net.disconnect(); game.online = false; game.clearRemotes(); }
+  else connect().then((ok) => { if (ok && state.inWorld) { game.online = true; net.send('world', { join: true, place: myPlace }); } renderOnline(); });
+  renderOnline(); updateNetStatus();
+});
 game.mini = mini; // handy for debugging
 const RECIPES = [
   { id: 'logvest', need: { log: 3 }, gives: 'Log armour' },
@@ -1534,8 +1672,10 @@ function startExplore() {
   worldShape = profile.shape;
   const saved = loadWorld();
   game.startWorld(saved, { online: net.online });
-  if (net.online) net.send('world', { join: true });
-  else connect().then((ok) => { if (ok && state.inWorld) { game.online = true; net.send('world', { join: true }); } });
+  myPlace = 'world';
+  if (net.online) net.send('world', { join: true, place: 'world' });
+  else connect().then((ok) => { if (ok && state.inWorld) { game.online = true; net.send('world', { join: true, place: myPlace }); } });
+  $('worldsBtn').hidden = false;
   $('hStage').textContent = WORLD.name;
   $('restartBtn').hidden = true;
   $('quitBtn').textContent = 'Menu';
@@ -1572,6 +1712,7 @@ function leaveExplore() {
   state.inWorld = false;
   net.send('world', { join: false });
   game.clearRemotes();
+  closeWorlds(); $('worldsBtn').hidden = true;
   closeDialog();
   closeShop();
   hideCombatHud();
@@ -1705,7 +1846,8 @@ addEventListener('keydown', (e) => {
 
 // ---------- errands: parcels and rescues, given in conversation ----------
 const npcName = (id) => W0.npcs.find((n) => n.id === id)?.name || 'a villager';
-const errandState = (id) => (game.lv.errands[id] ||= { s: 0 });
+// (mini worlds have no errands: nothing there counts towards them)
+const errandState = (id) => (game.inMini || !game.lv?.errands ? { s: 0 } : (game.lv.errands[id] ||= { s: 0 }));
 // the marks over villagers' heads: '!' has an errand for you, '?' you can finish one with them
 function updateMarks() {
   if (!state.inWorld || !game.lv?.errands) return;

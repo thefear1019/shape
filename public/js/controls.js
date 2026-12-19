@@ -23,6 +23,7 @@ export const ACTIONS = [
   { id: 'tree', label: 'Skill tree', keys: ['KeyK', ''] },
   { id: 'pets', label: 'Pets', keys: ['KeyP', ''] },
   { id: 'map', label: 'World map', keys: ['Tab', ''] },
+  { id: 'worlds', label: 'Worlds: missions, adventures, races', keys: ['KeyO', ''] },
   { id: 'chat', label: 'Chat', keys: ['Enter', ''] },
   { id: 'music', label: 'Music on/off', keys: ['KeyM', ''] },
   { id: 'view', label: 'Switch camera: third person / 2D', keys: ['KeyV', ''] },

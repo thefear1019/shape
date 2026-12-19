@@ -13,7 +13,7 @@
 </head>
 <body>
 <h1>Shape: privacy policy</h1>
-<p class="date">Last updated: 18 December 2026</p>
+<p class="date">Last updated: 19 December 2026</p>
 
 <p>Shape is a free 3D game. This policy covers the Shape app for Android and the web version of the game.</p>
 
@@ -27,10 +27,12 @@
 <p>The game downloads its 3D engine from jsDelivr (cdn.jsdelivr.net) and its fonts from Google Fonts (fonts.googleapis.com and fonts.gstatic.com). These are ordinary web requests, so those services receive your device's IP address and basic browser details, under their own privacy policies. Shape sends them nothing else.</p>
 
 <h2>Multiplayer and chat</h2>
-<p>The Android app and the GitHub Pages version play solo only. They never connect to a multiplayer server, so nothing you type is sent anywhere. Multiplayer and chat work only if someone runs their own Shape server and you open the game from it. In that case, your shape's name, look, position and chat messages are shared live with the other players on that server and are not stored.</p>
+<p>Online play is on by default and can be switched off in Settings (Online play: Off). When it is off, the game sends nothing about you anywhere.</p>
+<p>When it is on, the game connects you with other players. The Android app and the GitHub Pages version have no Shape server: players find each other through the free public PeerJS broker (0.peerjs.com), then connect directly to each other's devices (peer to peer, using WebRTC). One player's device relays the game for everyone in the same public world. This means other players' devices, the broker, and (if a direct link is not possible) the PeerJS relay servers can see your device's IP address. If you open the game from someone's own Shape server, you connect to that server instead.</p>
+<p>What is shared with the other players: your shape's name, shape and colours, where you are and what you do in the game, and the chat messages you send. None of it is stored: it exists only while you are playing. Chat is plain text, limited in length and speed, and you can mute any player.</p>
 
 <h2>Children</h2>
-<p>Shape collects no personal information from anyone, including children.</p>
+<p>Shape collects no personal information from anyone, including children. Because online play lets players chat and see each other's chosen names, parents may want to switch online play off in Settings.</p>
 
 <h2>Changes</h2>
 <p>If this policy changes, the new version will be posted on this page with a new date.</p>

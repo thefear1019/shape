@@ -507,7 +507,7 @@ export class Combat {
     const at = this.g.screenPos(new THREE.Vector3(e.x, e.def.boss ? 3.5 : e.type === 'brute' ? 1.8 : 1.2, e.z));
     if (e.def.boss) this.g.ui.onBoss?.({ name: e.def.name, hp: Math.max(0, e.hp), max: e.max, phase: this.phase(e) });
     if (e.hp <= 0) {
-      e.alive = false; e.g.visible = false; e.respawn = e.minion ? Infinity : RESPAWN;
+      e.alive = false; e.g.visible = false; e.respawn = e.minion || this.g.stage.def.noRespawn ? Infinity : RESPAWN;
       if (e.def.boss) this.bossDefeated(e);
       this.stats.kills[e.type] = (this.stats.kills[e.type] || 0) + 1;
       this.g.ui.onKill?.(e);

@@ -11,12 +11,12 @@ npm start
 
 Open http://localhost:3000. To play with friends on the same Wi-Fi, they open `http://<your-computer's-IP>:3000`. Set `PORT` to use a different port.
 
-Solo works by opening the page even with no server (for example from a static host). Team, Competition and chat need `npm start` running.
+Solo works by opening the page even with no server (for example from a static host). Online play works everywhere: with `npm start` players connect to the server; anywhere else they connect peer to peer (see **Online play** below).
 
 ## Play on the web
 The game is published with GitHub Pages at **https://thefear1019.github.io/shape/**. Every push to `main` redeploys it (see `.github/workflows/pages.yml`). Turn it on once in the repository's **Settings > Pages**, with **Source: GitHub Actions**.
 
-That site is static, so it has no Shapetown server: Explore, the arenas, the shop, quests and the Titan all work, but online rooms, the shared world and chat don't. For those, run `server.js` on a host that runs Node.
+That site is static, so it has no Shapetown server, but online play still works there (and in the Android app) peer to peer. See **Online play**.
 
 ## Look
 A bright voxel world: each level is a floating island of grass-topped dirt blocks with hedge walls, stone paths, trees, distant islands, clouds and butterflies, seen from a high three-quarter camera that follows you.
@@ -64,6 +64,8 @@ One connected world of twelve areas in a 4 × 3 grid, joined by stone bridges ov
   | Rainbow | Visit all six towns |
   | Goldie | Win all six courses |
   | Peaky | Climb to the top of Shape Peak |
+  | Pally | Complete a team mission |
+  | Hopper | Beat Lava Leap |
   | Titan Jr | Defeat the Titan |
 
   A new pet comes along straight away. Swap or send pets home in the Bag's **Pets** tab (P).
@@ -154,6 +156,35 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Items**: bombs (a 70-damage blast) and skill tomes.
 - **Bag** (I): wear or take off equipment, use items, hold a weapon, level up skills, and see all your stats.
 
+## Worlds
+Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team missions, Adventures, Races.
+
+- **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
+- **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.
+- **Blob Rush**: a walled arena of 16 enemies that stay down. Clear it: $600 the first time, $150 after.
+- **Shape Peak**, the **Supermarket Sweep** and the **six race courses** are on the board too.
+
+### Team missions
+They need several players together, of the right shapes:
+
+| Mission | Players | Reward |
+|---|---|---|
+| Circle & Square | ⚪ + ⬛ | $400 |
+| Starlight Trio | ⚪ + ⚪ + ⭐ | $600 |
+| Pointy Pals | 🔺 + ⬢ | $450 |
+| Gem Heist | 💎 + ⬛ + 🔺 | $650 |
+| Any Three | any 3 shapes | $500 |
+| Full House | one of every shape | $1500 |
+
+Every player has a lane behind a gate only their shape fits through. A button in each lane opens the door in **another player's** lane, so nobody gets through alone. At the top, everyone stands on a glowing pad of their own shape **at the same time** and the golden team gate opens to the portal. The top bar shows which shapes are there (⚪✓ ⬛…). Buttons and the gate are shared, and a player who joins late catches up. Repeat runs pay a third of the reward. The Worlds board only lets you start missions your shape can help with.
+
+## Online play
+Online play is on by default (Settings: Online play). Other players in the same place show up as see-through ghosts with name tags; you only see the players in your own world or mission.
+
+- **With our server** (`npm start`): everyone connects to it over a WebSocket.
+- **Anywhere else** (the GitHub Pages site, the Android app): players meet on the free public [PeerJS](https://peerjs.com) broker and connect **peer to peer** (WebRTC). The first player in a public world becomes its host: their browser runs the same hub code as the server (`public/js/hub.js`) and the others connect to them. If the host leaves, the next player to reconnect takes over (about 15 seconds). A public world holds 16 players; when it's full you go to the next one.
+- Peer to peer means other players (and the broker) can see your IP address, and a host on a slow phone makes things laggier for everyone. For a bigger or more private game, run `server.js` on a Node host.
+
 ## Maps
 A round **minimap** in the top right shows the land around you, with north always up and the name of the area you're in at the bottom. Click it, or press **Tab**, for the whole map.
 
@@ -163,7 +194,7 @@ A round **minimap** in the top right shows the land around you, with north alway
 - Areas you haven't found yet stay hidden in the clouds. The map works inside Shape Peak too.
 
 ## Quests
-31 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *King of the hill*, *Best friends*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
+33 quests and 7 errands sit on the left, each with a progress bar and a money reward: *Say hello*, *Tourist*, *Gear up*, *On your marks*, *Gold cup*, *Cup collector*, *King of the hill*, *Better together*, *World hopper*, *Best friends*, *Supermarket Sweep*, *Fresh coat*, *Handmade*, *Pest control*, *Level up*, *Bounce house*, *Leap of faith*, *Crusher*, *Turret trouble*, *Collector*, *Signature move*, *Branching out*, *Brute force*, *Treasure hunter*, *Team up*, *Timber!*, *Rock breaker*, *Bridge builder*, *Secret seeker*, *Wall breaker*, *Grand tour*, *Into the wild* and *Titan slayer*. Use the buttons on the panel to hide it (–), show the next three (3) or show every quest, done ones included (All). **Click a quest for a hint.** Finishing one shows a banner with its reward. Quests, kills and money all add to your explorer XP.
 
 ## Rewards
 - **Explorer level**: an XP bar in Shapetown. Gems give 10 XP, villagers 5, new areas 20, a race win 30, a full sweep 20 and crafting 10. Levelling up sets off a banner, a fanfare and confetti.
@@ -208,7 +239,7 @@ A round **minimap** in the top right shows the land around you, with north alway
 Name, character (Cube, Ball, Prism, Star, Hex, Gem), one colour or a mix of two or three (pick Two or Three, then choose a colour for the top, middle and bottom; your shape blends between them), finish (Matte, Glossy, Metal, Neon) and eyes on or off. Saved in your browser and shown to other players.
 
 ### Modes
-- **Explore**: the open world above, alone or alongside everyone online.
+- **Explore**: the open world above, alone or alongside everyone online, with the Worlds board and team missions.
 - **Arena practice** (solo): 6 levels, from *Meadow Gates* to *Sky Citadel*. Stars: 1 for finishing, 1 for collecting every gem, 1 for beating the par time. Finishing a level unlocks the next.
 - **Competition**: up to 8 players, each in their own copy of the level, race to the portal. Points by place: 10, 8, 6, 5, 4, 3, 2, 1.
 - **Team**: Red vs Blue. **Teammates share one world**: a button, crate push or gem from one teammate happens for the whole team, and a teammate can stand on a plate to hold a door open for you. Same points; the team with more total wins. Players can switch team in the room.
@@ -224,7 +255,7 @@ Generated live in the browser (no audio files): a calm theme in the menus, a gen
 - Server limits: 200 characters, 5 messages per 5 seconds. All text is shown as plain text.
 
 ## Android app (Google Play)
-`android/` is a [Capacitor](https://capacitorjs.com) project that wraps `public/` into an Android app (`io.github.thefear1019.shape`). Every push to `main` that changes the game runs the **Build Android app** workflow. It puts a Play bundle (`.aab`) and a test APK on the `android-latest` pre-release. The app plays solo (no server), and needs internet on first launch to load the 3D engine and fonts.
+`android/` is a [Capacitor](https://capacitorjs.com) project that wraps `public/` into an Android app (`io.github.thefear1019.shape`). Every push to `main` that changes the game runs the **Build Android app** workflow. It puts a Play bundle (`.aab`) and a test APK on the `android-latest` pre-release. The app plays online peer to peer (or solo, with Online play off in Settings), and needs internet on first launch to load the 3D engine and fonts.
 
 `store/LISTING.md` has the store text, the Play Console answers and the upload steps. `store/` also holds the icon, the feature graphic and the phone screenshots. The privacy policy is at `public/privacy.html`.
 
@@ -237,7 +268,9 @@ npm ci && npx cap sync android && cd android && ./gradlew bundleRelease
 ## Project layout
 
 ```
-server.js            Static file server + WebSocket rooms, races, chat (Node, `ws`)
+server.js            Static file server + WebSocket transport for the hub (Node, `ws`)
+public/js/hub.js     Rooms, races, chat, the shared world and its places (runs in server.js or in a host's browser)
+public/js/net.js     Online play: WebSocket to our server, or peer to peer through PeerJS
 public/index.html    Screens: menu, stages, lobby, room, HUD, results, chat
 public/style.css
 public/js/main.js    UI glue, profile, progress, chat, online flow
@@ -261,7 +294,7 @@ Levels are text maps in `STAGES` in `public/js/stages.js`, one character per 2×
 
 ## Turning it into an app later
 - **Already installable**: served over HTTPS (or localhost), browsers offer "Install app" / "Add to Home Screen" via the manifest and service worker.
-- **App stores**: wrap `public/` with [Capacitor](https://capacitorjs.com) for iOS/Android, or Electron/Tauri for desktop, and point `net.js` at your hosted server URL instead of `location.host`.
+- **App stores**: wrap `public/` with [Capacitor](https://capacitorjs.com) for iOS/Android, or Electron/Tauri for desktop. Online play already works there peer to peer; to use a hosted server instead, point `net.js` at its URL.
 - **Hosting the server**: any Node host with WebSockets (Render, Fly.io, Railway, a VPS). Put it behind HTTPS so it uses `wss://`.
 - Three.js loads from the jsDelivr CDN through the import map in `index.html`. For a fully offline app, `npm i three@0.170.0` and point the import map at a local copy.
 

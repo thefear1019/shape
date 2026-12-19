@@ -388,6 +388,7 @@ export class Game {
         if (is('tree', e.code)) { e.preventDefault(); this.ui.onKey?.('tree'); }
         if (is('map', e.code)) { e.preventDefault(); this.ui.onKey?.('map'); }
         if (is('pets', e.code)) { e.preventDefault(); this.ui.onKey?.('pets'); }
+        if (is('worlds', e.code)) { e.preventDefault(); this.ui.onKey?.('worlds'); }
       }
     });
     addEventListener('keyup', (e) => { for (const a of MOVES) if (is(a, e.code)) this.input[a] = false; });
@@ -624,7 +625,13 @@ export class Game {
     this.yaw = def.yaw ?? 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = false; this.known = null;
     this.follower = null; this.buddy = null; this.npcMarks = {};
-    this.load(parseMap(def, -2), {});
+    this.load(parseMap(def, -2), { online: this.online, shared: !!def.shared });
+    if (def.lava) { // a sea of lava under the course
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: '#ff6a1a' }));
+      m.rotation.x = -Math.PI / 2; m.position.set(this.stage.W, -3.5, this.stage.H); this.world.add(m);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.25 }));
+      glow.rotation.x = -Math.PI / 2; glow.position.set(this.stage.W, -3.45, this.stage.H); this.world.add(glow); this.lavaGlow = glow;
+    }
     this.lv.visited = new Set((def.regions || []).map((g) => g.name)); // nothing hidden in the clouds here
     if (def.combat) {
       this.combat = new Combat(this);
@@ -640,7 +647,7 @@ export class Game {
     // money, ammo, kills, loot and health earned in there go home with you
     if (this.combat && sv) Object.assign(sv, this.combat.getSave(), { chests: sv.chests });
     this.inMini = null; this.worldSnap = null;
-    this.startWorld(sv);
+    this.startWorld(sv, { online: this.online });
   }
 
   // Everything needed to continue the adventure later.
@@ -750,7 +757,21 @@ export class Game {
       W.add(m);
       return m;
     };
-    this.doorObjs = [...st.doors.map((d) => ({ d, m: mkDoor(d, '#e86a3a') })), ...st.holds.map((d) => ({ d, m: mkDoor(d, '#3a86ff') }))];
+    this.doorObjs = [...st.doors.map((d) => ({ d, m: mkDoor(d, '#e86a3a') })), ...st.holds.map((d) => ({ d, m: mkDoor(d, '#3a86ff') })),
+      ...st.teamGates.map((d) => ({ d, m: mkDoor(d, '#ffc93c') }))];
+    // team pads: a glowing ring with the shape that has to stand on it floating above
+    this.padObjs = st.pads.map((pd) => {
+      const grp = new THREE.Group(), col = pd.shape === 'any' ? '#ffffff' : SHAPE_INFO[pd.shape].color;
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 0.16, 32), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.4 }));
+      ring.position.y = 0.08; ring.receiveShadow = true;
+      const icon = new THREE.Group();
+      fillPiece(icon, { color: col, finish: 'neon', eyes: false }, pd.shape === 'any' ? 'sphere' : pd.shape);
+      icon.scale.setScalar(0.45); icon.position.y = 1.5;
+      grp.add(ring, icon);
+      grp.position.copy(at(pd, 0));
+      W.add(grp);
+      return { pd, ring, icon };
+    });
     this.buttonObjs = st.buttons.map((b) => {
       const m = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.3, 24), new THREE.MeshStandardMaterial({ color: '#e86a3a', roughness: 0.4 }));
       m.position.copy(at(b, 0.15));
@@ -975,7 +996,7 @@ export class Game {
     if (this.heightAt(r, c) > this.p.y + 0.55) return 'ledge';
     if (this.crateAt(r, c)) return 'crate';
     if (GATES[ch]) return !this.gateOpen(ch) ? 'gate' : this.p.y > 0.45 ? 'wall' : false;
-    if ((ch === 'D' || ch === 'H') && !this.doorOpen(r, c)) return 'wall';
+    if ((ch === 'D' || ch === 'H' || ch === 'W') && !this.doorOpen(r, c)) return ch === 'W' ? 'team' : 'wall';
     if (ch === 'Y') return !(this.isWorld ? this.starOpen() : this.shape === 'star') ? 'star' : this.p.y > 0.45 ? 'wall' : false;
     // low bars: the Ball slides under; so does anyone's slide crush
     if (ch === '=') return this.p.slide > 0 || this.p.crush > 0 ? false : 'bar';
@@ -1129,6 +1150,7 @@ export class Game {
   doorOpen(r, c) {
     const d = this.stage.doorAt.get(key(r, c));
     if (!d) return true;
+    if (d.kind === 'W') return !!this.lv.teamOpen;
     return d.kind === 'D' ? this.lv.pressed.has(d.link) : this.lv.held.has(d.link);
   }
 
@@ -1157,7 +1179,7 @@ export class Game {
     if (cr.anim) return false;
     const tr = cr.r + dr, tc = cr.c + dc, ch = this.stage.at(tr, tc), lv = this.lv;
     const fills = this.isVoid(tr, tc);
-    if (!fills && (SOLID.has(ch) || GATES[ch] || this.crateAt(tr, tc) || ((ch === 'D' || ch === 'H') && !this.doorOpen(tr, tc)))) return false;
+    if (!fills && (SOLID.has(ch) || GATES[ch] || this.crateAt(tr, tc) || ((ch === 'D' || ch === 'H' || ch === 'W') && !this.doorOpen(tr, tc)))) return false;
     const from = [cr.r, cr.c];
     cr.anim = { from: cr.mesh.position.clone(), t: 0, sink: fills };
     cr.r = tr; cr.c = tc;
@@ -1262,6 +1284,8 @@ export class Game {
     else if (a.a === 'break' && Array.isArray(a.b)) this.breakCell(a.b[0], a.b[1], false, 'remote');
     else if (a.a === 'bridge' && Array.isArray(a.b)) this.addBridge(a.b[0], a.b[1], true);
     else if (a.a === 'reveal' && Array.isArray(a.b)) this.revealCell(a.b[0], a.b[1], true);
+    else if (a.a === 'team') this.openTeam(true);
+    else if (a.a === 'done' && !a.replay) this.ui.onMateDone?.(a.name);
     else if (a.a === 'push' && Array.isArray(a.f) && Array.isArray(a.to)) {
       const cr = this.crateAt(a.f[0], a.f[1]);
       if (cr) { cr.anim = null; this.tryPush(cr, a.to[0] - a.f[0], a.to[1] - a.f[1], true); }
@@ -1397,13 +1421,17 @@ export class Game {
         lv.hintAt = this.t + 1.6;
         const gch = st.at(hit.r, hit.c), gl = SHAPE_INFO[GATES[gch]].label;
         if (this.isWorld) this.msg('Locked! The red gate opens for explorers of level 5 and up', 'bad');
+        else if (this.inMini) this.msg(`Only a ${gl} fits through here. Bring a ${gl} friend!`, 'bad');
         else { this.msg(`Morph into a ${gl} to fit`, 'bad'); this.ui.onNeed?.(GATES[gch]); }
+      } else if (hit.b === 'team' && this.t > lv.hintAt) {
+        lv.hintAt = this.t + 2;
+        this.msg('The golden gate opens when every pad has its shape standing on it, all at once', 'info');
       }
     }
     if (!pushing) lv.pushT = 0;
     // gently centre the player in a gate's opening while passing through
     const r0 = idx(p.z), c0 = idx(p.x), here = st.at(r0, c0);
-    if (GATES[here] || here === 'D' || here === 'H' || here === 'Y' || here === '=') {
+    if (GATES[here] || here === 'D' || here === 'H' || here === 'W' || here === 'Y' || here === '=') {
       const g = st.gates.find((q) => q.r === r0 && q.c === c0) || st.doorAt.get(key(r0, c0)) ||
         st.starDoors.find((q) => q.r === r0 && q.c === c0) || st.bars.find((q) => q.r === r0 && q.c === c0);
       const cc = this.center({ r: r0, c: c0 });
@@ -1470,7 +1498,8 @@ export class Game {
     if (wet && Math.hypot(p.vx, p.vz) > 1 && Math.random() < dt * 10) this.sparks(this.feet(WADE), ['#ffffff', '#bfeaff'], 1, { speed: 1.2, up: 1.2, life: 0.4, gravity: 3 });
     p.wet = wet;
     if (p.grounded) lv.groundY = p.y;
-    if (p.y < -6 || (lv.groundY != null && p.y < lv.groundY - 8)) return this.respawn(this.inMini?.mini === 'climb' ? 'You fell! Back to your flag' : 'Whoops! Press Space to jump gaps');
+    if (this.inMini?.lava && p.y < -3) return this.respawn('Into the lava! Back to your flag');
+    if (p.y < -6 || (lv.groundY != null && p.y < lv.groundY - 8)) return this.respawn(this.inMini?.mini === 'climb' || this.inMini?.mini === 'gems' ? 'You fell! Back to your flag' : 'Whoops! Press Space to jump gaps');
     if (river && !water && p.y < 0.05) {
       sfx.splash?.();
       this.sparks(this.feet(0), ['#bfeaff', '#ffffff', '#4cc3ff'], 26, { speed: 3.5, up: 5, life: 0.7 });
@@ -1565,6 +1594,8 @@ export class Game {
     if (here === 'F') {
       if (this.isWorld) {
         if (!lv.crown) { lv.crown = true; sfx.fanfare?.(); this.celebrate(160); this.shake = 0.3; this.ui.onCrown?.({ gems: lv.gems.size, total: st.gems.length, time: lv.playTime }); this.ui.onSave?.(); }
+      } else if (this.inMini) {
+        if (!lv.finished) { lv.finished = true; sfx.finish(); this.celebrate(120); this.ui.onMiniFinish?.(this.inMini); }
       } else {
         this.mode = 'done';
         sfx.finish();
@@ -1582,6 +1613,23 @@ export class Game {
       lv.crates.some((k) => !k.sunk && k.r === pl.r && k.c === pl.c) ||
       (this.p && on(this.p.x, this.p.z, pl)) ||
       (this.shared && [...this.remotes.values()].some((rm) => rm.has && on(rm.target.x, rm.target.z, pl)))).map((pl) => key(pl.r, pl.c)));
+    // team pads: each needs a player of its shape on it, all at the same moment
+    if (st.pads.length) {
+      const who = [];
+      if (this.p) who.push({ x: this.p.x, z: this.p.z, shape: this.shape });
+      for (const rm of this.remotes.values()) if (rm.has) who.push({ x: rm.target.x, z: rm.target.z, shape: rm.shape });
+      lv.padsOn = st.pads.map((pd) => who.some((w) => on(w.x, w.z, pd) && (pd.shape === 'any' || pd.shape === w.shape)));
+      if (!lv.teamOpen && lv.padsOn.every(Boolean)) this.openTeam(false);
+    }
+  }
+  // the golden team gate opens (for everyone: whoever sees all the pads held first tells the others)
+  openTeam(remote) {
+    if (!this.lv || this.lv.teamOpen) return;
+    this.lv.teamOpen = true;
+    sfx.fanfare?.(); this.celebrate(120); this.shake = 0.25;
+    this.msg('Teamwork! The golden gate is open', 'good');
+    if (!remote) this.ui.onAct?.({ a: 'team' });
+    this.ui.onTeamOpen?.();
   }
 
   feet(y = 0) { return new THREE.Vector3(this.p.x, this.p.y + y, this.p.z); }
@@ -1670,6 +1718,11 @@ export class Game {
     }
     st.buttons.forEach((b, i) => { const on = lv.pressed.has(key(b.r, b.c)), m = this.buttonObjs[i]; m.scale.y = on ? 0.3 : 1; m.position.y = on ? 0.05 : 0.15; });
     st.plates.forEach((pl, i) => { this.plateObjs[i].position.y = lv.held.has(key(pl.r, pl.c)) ? 0.02 : 0.08; });
+    (this.padObjs || []).forEach((o, i) => {
+      const onp = lv.padsOn?.[i] || lv.teamOpen;
+      o.icon.rotation.y = now * 1.5; o.icon.position.y = 1.5 + Math.sin(now * 2 + i) * 0.12;
+      o.ring.material.emissiveIntensity = onp ? 1.3 : 0.25 + Math.sin(now * 3) * 0.1; o.ring.position.y = onp ? 0.03 : 0.08;
+    });
     for (const g of this.shrineObjs) {
       const done = lv.shrines.has(g.userData.sh.id);
       g.userData.icon.rotation.y = now * 1.2;

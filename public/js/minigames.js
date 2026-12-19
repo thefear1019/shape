@@ -31,7 +31,7 @@ function tag(text, color) {
 
 export class MiniGames {
   constructor(game, ui) { this.g = game; this.ui = ui; this.race = null; this.sweep = null; }
-  get busy() { return !!(this.race || this.sweep || this.climb); }
+  get busy() { return !!(this.race || this.sweep || this.climb || this.trial); }
 
   // ---------- Shape Race: two laps of a course, against three racers ----------
   // course: one of COURSES. The race happens in the course's own world.
@@ -275,22 +275,87 @@ export class MiniGames {
     this.ui.onClimbEnd?.({ summit, time: c.t, high: c.high });
   }
 
+  // ---------- worlds from the Worlds board: an obstacle course, a gem hunt, an arena, team missions ----------
+  startTrial(def) {
+    if (this.busy) return;
+    const g = this.g;
+    g.enterMini(def);
+    this.trial = { def, t: 0, leave: 0, win: false, gems: 0, total: g.stage.gems.length, mates: new Set() };
+    const hello = { obby: 'reach the portal!', gems: `grab the gems in ${def.time}s!`, rush: 'defeat every enemy!', team: 'work together to open the golden gate!' }[def.mini];
+    this.ui.onMini?.({ kind: def.mini, text: `${def.name} · ${hello}` });
+    sfx.go?.();
+  }
+  updateTrial(dt) {
+    const tr = this.trial, g = this.g, d = tr.def;
+    if (g.lavaGlow) g.lavaGlow.material.opacity = 0.18 + Math.sin(performance.now() / 400) * 0.08;
+    if (tr.leave) { if (performance.now() > tr.leave) this.endTrial(); return; } // real seconds
+    tr.t += dt;
+    const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    let text = '';
+    if (d.mini === 'obby') text = `${d.name} · ${clock(tr.t)} · reach the portal`;
+    if (d.mini === 'gems') {
+      tr.gems = g.lv.gems.size;
+      const left = Math.max(0, d.time - tr.t);
+      text = `${d.name} · 💎 ${tr.gems}/${tr.total} · ${clock(left)} left`;
+      if (tr.gems >= tr.total) return this.winTrial(`All ${tr.total} gems!`);
+      if (left <= 0) return this.winTrial(`Time! ${tr.gems} gems`, tr.gems > 0);
+    }
+    if (d.mini === 'rush') {
+      const left = g.combat ? g.combat.enemies.filter((e) => e.alive).length : 0;
+      text = `${d.name} · ${left} left · ${clock(tr.t)}`;
+      if (g.combat && !left) return this.winTrial('Arena cleared!');
+    }
+    if (d.mini === 'team') {
+      // who is here, against who the mission needs
+      const have = [g.shape, ...[...g.remotes.values()].filter((r) => r.has).map((r) => r.shape)];
+      const pool = [...have];
+      const marks = d.need.map((sh) => {
+        const i = sh === 'any' ? (pool.length ? 0 : -1) : pool.indexOf(sh);
+        if (i >= 0) pool.splice(i, 1);
+        return SHAPE_EMOJI[sh] + (i >= 0 ? '✓' : '…');
+      });
+      const ready = marks.every((m) => m.endsWith('✓'));
+      text = `${d.name} · ${marks.join(' ')} · ${g.lv.teamOpen ? 'gate open: reach the portal!' : ready ? 'everyone is here: all stand on your pads!' : 'waiting for friends'}`;
+    }
+    this.ui.onMini?.({ kind: d.mini, text });
+  }
+  // the player reached the portal (game.js) or finished some other way
+  winTrial(msg, win = true) {
+    const tr = this.trial;
+    if (!tr || tr.leave) return;
+    tr.win = win; tr.leave = performance.now() + 3500;
+    this.ui.onCount?.(win ? 'Done!' : 'Time!');
+    if (win) { sfx.fanfare?.(); this.g.celebrate(160); }
+    this.ui.onMini?.({ kind: tr.def.mini, text: `${tr.def.name} · ${msg} · ${tr.t.toFixed(1)}s` });
+    if (win && tr.def.mini === 'team') this.ui.onAct?.({ a: 'done' });
+  }
+  endTrial(quit = false) {
+    const tr = this.trial;
+    this.trial = null;
+    this.ui.onMini?.(null);
+    this.g.exitMini();
+    this.ui.onTrialEnd?.({ def: tr.def, win: !quit && tr.win, time: tr.t, gems: tr.gems, total: tr.total });
+  }
+
   update(dt) {
+    if (this.trial) this.updateTrial(dt);
     if (this.race) this.updateRace(dt);
     if (this.sweep) this.updateSweep(dt);
     if (this.climb) this.updateClimb(dt);
   }
   // leaving the game altogether: nothing to clean up, the world is cleared anyway
   cancel() {
-    this.race = null; this.sweep = null; this.climb = null;
+    this.race = null; this.sweep = null; this.climb = null; this.trial = null;
     this.ui.onMini?.(null);
   }
   // give up and go back to Shapetown
   quit() {
     if (this.race) this.endRace(null);
     else if (this.climb) this.endClimb(false);
+    else if (this.trial) this.endTrial(true);
     else if (this.sweep) { const got = this.sweep.items.filter((i) => i.got).length, total = this.sweep.items.length; this.sweep = null; this.ui.onMini?.(null); this.g.exitMini(); this.ui.onSweepEnd?.({ got, total, left: 0, quit: true }); }
     else this.g.exitMini();
   }
 }
+export const SHAPE_EMOJI = { cube: '⬛', sphere: '⚪', prism: '🔺', star: '⭐', hex: '⬢', gem: '💎', any: '🔷' };
 export const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');

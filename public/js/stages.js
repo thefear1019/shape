@@ -185,11 +185,11 @@ export function parseMap(d, index) {
   const at = (r, c) => (r >= 0 && r < H && c >= 0 && c < W ? rows[r][c] : ' ');
   const st = { index, def: d, W, H, at, start: null, finish: [], gates: [], doors: [], holds: [], buttons: [],
     plates: [], crates: [], gems: [], checks: [], spikes: [], movers: [], shrines: [], npcs: [], houses: [], doorAt: new Map(),
-    starDoors: [], bars: [], chests: [], secrets: [] };
-  const roll = (ch) => !SOLID.has(ch) && ch !== ' ' && !GATE_SHAPE[ch] && ch !== 'D' && ch !== 'H' && ch !== 'Y' && ch !== '=';
+    starDoors: [], bars: [], chests: [], secrets: [], pads: [], teamGates: [] };
+  const roll = (ch) => !SOLID.has(ch) && ch !== ' ' && !GATE_SHAPE[ch] && ch !== 'D' && ch !== 'H' && ch !== 'W' && ch !== 'Y' && ch !== '=';
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = at(r, c), cell = { r, c };
-    if (GATE_SHAPE[ch] || ch === 'D' || ch === 'H' || ch === 'Y' || ch === '=') {
+    if (GATE_SHAPE[ch] || ch === 'D' || ch === 'H' || ch === 'W' || ch === 'Y' || ch === '=') {
       // walls north and south -> you walk through east-west ("x"), otherwise north-south ("z")
       cell.axis = SOLID.has(at(r - 1, c)) && SOLID.has(at(r + 1, c)) ? 'x' : 'z';
     }
@@ -198,6 +198,8 @@ export function parseMap(d, index) {
     else if (ch === 'F') st.finish.push(cell);
     else if (ch === 'D') st.doors.push(cell);
     else if (ch === 'H') st.holds.push(cell);
+    else if (ch === 'W') st.teamGates.push(cell);
+    else if (ch === 'A') st.pads.push({ ...cell, shape: d.pads?.[r + ',' + c] || 'any' });
     else if (ch === 'B') st.buttons.push(cell);
     else if (ch === 'P') st.plates.push(cell);
     else if (ch === 'X') st.crates.push(cell);
@@ -226,8 +228,9 @@ export function parseMap(d, index) {
   }
   const nearest = (list, cell) => list.reduce((best, x) =>
     (!best || Math.abs(x.r - cell.r) + Math.abs(x.c - cell.c) < Math.abs(best.r - cell.r) + Math.abs(best.c - cell.c) ? x : best), null);
-  for (const dr of st.doors) { const b = nearest(st.buttons, dr); dr.link = b ? b.r + ',' + b.c : null; dr.kind = 'D'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
+  for (const dr of st.doors) { const b = nearest(st.buttons, dr); dr.link = d.links?.[dr.r + ',' + dr.c] || (b ? b.r + ',' + b.c : null); dr.kind = 'D'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
   for (const dr of st.holds) { const p = nearest(st.plates, dr); dr.link = p ? p.r + ',' + p.c : null; dr.kind = 'H'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
+  for (const dr of st.teamGates) { dr.kind = 'W'; st.doorAt.set(dr.r + ',' + dr.c, dr); }
   // ground height: raised terrain, and things standing on it (a gem between two high cells is up there too)
   const lvl = d.levels, step = d.step || 0.8;
   const raw = lvl ? (r, c) => (lvl[r]?.[c] || 0) * step || HEIGHT[at(r, c)] || 0 : (r, c) => HEIGHT[at(r, c)] || 0;
@@ -799,3 +802,127 @@ export const CLIMB = (() => {
     spawns: { 'Base Camp': { blob: 7 }, 'Windy Ledges': { blob: 5, spiker: 3 }, 'Spike Ridge': { blob: 4, spiker: 4, brute: 1 }, 'Cloud Steps': { blob: 3, spiker: 3, brute: 2 }, 'The Summit': { brute: 1 } },
   };
 })();
+
+// ---------- more worlds: the Worlds board (main.js) lists these next to the race courses ----------
+// a grid of open sky to draw a world on
+const sky = (H, W, ch = ' ') => Array.from({ length: H }, () => Array(W).fill(ch));
+const putIn = (g, r, c, ch) => { if (g[r] && g[r][c] !== undefined) g[r][c] = ch; };
+const box = (g, r0, c0, r1, c1, ch) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) putIn(g, r, c, ch); };
+
+// Lava Leap: an obstacle course of floating platforms over a sea of lava. Jump pads, thin beams,
+// spike strips, rolling boulders and stairs, with a flag after every part. Reach the portal.
+export const LAVA_LEAP = (() => {
+  const W = 15, parts = ['pads', 'beam', 'spikes', 'stairs', 'boulder', 'pads', 'zig', 'spikes', 'beam', 'boulder', 'stairs', 'pads'];
+  const rows = []; // built bottom-up, flipped at the end
+  const lv = [];
+  let level = 0;
+  const row = (cells, h = level) => { const g = Array(W).fill(' '); for (const [c, ch] of cells) g[c] = ch; rows.push(g); lv.push(Array(W).fill(h)); };
+  const span = (a, b, ch = '.') => Array.from({ length: b - a + 1 }, (_, i) => [a + i, ch]);
+  const mid = 7;
+  // the start platform
+  for (let i = 0; i < 4; i++) row(span(4, 10, i === 1 ? '.' : '.'));
+  rows[1][mid] = 'S';
+  const flag = () => { row(span(5, 9)); row([...span(5, 9)].map(([c]) => [c, c === mid ? 'C' : '.'])); row(span(5, 9)); };
+  parts.forEach((p, k) => {
+    if (p !== 'stairs') row([]); // a gap before every part
+    if (p === 'pads') for (let i = 0; i < 4; i++) { const c = i % 2 ? 8 : 5; row(span(c, c + 1)); row(span(c, c + 1, i === 3 ? '*' : '.')); row([]); }
+    if (p === 'beam') { for (let i = 0; i < 7; i++) row([[mid, i === 3 ? '*' : '.']]); }
+    if (p === 'spikes') { for (let i = 0; i < 6; i++) row(span(5, 9, i % 2 ? '^' : '.')); }
+    if (p === 'stairs') { for (let i = 0; i < 5; i++) { level++; row(span(5, 9)); } }
+    if (p === 'boulder') { for (let i = 0; i < 6; i++) row(span(2, 12).map(([c, ch]) => [c, i % 3 === 1 && c === 2 + i ? 'M' : ch])); }
+    if (p === 'zig') { for (let i = 0; i < 8; i++) { const c = 4 + (i % 4) * 2; row([[c, '.'], [c + 1, i === 7 ? '*' : '.']]); } }
+    row([]);
+    if (k < parts.length - 1) flag();
+  });
+  // the finish
+  row(span(4, 10)); row(span(4, 10)); row(span(4, 10)); row(span(4, 10));
+  rows[rows.length - 2][mid] = 'F';
+  rows.reverse(); lv.reverse();
+  return { id: 'lava', name: 'Lava Leap', seed: 410, map: rows.map((r) => r.join('')), levels: lv, step: 0.8, npcs: {}, mini: 'obby',
+    regions: [], tint: '#5b4a52', cliff: 'mtn', lava: true, yaw: 0 };
+})();
+
+// Sky Treasure: islands floating in the clouds, each with gems. Grab as many as you can before time runs out.
+export const SKY_TREASURE = (() => {
+  const N = 44, g = sky(N, N), lv = Array.from({ length: N }, () => Array(N).fill(0)), rand = rng(777);
+  const isles = [{ r: 38, c: 22, rad: 3, h: 0 }];
+  let tries = 0;
+  while (isles.length < 16 && tries++ < 2000) {
+    const from = isles[Math.floor(rand() * isles.length)], rad = 1.6 + rand() * 1.6, a = rand() * Math.PI * 2, d = from.rad + rad + 1 + rand() * 0.5;
+    const r = from.r + Math.sin(a) * d, c = from.c + Math.cos(a) * d;
+    if (r < rad + 1 || c < rad + 1 || r > N - rad - 2 || c > N - rad - 2) continue;
+    if (isles.some((o) => o !== from && Math.hypot(o.r - r, o.c - c) < o.rad + rad + 0.9)) continue;
+    isles.push({ r, c, rad, h: Math.max(0, Math.min(3, from.h + (rand() < 0.45 ? 1 : rand() < 0.3 ? -1 : 0))) });
+  }
+  for (const o of isles) for (let r = Math.floor(o.r - o.rad); r <= o.r + o.rad; r++) for (let c = Math.floor(o.c - o.rad); c <= o.c + o.rad; c++)
+    if (Math.hypot(r - o.r, c - o.c) <= o.rad && g[r]?.[c] !== undefined) { g[r][c] = '.'; lv[r][c] = o.h; }
+  isles.forEach((o, i) => {
+    const r = Math.round(o.r), c = Math.round(o.c);
+    if (i === 0) { g[r][c] = 'S'; return; }
+    g[r][c] = '*';
+    if (o.rad > 2.2) { putIn(g, r - 1, c + 1, '*'); putIn(g, r + 1, c - 1, '*'); }
+  });
+  return { id: 'sky', name: 'Sky Treasure', seed: 420, map: g.map((r) => r.join('')), levels: lv, step: 0.8, npcs: {}, mini: 'gems', time: 120, combat: true,
+    regions: [], tint: '#bfe3c0', cliff: 'mtn' };
+})();
+
+// Blob Rush: a walled arena full of enemies. They don't come back: defeat every last one.
+export const BLOB_RUSH = (() => {
+  const H = 26, W = 26, g = sky(H, W, '.');
+  box(g, 0, 0, H - 1, W - 1, '#'); box(g, 1, 1, H - 2, W - 2, '.');
+  const rand = rng(99);
+  for (let i = 0; i < 14; i++) { const r = 3 + Math.floor(rand() * (H - 6)), c = 3 + Math.floor(rand() * (W - 6)); if (Math.abs(r - 22) + Math.abs(c - 13) > 5) g[r][c] = rand() < 0.5 ? 'T' : 'r'; }
+  box(g, 11, 11, 14, 14, 'v'); // a low hill in the middle
+  g[22][13] = 'S';
+  return { id: 'rush', name: 'Blob Rush', seed: 430, map: g.map((r) => r.join('')), npcs: {}, mini: 'rush', combat: true, noRespawn: true, chestValue: 0,
+    regions: [{ name: 'Blob Rush', r0: 1, c0: 1, r1: H - 2, c1: W - 2, kind: 'wild', tint: '#d9c9a3' }],
+    spawns: { 'Blob Rush': { blob: 10, spiker: 4, brute: 2 } }, tint: '#d9c9a3' };
+})();
+
+// Team missions: they need several players, of the right shapes, together.
+// Every player has a lane behind a gate only their shape fits through. A button in each lane opens
+// the door in the next lane, so nobody gets through without a friend. At the top, everyone stands on
+// a pad of their own shape at the same moment and the golden team gate opens to the portal.
+//   A  team pad (its shape: def.pads)     W  golden team gate (opens when every pad is held at once)
+const LANE_GATE = { cube: 'c', sphere: 'o', prism: 'p', star: 's', hex: 'h', gem: 'g', any: '.' };
+export const MISSIONS = [
+  { id: 'duo', name: 'Circle & Square', need: ['sphere', 'cube'], hz: ['^', ' '], desc: 'One circle and one square open the way for each other.', reward: 400 },
+  { id: 'starring', name: 'Starlight Trio', need: ['sphere', 'sphere', 'star'], hz: [' ', 'M'], desc: 'Two circles and a star. The star holds the key.', reward: 600 },
+  { id: 'tower', name: 'Pointy Pals', need: ['prism', 'hex'], hz: ['M', '^'], desc: 'A triangle and a hexagon cross the boulder halls together.', reward: 450 },
+  { id: 'gems', name: 'Gem Heist', need: ['gem', 'cube', 'prism'], hz: ['^', 'M'], desc: 'A gem, a square and a triangle crack the vault.', reward: 650 },
+  { id: 'crew', name: 'Any Three', need: ['any', 'any', 'any'], hz: [' ', '^'], desc: 'Any three shapes. Teamwork is all it takes.', reward: 500 },
+  { id: 'all', name: 'Full House', need: ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'], hz: ['^', ' '], desc: 'One of every shape. The biggest treasure in Shapetown.', reward: 1500 },
+];
+function makeMission(m) {
+  const n = m.need.length, lanes = 4 * n - 1, W = Math.max(15, lanes + 2), H = 26, x0 = Math.floor((W - lanes) / 2);
+  const g = sky(H, W, '#'), pads = {}, links = {};
+  box(g, 1, 1, 6, W - 2, '.');         // the hall at the top
+  box(g, 20, 1, 24, W - 2, '.');       // the start hall
+  const L0 = 7, L1 = 19;
+  const laneC = (i) => x0 + i * 4;     // the left cell of lane i
+  for (let i = 0; i < n; i++) {
+    const a = laneC(i), sh = m.need[i];
+    box(g, L0, a, L1, a + 2, '.');
+    for (let c = a; c <= a + 2; c++) { g[8][c] = 'D'; g[18][c] = LANE_GATE[sh]; }
+    // hazards (alternate per lane)
+    const hz = m.hz[i % m.hz.length], hz2 = m.hz[(i + 1) % m.hz.length];
+    for (const [r, h] of [[11, hz], [14, hz2]]) {
+      if (h === 'M') g[r][a] = 'M';
+      else for (let c = a; c <= a + 2; c++) g[r][c] = h;
+    }
+    g[16][a] = 'B';
+    // this lane's button opens the next lane's door
+    const nb = laneC((i + n - 1) % n);
+    for (let c = a; c <= a + 2; c++) links[8 + ',' + c] = 16 + ',' + nb;
+    g[5][a + 1] = 'A'; pads[5 + ',' + (a + 1)] = sh;
+    if (i % 2 === 0) g[12][a + 2] = '*';
+  }
+  for (let c = 1; c < W - 1; c++) g[3][c] = 'W';
+  g[1][Math.floor(W / 2)] = 'F';
+  for (const c of [2, W - 3]) g[1][c] = '*';
+  g[2][Math.floor(W / 2) - 2] = '*'; g[2][Math.floor(W / 2) + 2] = '*';
+  g[22][Math.floor(W / 2)] = 'S';
+  return { id: 'team-' + m.id, name: m.name, seed: 500 + MISSIONS.indexOf(m), map: g.map((r) => r.join('')), npcs: {}, regions: [], pads, links,
+    mini: 'team', shared: true, tint: '#cfe0ff', need: m.need, reward: m.reward };
+}
+for (const m of MISSIONS) Object.assign(m, { world: makeMission(m) });

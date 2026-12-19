@@ -139,6 +139,7 @@
   </div>
   <button class="btn" id="talkBtn" hidden>Talk (E)</button>
   <button class="btn alt small" id="shopBtn" hidden>Shop (B)</button>
+  <button class="btn small" id="worldsBtn" hidden title="Worlds (O)">🌐 Worlds</button>
   <div id="quests" hidden></div>
   <canvas id="minimap" width="300" height="300" hidden title="World map (Tab)"></canvas>
   <div id="bossbar" hidden><b id="bossName">Titan</b><small id="bossPhase"></small><div class="bar"><i id="bossFill"></i></div><span id="bossHp"></span></div>
@@ -190,6 +191,9 @@
     <div class="seg" id="viewSet"></div>
     <p class="sub" id="viewDesc"></p>
     <label class="zoomrow"><span>Zoom</span><button type="button" class="btn alt small" id="zoomIn" aria-label="Zoom in">+</button><input type="range" id="zoomSet" min="45" max="220" step="5" aria-label="Camera distance"><button type="button" class="btn alt small" id="zoomOut" aria-label="Zoom out">−</button><b id="zoomVal"></b></label>
+    <h3>Online play</h3>
+    <div class="seg" id="onlineSet"></div>
+    <p class="sub" id="onlineDesc"></p>
     <h3>Graphics <small>(lower it if the game feels laggy)</small></h3>
     <div class="seg" id="gfxSet"></div>
     <p class="sub" id="gfxDesc"></p>
@@ -217,6 +221,13 @@
       <button data-t="gear" class="on">Equipment</button><button data-t="items">Items</button><button data-t="skills">Skill tree</button><button data-t="pets">Pets</button><button data-t="stats">Stats</button>
     </div>
     <div id="invBody"></div>
+  </div>
+</div>
+<div id="worlds" class="overlay" hidden>
+  <div class="card">
+    <div class="bar"><h2>Worlds</h2><span class="sub" id="worldsNet"></span><button class="btn small" id="worldsClose">Close (O)</button></div>
+    <div class="seg tabs2" id="worldsTabs"><button data-t="all" class="on">All</button><button data-t="team">Team missions</button><button data-t="solo">Adventures</button><button data-t="race">Races</button></div>
+    <div id="worldsList"></div>
   </div>
 </div>
 <div id="bigmap" class="overlay" hidden>

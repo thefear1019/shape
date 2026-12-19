@@ -165,6 +165,8 @@ export const PETS = [
   { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit all six shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town', 'Hex Town', 'Gem Town'].every((t) => (sv.visited || []).includes(t)) },
   { id: 'goldie', name: 'Goldie', shape: 'star', color: '#ffd23f', finish: 'metal', how: 'Win all six race courses', w: (sv) => ['square', 'circle', 'triangle', 'star', 'hex', 'gem'].every((id) => sv.stats?.courses?.[id]?.won) },
   { id: 'peaky', name: 'Peaky', shape: 'prism', color: '#e8f1ff', color2: '#7fb8ff', mix: 2, how: 'Climb to the top of Shape Peak', w: (sv) => (sv.stats?.summits || 0) >= 1 },
+  { id: 'pally', name: 'Pally', shape: 'hex', color: '#ff8fa3', color2: '#ffd23f', mix: 2, how: 'Complete a team mission with friends', w: (sv) => (sv.stats?.missions || 0) >= 1 },
+  { id: 'hopper', name: 'Hopper', shape: 'sphere', color: '#ff6a1a', color2: '#ffd23f', mix: 2, how: 'Beat Lava Leap', w: (sv) => (sv.stats?.worlds?.lava || 0) >= 1 },
   { id: 'titanjr', name: 'Titan Jr', shape: 'cube', color: '#5a5f73', finish: 'metal', how: 'Defeat the Titan', w: (sv) => (sv.stats?.titan || 0) >= 1 },
 ];
 export const PET = Object.fromEntries(PETS.map((p) => [p.id, p]));

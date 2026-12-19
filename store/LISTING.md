@@ -36,7 +36,13 @@ Everything the Play Console asks for, in the order it asks.
 >
 > Climb Shape Peak: a spiral mountain path with enemies on every ledge, gaps, spikes, rolling boulders and treasure on floating islands.
 >
-> Earn pets: little shapes that follow you everywhere and fetch gems. Win races, finish sweeps, climb and explore to collect all eleven.
+> WORLDS
+> Open the Worlds board to jump into more maps: Lava Leap (an obstacle course over lava), Sky Treasure (a gem hunt on floating islands), Blob Rush (an arena battle), Shape Peak, the Supermarket Sweep and all six race courses.
+>
+> PLAY TOGETHER
+> See and chat with other players in Shapetown, and take on team missions that need the right mix of shapes: one Circle and one Square, two Circles and a Star, a Gem, a Square and a Triangle, or one of every shape. Each player opens the way for another, then everyone stands on their pads at once to open the golden gate.
+>
+> Earn pets: little shapes that follow you everywhere and fetch gems. Win races, finish sweeps, climb, team up and explore to collect all thirteen.
 >
 > THE WILD
 > The Whisper Woods, the Misty Mountains and the Ember Fields hide gems, chests, secret passages, rivers to bridge and boulders to smash. Team up with friendly shapes who help you along, run errands for villagers, and take on the mighty Titan.
@@ -47,7 +53,7 @@ Everything the Play Console asks for, in the order it asks.
 > PLAY YOUR WAY
 > Third-person or top-down view, zoom, easy/normal/hard difficulty, graphics settings for smooth play and fully customisable controls. Touch controls are built for phones.
 >
-> No ads, no accounts, no data collected.
+> No ads, no accounts, no data collected. Online play can be switched off in Settings.
 
 ## Graphics (in `store/`)
 
@@ -65,14 +71,15 @@ Everything the Play Console asks for, in the order it asks.
 - **Content rating** (IARC questionnaire, category *Game*):
   - Violence: yes, cartoon or fantasy violence against non-human characters (shapes and blobs). No blood.
   - Fear, sexuality, language, controlled substances, gambling: No.
-  - Users can interact or exchange information: No. The app is solo only; chat needs a self-hosted server and is off in the app.
+  - Users can interact or exchange information: **Yes**. Players see each other's chosen names and shapes, play together and chat (plain text, rate limited, players can mute each other). Online play can be switched off in Settings. No personal information is asked for.
   - Shares location: No. Digital purchases: No.
   - Expected rating: about Everyone 10+ / PEGI 7.
 - **Target audience:** 13 and over is the simplest choice. Choosing under 13 adds the Families policy review.
 - **News app:** No.
 - **Data safety:**
-  - Does the app collect or share user data? **No.**
+  - Does the app collect or share user data? **No** data is collected (nothing is sent to us or stored anywhere). For online play the game exchanges in-game names, positions and chat messages live with other players, peer to peer, and it is not stored. If Play asks, declare: *Messages: in-app messages*, shared, not collected, not stored, ephemeral, for *App functionality*, optional (Online play can be turned off).
   - Progress is saved on the device only and is never sent off it.
+  - Online play uses the public PeerJS broker (0.peerjs.com) to introduce players; players' devices then connect directly, so other players can see each other's IP addresses.
   - The 3D engine (jsDelivr) and fonts (Google Fonts) are downloaded when the app starts. That is ordinary content loading, not data collection.
 - **Government app:** No. **Financial features:** None. **Health:** None.
 
@@ -82,7 +89,7 @@ Everything the Play Console asks for, in the order it asks.
 2. Testing > **Closed testing** (or Internal testing for a quick try) > Create track > Create new release.
 3. Accept **Play App Signing** (Google keeps the app signing key; your file is only the *upload* key).
 4. Upload `shape-release.aab`, signed with `shape-upload-key.jks`.
-5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "New: Shape Peak, a mountain to climb with enemies on every ledge, pickups and treasure islands. A clearer, nicer map that always shows where you are."
+5. Release name: the version shown in the Play Console (it goes up with every build). Release notes for this update: "New: online play with other players, and the Worlds board with more maps (Lava Leap, Sky Treasure, Blob Rush). Team missions need the right shapes together, like one Circle and one Square. Two new pets."
 6. Save, Review release, Start rollout.
 
 New personal developer accounts must run a **closed test with at least 12 testers for 14 days** before Google allows a production release. Invite testers by email list or Google Group, ask them to opt in from the test link, then apply for production under Dashboard.
