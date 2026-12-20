@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { SHAPES } from './stages.js';
 
 export { SHAPES };
+export { ACTIVE_SHAPES } from './stages.js';
 
 export const R = 0.6;          // half-size of every player piece
 export const HOLE_SCALE = 1.55; // holes are this much bigger than the piece

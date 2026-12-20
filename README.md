@@ -1,6 +1,9 @@
 # Shapetown
 
-A 3D open-world adventure where every shape has its own town. Pick your shape (Cube, Ball, Prism, Star, Penta or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Penta Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Mart Sweep** at the **Shape Mart**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
+A 3D open-world adventure where every shape has its own town.
+
+> **Four shapes for now:** you can play the Ball (circle), Cube (square), Prism (triangle) and Star. The Penta and the Gem are put aside for later: their towns still stand on the map, but you cannot pick or morph into them, and their team mission (Gem Heist) and races (Hive Hop, Crystal Mine) are hidden.
+ Pick your shape (Cube, Ball, Prism, Star, Penta or Gem), paint it, and start at home in your own town: **Square Town, Circle Town, Triangle Town, Star Town, Penta Town or Gem Town**, each built entirely out of its shape. Walk over the bridges to visit the other towns, race at **Shape Race**, craft and repaint at the **DIY Workshop**, shop or do the **Mart Sweep** at the **Shape Mart**, and fight your way through the wild. You are your shape for good, and every shape keeps its own save. The separate arena modes still let you morph through shape gates, solo for stars or with friends in teams or head-to-head, with live chat.
 
 ## Run it
 
@@ -153,7 +156,7 @@ Everyone has these, in any shape:
 ## Settings
 Open **Controls & settings** from the menu or the in-game **Settings** button. The game pauses while it's open.
 - **Difficulty** is set by the place, not a menu: towns, the meadows and the outskirts are Easy, the Whisper Woods and Misty Mountains Normal, the Ember Fields and Titan's Ring Hard. Every map on the Worlds board shows its own difficulty (● Easy, ●● Normal, ●●● Hard). It changes enemy health, damage, speed, fire rate and how far away they notice you, plus your healing and the money they drop.
-- **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–6. Your bindings are saved, and all hints, tooltips and the intro update to match.
+- **Controls**: every action has two key slots. Click one and press a key; Esc cancels and Backspace clears it. Shapes always stay on 1–4. Your bindings are saved, and all hints, tooltips and the intro update to match.
 - **Camera** (Third person or 2D view). Switch any time with the View button on the game screen or the V key, or in Settings. Third person is the default: the camera sits behind your shape, you walk the way the camera faces. The mouse starts free, so you can point at quests, pins and buttons: hold the right button and drag to turn the camera. Press L to lock the mouse to the camera (moving it turns the view); L or Esc frees it again. On phones, drag the open screen to turn (the View button is in the ☰ menu). The aim ring snaps red onto an enemy near the middle of the screen. In the 2D view the mouse is never locked: hold the right button and move the mouse to turn the view, and a quick right click uses your skill (F works in both).
 - **Zoom** works in both views: scroll the mouse wheel, the + and − keys, pinch with two fingers on phones, or the slider in Settings → Camera.
 - **Ponds** in Shapetown can be waded into: you sink to half height and move slower. Enemies won't follow you in.
@@ -251,7 +254,7 @@ A round **minimap** in the top right shows the land around you, with north alway
 |---|---|---|
 | Walk | WASD or arrow keys | Joystick (bottom left) |
 | Jump | Space | Jump button |
-| Morph | 1–6, or Q / E to cycle | Shape bar |
+| Morph | 1–4, or Q / E to cycle | Shape bar |
 | Talk to a villager (Explore) | E | Talk button |
 | Shape skill (Explore) | F | Skill button |
 | Fire power / aim (Explore) | Click + mouse, or J | Fire button (auto-aim) |

@@ -1,6 +1,6 @@
 import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
-import { SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
+import { SHAPES, ACTIVE_SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
 import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, PALM_ISLAND, SQUARE_LAND, CIRCLE_ISLE, TRIANGLE_PEAK, STAR_SKY } from './stages.js';
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
@@ -12,6 +12,7 @@ import { drawMap, whereAmI } from './minimap.js';
 import { DressingRoom } from './dressing.js';
 import { ERRANDS, ERRAND, stepOf } from './errands.js';
 import { ACTIONS, is, keysFor, keyName, keyLabel, setBind, clearBind, resetBinds, RESERVED, slots } from './controls.js';
+const LIVE_COURSES = () => COURSES.filter((c) => ACTIVE_SHAPES.includes(c.shape)); // Hive Hop and Crystal Mine wait with the Penta and the Gem
 
 {
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,7 @@ const FINISHES = [['matte', 'Matte'], ['glossy', 'Glossy'], ['metal', 'Metal'], 
 let profile = store.get('shape.profile', null) || {
   name: 'Player' + Math.floor(Math.random() * 900 + 100), shape: 'cube', color: '#ff5a5f', finish: 'glossy', eyes: true,
 };
+if (!ACTIVE_SHAPES.includes(profile.shape)) { profile.shape = 'cube'; store.set('shape.profile', profile); } // the Penta and the Gem are put aside for now
 const progress = store.get('shape.levels', { best: {}, stars: {}, gems: {} });
 progress.gems ||= {};
 
@@ -95,7 +97,7 @@ document.querySelectorAll('.sheetdone').forEach((b) => b.addEventListener('click
 let colorSlot = 0;
 function renderProfile() {
   $('pName').value = profile.name;
-  $('pShapes').innerHTML = SHAPES.map((s) =>
+  $('pShapes').innerHTML = ACTIVE_SHAPES.map((s) =>
     `<button data-v="${s}" class="${s === profile.shape ? 'on' : ''}" aria-label="${SHAPE_INFO[s].label}" title="${TOWNS[s].name}">${iconSVG(s, profile.color)}${slotLv(s) ? `<small class="slv">Lv ${slotLv(s)}</small>` : ''}</button>`).join('');
   // colour mix: 1, 2 or 3 colours; the palette sets whichever colour slot is picked
   const mix = profile.mix || 1, slotKeys = ['color', 'color2', 'color3'];
@@ -264,7 +266,7 @@ function showResults(title, body, actions) {
 
 // ---------- HUD ----------
 function renderShapebar() {
-  $('shapebar').innerHTML = SHAPES.map((s, i) =>
+  $('shapebar').innerHTML = ACTIVE_SHAPES.map((s, i) =>
     `<button data-s="${s}" aria-label="${SHAPE_INFO[s].label}"><small>${i + 1}</small>${iconSVG(s)}</button>`).join('');
   onShape(game.shape);
 }
@@ -948,7 +950,7 @@ const SHRINE_AT = { sphere: 'the Cube Maze', prism: 'the Hop Islands', star: 'th
 const kbd = (t) => `<kbd>${t}</kbd>`;
 const fillKeys = (t) => t.replace(/\{(\w+)\}/g, (_, a) => keyLabel(a));
 function shapeTip(shape) {
-  const info = SHAPE_INFO[shape], sk = SKILLS[shape], n = SHAPES.indexOf(shape) + 1;
+  const info = SHAPE_INFO[shape], sk = SKILLS[shape], n = ACTIVE_SHAPES.indexOf(shape) + 1;
   const locked = game.known && !game.known.has(shape);
   const world = !!game.combat;
   if (state.inWorld && game.isWorld) return `<b>${info.label} · ${NATURES[shape].name}</b>
@@ -1109,7 +1111,7 @@ $('hudSettings').addEventListener('click', openSettings);
 $('setClose').addEventListener('click', closeSettings);
 function renderKeysHint() {
   const k = (a) => `<b>${ACTIONS.find((x) => x.id === a).label.split(' ·')[0].replace(' (hold)', '')}</b> ${keysFor(a).map(keyName).join(' / ') || '—'}`;
-  $('keysHint').innerHTML = `<b>Move</b> ${['up', 'left', 'down', 'right'].map(keyLabel).join('')} · ${k('jump')} · <b>Morph</b> 1–6 · ${k('run')} · ${k('crouch')} · ${k('skill')} · ${k('fire')} / click · ${k('shop')} · <a href="#" id="keysMore">change controls</a>`;
+  $('keysHint').innerHTML = `<b>Move</b> ${['up', 'left', 'down', 'right'].map(keyLabel).join('')} · ${k('jump')} · <b>Morph</b> 1–4 · ${k('run')} · ${k('crouch')} · ${k('skill')} · ${k('fire')} / click · ${k('shop')} · <a href="#" id="keysMore">change controls</a>`;
   $('keysMore').onclick = (e) => { e.preventDefault(); openSettings(); };
 }
 
@@ -1281,7 +1283,7 @@ function renderInv() {
       <h3 class="movesh">Moves <small>· explorer level ${game.moveLv}</small></h3>
       <div class="moves">${MOVES.map((m) => { const have = game.moveLv >= m.lv; return `<div class="move ${have ? 'have' : ''}"><b>${have ? '✓' : `🔒 Lv ${m.lv}`} ${m.name}</b><span>${m.desc}</span></div>`; }).join('')}
         <div class="move have talent"><b>★ ${SHAPE_INFO[sh].label} talent</b><span>${TALENTS[sh]}</span></div></div>
-      <p class="sub">Every character has its own tree. To change character, tap your character slot (⇄) or press 1–6.</p>`;
+      <p class="sub">Every character has its own tree. To change character, tap your character slot (⇄) or press 1–4.</p>`;
   } else if (invTab === 'pets') {
     // pets you have earned follow you; the rest say how to earn them
     const owned = new Set(cb.stats.pets || []);
@@ -1528,7 +1530,7 @@ game.ui.onMateDone = (name) => toast(`${name} reached the portal!`, 'good', 2000
 // ---------- Worlds: a board of every world to visit, with who's playing where ----------
 const placeOf = (def) => (def === CLIMB ? 'peak' : def === MARKET_INSIDE ? 'sweep' : def.id ? (def.mini === 'race' ? 'race-' + def.id : def.id) : def.name);
 const WORLDS = [
-  ...MISSIONS.map((m) => ({ id: m.world.id, kind: 'team', diff: m.need.length > 3 ? 'hard' : 'normal', name: m.name, desc: m.desc, def: m.world, need: m.need, reward: m.reward, go: () => mini.startTrial(m.world) })),
+  ...MISSIONS.filter((m) => m.need.every((s) => s === 'any' || ACTIVE_SHAPES.includes(s))).map((m) => ({ id: m.world.id, kind: 'team', diff: m.need.length > 3 ? 'hard' : 'normal', name: m.name, desc: m.desc, def: m.world, need: m.need, reward: m.reward, go: () => mini.startTrial(m.world) })),
   { id: 'lava', kind: 'solo', diff: 'normal', name: 'Lava Leap', desc: 'An obstacle course of floating platforms over lava. Flags save your place.', def: LAVA_LEAP, tag: 'Obby', go: () => mini.startTrial(LAVA_LEAP) },
   { id: 'sky', kind: 'solo', diff: 'easy', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
   { id: 'rush', kind: 'solo', diff: 'hard', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
@@ -1539,7 +1541,7 @@ const WORLDS = [
   { id: 'trianglepeak', kind: 'solo', diff: 'easy', name: 'Triangle Heights', desc: 'Triangle Town on a mountain top above the clouds: A-frame houses, tents, pine trees, an old pyramid and a cable car. Find the three gems.', def: TRIANGLE_PEAK, tag: 'Cosy town · mountain', go: () => openIsland(false, TRIANGLE_PEAK) },
   { id: 'starsky', kind: 'solo', diff: 'easy', name: 'Star Sky Town', desc: 'Star Town on a star-shaped island floating in the night sky: towers with glowing stars, moon trees, a huge moon and a balloon. Find the three gems on the star points.', def: STAR_SKY, tag: 'Cosy town · sky', go: () => openIsland(false, STAR_SKY) },
   { id: 'sweep', kind: 'solo', diff: 'easy', name: 'Mart Sweep', desc: 'Grab everything on the shopping list in 45 seconds.', def: MARKET_INSIDE, tag: 'Shop dash', go: () => mini.startSweep() },
-  ...COURSES.map((c, i) => ({ id: 'race-' + c.id, kind: 'race', diff: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard'][i] || 'normal', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
+  ...LIVE_COURSES().map((c, i) => ({ id: 'race-' + c.id, kind: 'race', diff: ['easy', 'easy', 'normal', 'normal', 'hard', 'hard'][i] || 'normal', name: c.name, desc: c.desc + '. Two laps against three racers.', def: c.world, tag: 'Race', go: () => mini.startRace(c) })),
 ];
 for (const w of WORLDS) w.def.diff = w.diff; // the map keeps its difficulty wherever it is entered from
 let worldsTab = 'all', placeCounts = {}, myPlace = 'world';
@@ -1703,8 +1705,8 @@ game.ui.onPortal = (shape, fresh) => {
   const name = (s) => TOWNS[s].name, on = [...game.lv.portals], here = name(shape);
   convOpen(`${here} portal`, iconSVG(shape, SHAPE_INFO[shape].color));
   if (fresh) { sfx.unlock?.(); convSay([{ sys: `Portal activated: ${here}` }]); }
-  const others = SHAPES.filter((s) => s !== shape && on.includes(s));
-  convSay([others.length ? 'The portal hums. Where do you want to go?' : `No other portal is active yet. Visit the other towns and step into their portals to link them (${on.length} of ${SHAPES.length} active).`]);
+  const others = ACTIVE_SHAPES.filter((s) => s !== shape && on.includes(s));
+  convSay([others.length ? 'The portal hums. Where do you want to go?' : `No other portal is active yet. Visit the other towns and step into their portals to link them (${on.filter((s) => ACTIVE_SHAPES.includes(s)).length} of ${ACTIVE_SHAPES.length} active).`]);
   if (others.length) convAsk([...others.map((s) => ({ label: `Travel to ${name(s)}`, go: () => { closeDialog(); game.travelTo(s); toast(`Welcome to ${name(s)}!`, 'good', 1800); saveSoon(); } })),
     { label: 'Stay here', go: () => closeDialog() }]);
   saveSoon();
@@ -1923,9 +1925,9 @@ function craftMenu(n, heard) {
 // Zoom's race courses: each one is its own world, shaped like a shape
 function raceMenu(n, heard) {
   const cs = game.combat?.stats.courses || {};
-  const won = COURSES.filter((c) => cs[c.id]?.won).length;
-  convSay([`Pick a course! Two laps, first one home wins. You have won ${won} of ${COURSES.length} cups.`]);
-  convAsk([...COURSES.map((c) => ({
+  const won = LIVE_COURSES().filter((c) => cs[c.id]?.won).length;
+  convSay([`Pick a course! Two laps, first one home wins. You have won ${won} of ${LIVE_COURSES().length} cups.`]);
+  convAsk([...LIVE_COURSES().map((c) => ({
     label: `${cs[c.id]?.won ? '🏆 ' : ''}${c.name}: ${c.desc}${cs[c.id]?.best ? ` (best ${cs[c.id].best}s)` : ''}`,
     go: () => { closeDialog(); mini.startRace(c); },
   })), { label: 'Maybe later.', go: () => talkMenu(n, heard) }]);

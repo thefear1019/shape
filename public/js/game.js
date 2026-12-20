@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
+import { SHAPES, ACTIVE_SHAPES, SHAPE_INFO, R, pieceGeometry, wallShape, frameShape } from './shapes.js';
 import { buildStage, buildWorld, parseMap, CELL, SOLID, WORLD, SHRINES, KEYS, KEY_FOR, TOWNS, MOVES as MOVE_LIST } from './stages.js';
 
 // Saves from the old Shapetown map: keep money, gear, skills and stats; the map itself is new,
@@ -432,7 +432,7 @@ export class Game {
       let used = false;
       for (const a of MOVES) if (is(a, e.code)) { if (!e.repeat) this.tap[a] = true; this.input[a] = true; used = true; }
       if (used && playing) e.preventDefault();
-      if (/^Digit[1-6]$/.test(e.code)) this.morph(SHAPES[+e.code.slice(5) - 1]);
+      if (/^Digit[1-4]$/.test(e.code)) this.morph(ACTIVE_SHAPES[+e.code.slice(5) - 1]);
       if (is('prevShape', e.code)) this.cycle(-1);
       if (playing && is('zoomIn', e.code)) { e.preventDefault(); this.zoomBy(1 / 1.15); }
       if (playing && is('zoomOut', e.code)) { e.preventDefault(); this.zoomBy(1.15); }
@@ -540,12 +540,12 @@ export class Game {
   setStick(x, y) { this.stick.x = x; this.stick.y = y; }
 
   cycle(dir) {
-    const i = SHAPES.indexOf(this.shape);
-    this.morph(SHAPES[(i + dir + SHAPES.length) % SHAPES.length]);
+    const i = ACTIVE_SHAPES.indexOf(this.shape);
+    this.morph(ACTIVE_SHAPES[(i + dir + ACTIVE_SHAPES.length) % ACTIVE_SHAPES.length]);
   }
 
   morph(shape) {
-    if (!SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom' || this.paused) return;
+    if (!ACTIVE_SHAPES.includes(shape) || shape === this.shape || this.mode === 'showroom' || this.paused) return;
     if (this.isWorld && this.mode !== 'showroom') return; // Shapetown: you are your shape for good
     if (this.known && !this.known.has(shape)) {
       this.msg(`You haven't learned the ${SHAPE_INFO[shape].label} yet. Find its shrine!`, 'bad');
@@ -561,7 +561,7 @@ export class Game {
 
   // Shapetown: change who you play as (each character keeps its own skill tree)
   switchCharacter(shape) {
-    if (!SHAPES.includes(shape) || shape === this.shape) return;
+    if (!ACTIVE_SHAPES.includes(shape) || shape === this.shape) return;
     this.shape = shape;
     this.known = new Set([shape]);
     fillPiece(this.pieceGroup, this.profile, shape);
@@ -954,7 +954,7 @@ export class Game {
     this.npcObjs = st.npcs.map((n) => {
       const grp = new THREE.Group(), body = new THREE.Group();
       if (n.shape) n.look = { color: n.color || '#ffb703', shape: n.shape };
-      else { const i = vi++; n.look = { color: villagerColors[i % villagerColors.length], shape: SHAPES[(i * 5 + 1) % SHAPES.length] }; }
+      else { const i = vi++; n.look = { color: villagerColors[i % villagerColors.length], shape: ACTIVE_SHAPES[(i * 5 + 1) % ACTIVE_SHAPES.length] }; }
       n.obj = grp;
       fillPiece(body, { ...n.look, finish: 'matte', eyes: true }, n.look.shape);
       body.position.y = R;

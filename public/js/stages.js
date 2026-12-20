@@ -16,6 +16,8 @@
 // Each level map is checked by a solver to be finishable with every gem reachable.
 
 export const SHAPES = ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'];
+// the four shapes you can play for now; the Penta and the Gem are put aside for later (their towns stay on the map)
+export const ACTIVE_SHAPES = ['sphere', 'cube', 'prism', 'star'];
 export const CELL = 2;
 export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
@@ -1108,10 +1110,10 @@ const LANE_GATE = { cube: 'c', sphere: 'o', prism: 'p', star: 's', hex: 'h', gem
 export const MISSIONS = [
   { id: 'duo', name: 'Circle & Square', need: ['sphere', 'cube'], hz: ['^', ' '], desc: 'One circle and one square open the way for each other.', reward: 400 },
   { id: 'starring', name: 'Starlight Trio', need: ['sphere', 'sphere', 'star'], hz: [' ', 'M'], desc: 'Two circles and a star. The star holds the key.', reward: 600 },
-  { id: 'tower', name: 'Pointy Pals', need: ['prism', 'hex'], hz: ['M', '^'], desc: 'A triangle and a pentagon cross the boulder halls together.', reward: 450 },
+  { id: 'tower', name: 'Pointy Pals', need: ['prism', 'star'], hz: ['M', '^'], desc: 'A triangle and a star, the two pointy ones, cross the boulder halls together.', reward: 450 },
   { id: 'gems', name: 'Gem Heist', need: ['gem', 'cube', 'prism'], hz: ['^', 'M'], desc: 'A gem, a square and a triangle crack the vault.', reward: 650 },
   { id: 'crew', name: 'Any Three', need: ['any', 'any', 'any'], hz: [' ', '^'], desc: 'Any three shapes. Teamwork is all it takes.', reward: 500 },
-  { id: 'all', name: 'Full House', need: ['cube', 'sphere', 'prism', 'star', 'hex', 'gem'], hz: ['^', ' '], desc: 'One of every shape. The biggest treasure in Shapetown.', reward: 1500 },
+  { id: 'all', name: 'Full House', need: ['cube', 'sphere', 'prism', 'star'], hz: ['^', ' '], desc: 'One of every shape. The biggest treasure in Shapetown.', reward: 1500 },
 ];
 function makeMission(m) {
   const n = m.need.length, lanes = 4 * n - 1, W = Math.max(15, lanes + 2), H = 26, x0 = Math.floor((W - lanes) / 2);
