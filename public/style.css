@@ -840,3 +840,9 @@ button:focus:not(:focus-visible){outline:none}
 .wbody small{color:light-dark(#5b6575,#b5c3d1)}
 .wtags .wtag{border-radius:12px;box-shadow:none}
 .wtags .wtag.team{border:0;padding:2px 7px}
+/* the mini-game banner sits at the very top, out of the way of the view */
+#mini{top:max(12px,env(safe-area-inset-top));font-size:16px;padding:6px 16px;max-width:min(56vw,640px)}
+@media(pointer:coarse),(max-width:600px){
+  #mini{left:12px;transform:none;max-width:calc(100vw - 180px);white-space:normal;font-size:13px;line-height:1.3;padding:6px 12px;border-radius:14px;text-align:left}
+  #mini.sweep{font-size:12px}
+}
