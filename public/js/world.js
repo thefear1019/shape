@@ -261,7 +261,8 @@ export function buildMapScenery(st, parent) {
       // trees on hedges at the island's far/side edges (never facing the camera, so they don't hide you)
       const h = hash(r, c, 11);
       const edge = at(r - 1, c) === ' ' || at(r, c - 1) === ' ' || at(r, c + 1) === ' ';
-      if (edge && at(r + 1, c) !== ' ' && h < 0.4) sc.tree(x, CELL, z, 1.3 + hash(r, c, 5) * 0.5);
+      if (st.def.room) { /* a room inside a house: no trees or rocks on its walls */ }
+      else if (edge && at(r + 1, c) !== ' ' && h < 0.4) sc.tree(x, CELL, z, 1.3 + hash(r, c, 5) * 0.5);
       else if (h < 0.08) sc.rock(x, CELL, z, 0.9 + hash(r, c, 6) * 0.5);
     } else if (ch === '~') {
       (sc.blocks.water ||= []).push({ x, y: -0.45, z, sx: CELL, sy: 0.5, sz: CELL });
@@ -299,7 +300,7 @@ export function buildMapScenery(st, parent) {
       if (tint) tinted(x, h - CELL / 2, z, n, new THREE.Color(tint).offsetHSL(0, 0, st.def.levels ? (hash(r, c, 2) - 0.5) * 0.05 - Math.min(0.12, h * 0.002) : h < 1 ? -0.06 : -0.12), r, c);
       else sc.column(h < 1 ? 'stone' : 'grass', x, h - CELL / 2, z, n, r * 31 + c);
     } else {
-      const top = ch === ',' || ch === 'S' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
+      const top = ch === ',' || ch === 'S' || ch === 'U' || SHRINES[ch] ? 'stone' : ch === 'F' ? 'gold' : 'grass';
       const tint = top === 'grass' && st.tintAt?.(r, c);
       if (tint) tinted(x, -CELL / 2, z, depth, new THREE.Color(tint), r, c);
       else sc.column(top, x, -CELL / 2, z, depth, r * 31 + c);
@@ -315,7 +316,7 @@ export function buildMapScenery(st, parent) {
   }
   // distant islands and clouds around the map
   const cx = ((W - 1) * CELL) / 2, cz = ((H - 1) * CELL) / 2, rad = Math.max(W, H) * CELL * 0.75;
-  for (let i = 0; i < (st.def.decor ? 0 : 12); i++) { // (Palm Island has its own sea and far island)
+  for (let i = 0; i < (st.def.decor || st.def.room ? 0 : 12); i++) { // (Palm Island has its own sea and far island)
     const a = (i / 12) * Math.PI * 2 + hash(i, 1) * 0.4, d = rad + 8 + hash(i, 2) * 18;
     sc.island(Math.round(cx + Math.cos(a) * d), Math.round(-8 + hash(i, 3) * 10), Math.round(cz + Math.sin(a) * d), 1 + Math.floor(hash(i, 4) * 2));
   }

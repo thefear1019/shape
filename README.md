@@ -182,6 +182,15 @@ Open **Controls & settings** from the menu or the in-game **Settings** button. T
 - **Items**: bombs (a 70-damage blast) and skill tomes.
 - **Bag** (I): wear or take off equipment, use items, hold a power, level up skills, and see all your stats.
 
+## Your own look, car and home
+
+Everyone can have their own outfit, car and house. Each shape keeps its own, in its own save.
+
+- **Outfits** (Shape Mart → *Outfits* tab): hats (top hat, party hat, bobble beanie, sun hat, flower crown, ranch hat), face (cool shades, round specs, hero mask), neck (bow tie, cosy scarf, gold chain) and back (backpack, hero cape, fairy wings). They are just for looks. Try one on in the 3D dressing room, buy it, and tap it again to take it off. A hat covers your helmet, but the helmet still protects you. Other players see your outfit.
+- **Car Show** 🚗 (one in every town, near the pads): the Cube Cruiser, Bubble Buggy, Wedge Racer and Star Rocket, each faster than the last (60% to 140% faster than walking). Get in and out with **N** or the 🚗 button. Cars drive in the open world only, and you hop out if you drive into water. Other players see you driving.
+- **Property office** 🏡 (one in every town): buy a Cosy cottage, a Family house or a Dream villa. You get one of the houses in your town, with your flag and a "your name's home" sign on it. Walk to its door and press E to go home. A bigger home trades in the one you have for half of what you paid.
+- **Inside**: every house is a cosy cottage. It has cream walls with wooden beams, a stone fireplace with a pot over the fire, a log pile, a fur rug, a chest, a round window, a ladder, tools and a fish plaque on the walls. Your own home adds a bed, a lamp and a pantry of jars. A Family house adds a sofa by the fire, a kitchen, a bookcase and a table with stools. A Dream villa adds a gold bed, a piano, a fountain and two arcade machines.
+
 ## Worlds
 Press **O** or the **🌐 Worlds** button for a board of every world, each with a little map of it, how many players are there right now and how often you've beaten it. Tabs: All, Team, Arcade, Races and Friends.
 

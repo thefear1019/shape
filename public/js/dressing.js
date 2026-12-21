@@ -2,7 +2,8 @@
 // and the shop (to try things on before buying). It turns slowly; drag to turn it yourself.
 import * as THREE from 'three';
 import { fillPiece } from './game.js';
-import { buildGear } from './gear3d.js';
+import { buildGear, buildOutfit, buildCar, CAR_LIFT } from './gear3d.js';
+import { R } from './shapes.js';
 
 export class DressingRoom {
   constructor() {
@@ -35,14 +36,18 @@ export class DressingRoom {
   }
 
   // what to show: the player's look, character and equipment (slot -> item id)
-  dress(profile, shape, equip) {
-    const sig = JSON.stringify([profile, shape, equip]);
+  // (and its outfit, and a car round it when you look at cars)
+  dress(profile, shape, equip, wear = {}, car = null) {
+    const sig = JSON.stringify([profile, shape, equip, wear, car]);
     if (sig === this.sig) return;
     this.sig = sig;
     fillPiece(this.piece, profile, shape);
     const geo = this.piece.children[0].geometry;
     if (!geo.boundingBox) geo.computeBoundingBox();
-    this.piece.add(buildGear(equip, shape, geo.boundingBox));
+    this.piece.add(buildGear(wear?.hat ? { ...equip, head: null } : equip, shape, geo.boundingBox), buildOutfit(wear, shape, geo.boundingBox));
+    if (car) { const c = buildCar(car); c.position.y = -R - CAR_LIFT; this.piece.add(c); }
+    this.piece.scale.setScalar(car ? 0.6 : 1);
+    this.baseY = car ? -0.68 + (R + CAR_LIFT) * 0.6 : 0;
   }
 
   // put the view inside an element and start drawing
@@ -67,7 +72,7 @@ export class DressingRoom {
     if (!w || !h) return;
     if (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio())) { this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
     this.turn.rotation.y += this.spin * dt;
-    this.piece.position.y = Math.sin(t / 600) * 0.04;
+    this.piece.position.y = (this.baseY || 0) + Math.sin(t / 600) * 0.04;
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -11,7 +11,7 @@ export function migrateSave(sv) {
   for (const f of ['x', 'z', 'check', 'gems', 'pressed', 'filled', 'talked', 'chests', 'crates', 'shrines', 'visited', 'errands', 'broken', 'bridges', 'revealed', 'drops', 'buddy', 'crown', 'portals', 'pearls']) delete out[f];
   return out;
 }
-import { buildGear } from './gear3d.js';
+import { buildGear, buildOutfit, buildCar, CAR_LIFT } from './gear3d.js';
 import { ERRANDS } from './errands.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sfx } from './audio.js';
@@ -19,9 +19,9 @@ import { Combat, buildGun, setDifficulty, getDifficulty, REGION_DIFF } from './c
 import { FX_SHAPES, solidGeo, ringGeo } from './fxshapes.js';
 import { Sky, discTex } from './sky.js';
 import { envMods, landAt } from './traits.js';
-import { is } from './controls.js';
+import { is, keyLabel } from './controls.js';
 import { mats, buildMapScenery, buildShowroomScenery, Butterflies, hash } from './world.js';
-import { PET } from './items.js';
+import { PET, CARS, HOMES } from './items.js';
 
 const HOLE_Y = 0.7;          // centre height of every gate hole
 const PR = 0.5;              // half-size of the player's collision box
@@ -356,21 +356,34 @@ export class Game {
     return [ix * c + iz * s, -ix * s + iz * c];
   }
   // show worn equipment on the player's piece (rebuilt when gear or shape changes)
+  // (outfits on top: a hat hides the helmet; in your car the car goes round you)
   dress() {
-    const eq = this.combat?.equip;
+    const sv = this.combat || this.worldSnap, eq = sv?.equip;
     if (!eq) return;
-    const sig = this.shape + '|' + Object.values(eq).join(','), old = this.pieceGroup.getObjectByName('gear');
+    const wear = sv.wear || {}, car = this.driving ? this.combat?.car : null;
+    const sig = this.shape + '|' + Object.values(eq).join(',') + '|' + Object.values(wear).join(',') + '|' + car, old = this.pieceGroup.getObjectByName('gear');
     if (old && sig === this.gearSig) return;
-    if (old) this.pieceGroup.remove(old);
+    for (const n of ['gear', 'outfit', 'car']) { const o = this.pieceGroup.getObjectByName(n); if (o) this.pieceGroup.remove(o); }
     this.gearSig = sig;
     const geo = pieceGeo(this.shape);
     if (!geo.boundingBox) geo.computeBoundingBox();
-    this.pieceGroup.add(buildGear(eq, this.shape, geo.boundingBox));
+    this.pieceGroup.add(buildGear(wear.hat ? { ...eq, head: null } : eq, this.shape, geo.boundingBox), buildOutfit(wear, this.shape, geo.boundingBox));
+    if (car) { const c = buildCar(car); c.position.y = -R - CAR_LIFT; this.pieceGroup.add(c); }
+  }
+  // get in or out of your car (open world only; cars can't go in the water)
+  toggleCar() {
+    const cb = this.combat;
+    if (this.driving) { this.driving = false; this.msg('You hop out of your car', 'info'); sfx.click?.(); return; }
+    if (!cb?.car) { this.msg('You have no car yet. Buy one at the Car Show 🚗 in town', 'bad'); return; }
+    if (!this.isWorld || this.inMini || this.mode !== 'play') { this.msg('You can drive in the open world', 'bad'); return; }
+    if (this.p.wet) { this.msg("Cars can't go in the water", 'bad'); return; }
+    this.driving = true; this.pop = 0.8; sfx.click?.();
+    this.msg(`Vroom! You are driving your ${CARS[cb.car].name}. ${keyLabel('car')} to hop out`, 'good');
   }
   // what the others see you wear, hold and have with you
   look() {
     const cb = this.combat;
-    return { gear: { ...(cb?.equip || {}) }, wpn: cb?.weapon || null, pet: this.pet || null };
+    return { gear: { ...(cb?.equip || {}) }, wear: { ...(cb?.wear || {}) }, car: this.driving ? cb?.car || null : null, wpn: cb?.weapon || null, pet: this.pet || null };
   }
   forward() { return { dx: -Math.sin(this.yaw), dz: -Math.cos(this.yaw) }; }
 
@@ -444,6 +457,7 @@ export class Game {
         if (is('prevWeapon', e.code)) cb.cycleWeapon(-1);
         if (is('nextWeapon', e.code)) cb.cycleWeapon(1);
         if (is('potion', e.code) && !e.repeat) cb.quickPotion();
+        if (is('car', e.code) && !e.repeat) this.toggleCar();
         if (is('bomb', e.code) && !e.repeat) { const err = cb.useItem('bomb'); if (err) this.msg(err === 'You have none left' ? 'No bombs. Buy some at the shop' : err, 'bad'); }
       }
       if (cb && !e.repeat && (this.mode === 'play' || this.paused)) {
@@ -682,6 +696,8 @@ export class Game {
     this.buildPearls(sv.pearls || []);
     this.markFlag();
     this.combat.restore(sv);
+    this.buildShops();
+    this.markHome();
     if (sv.buddy && this.npc(sv.buddy)?.buddy) this.setBuddy(sv.buddy);
     this.setPet(this.combat.stats.pet);
     this.camera.position.set(this.p.x, 20, this.p.z + 18);
@@ -694,7 +710,7 @@ export class Game {
   enterMini(def) {
     if (!this.isWorld && !this.inMini) return;
     if (!this.inMini) this.worldSnap = this.getSave();
-    this.inMini = def; this.leaving = false; this.isleAnim = null; this.homeSpot = null;
+    this.inMini = def; this.leaving = false; this.isleAnim = null; this.homeSpot = null; this.driving = false;
     setDifficulty(def.diff || 'normal');
     this.yaw = def.yaw ?? 0; this.pitch = 0.42; this.camD = null;
     this.isWorld = false; this.known = null;
@@ -707,6 +723,8 @@ export class Game {
       glow.rotation.x = -Math.PI / 2; glow.position.set(this.stage.W, -3.45, this.stage.H); this.world.add(glow); this.lavaGlow = glow;
     }
     this.lv.visited = new Set((def.regions || []).map((g) => g.name)); // nothing hidden in the clouds here
+    if (def.room) this.buildRoomShell();
+    if (def.furnish) this.buildFurniture(def);
     if (def.decor === 'island') this.buildIsland();
     else if (def.decor === 'square') this.buildSquareLand();
     else if (def.decor === 'circle') this.buildCircleIsle();
@@ -1209,9 +1227,11 @@ export class Game {
     if (this.isWorld && this.dock && Math.hypot(this.dock.x - p.x, this.dock.z - p.z) < 2.2) return { kind: 'dock', ok: true, label: 'Sail to Palm Island ⛵', score: 0 };
     if (this.isWorld) for (const gt of this.gates || []) if (Math.hypot(gt.x - p.x, gt.z - p.z) < 2.4) return { kind: 'gate', ok: true, label: gt.label, gate: gt, score: 0 };
     if (this.inMini?.mini === 'island' && this.homeSpot && Math.hypot(this.homeSpot.x - p.x, this.homeSpot.z - p.z) < 2.6) return { kind: 'sailhome', ok: true, label: this.homeSpot.label, score: 0 };
+    if (this.isWorld) for (const sh of this.shops || []) if (Math.hypot(sh.x - p.x, sh.z - p.z) < 2.6) return { kind: 'dealer', ok: true, label: sh.label, shop: sh, score: 0 };
+    const home = this.combat?.home?.key;
     if (this.isWorld) for (const d of this.doors || []) {
-      const dist = Math.hypot(d.x - p.x, d.z - p.z);
-      if (dist < 1.7 && (!best || dist < best.score)) best = { kind: 'house', ok: true, label: 'Go inside', door: d, score: dist };
+      const dist = Math.hypot(d.x - p.x, d.z - p.z), mine = home === d.r + ',' + d.c;
+      if (dist < 1.7 && (!best || dist < best.score)) best = { kind: 'house', ok: true, label: mine ? 'Go home 🏡' : 'Go inside', door: d, mine, score: dist };
     }
     return best;
   }
@@ -1288,6 +1308,142 @@ export class Game {
       grp.position.set(x, y, z); this.world.add(grp);
       this.gates.push({ id, x, z, label, anim });
     }
+  }
+  // a free 3x3 spot of flat street near a town's pads, away from pads, doors, gates and other shops
+  townSpot(shape, from = 3) {
+    const st = this.stage, sp = WORLD.spawns[shape];
+    if (!sp) return null;
+    const npcAt = new Set(st.npcs.map((n) => key(n.r, n.c)));
+    const [r0, c0] = sp, h = this.heightAt(r0, c0);
+    const free = (r, c) => { for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const ch = st.at(r + dr, c + dc); if (!ch || !'.,'.includes(ch) || npcAt.has(key(r + dr, c + dc)) || this.heightAt(r + dr, c + dc) !== h) return false; } return true; };
+    const taken = [...(this.pads || []).map((o) => [o.x, o.z, 4.5]), ...(this.doors || []).map((o) => [o.x, o.z, 4]), ...(this.gates || []).map((o) => [o.x, o.z, 5]), ...(this.shops || []).map((o) => [o.x, o.z, 5])];
+    for (let d = from; d <= 16; d++) for (let dr = -d; dr <= d; dr++) for (let dc = -d; dc <= d; dc++) {
+      if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue;
+      const r = r0 + dr, c = c0 + dc, x = c * CELL, z = r * CELL;
+      if (!free(r, c) || taken.some(([tx, tz, rad]) => Math.hypot(tx - x, tz - z) < rad)) continue;
+      return { r, c, x, z, y: h };
+    }
+    return null;
+  }
+  // the Car Show (cars on turning stands) and the Property office (a little office with a For sale board)
+  // stand near the pads of every town you can play
+  buildShops() {
+    this.shops = [];
+    const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, flatShading: true, ...o });
+    for (const shape of ACTIVE_SHAPES) {
+      for (const kind of ['cars', 'homes']) {
+        const at = this.townSpot(shape);
+        if (!at) continue;
+        const grp = new THREE.Group(), color = TOWNS[shape]?.color || '#3a86ff';
+        let spin = null;
+        if (kind === 'cars') {
+          const floor = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.5, 0.12, 32), M('#e8e2d0')); floor.position.y = 0.06; grp.add(floor);
+          const stand = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 32), M('#2b2f3a', { metalness: 0.4, roughness: 0.4 })); stand.position.y = 0.18; grp.add(stand);
+          spin = new THREE.Group(); spin.position.y = 0.24; grp.add(spin);
+          const car = buildCar(['cruiser', 'buggy', 'wedge', 'rocket'][ACTIVE_SHAPES.indexOf(shape) % 4]); car.scale.setScalar(0.85); spin.add(car);
+          for (const s of [-1, 1]) { const flag = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.6, 3), M(s < 0 ? '#ff5a5f' : '#ffd23f')); flag.rotation.z = Math.PI / 2; flag.position.set(s * 2.2, 2.2, -1.2); grp.add(flag); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.5, 6), M('#8a8f99')); pole.position.set(s * 2.2, 1.25, -1.2); grp.add(pole); }
+        } else {
+          const walls = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.7, 1.8), M('#fbf3e4')); walls.position.y = 0.85; grp.add(walls);
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1, 4), M(color)); roof.rotation.y = Math.PI / 4; roof.position.y = 2.2; roof.scale.z = 0.8; grp.add(roof);
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1, 0.06), M('#8a5a2e')); door.position.set(0, 0.5, -0.92); grp.add(door);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.06), M('#bfe6ff', { emissive: '#4a7a99', emissiveIntensity: 0.3 })); win.position.set(0.75, 1.05, -0.92); grp.add(win);
+          const board = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.06), M('#ffffff')); board.position.set(-1.7, 1.1, -0.6); grp.add(board);
+          const red = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.07), M('#e63946')); red.position.set(-1.7, 1.3, -0.6); grp.add(red);
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), M('#8a5a2e')); post.position.set(-1.7, 0.55, -0.6); grp.add(post);
+        }
+        grp.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        const tag = labelSprite(kind === 'cars' ? '🚗 Car Show' : '🏡 Property', kind === 'cars' ? '#e63946' : '#2a9d8f');
+        tag.position.set(0, kind === 'cars' ? 2.9 : 3.3, 0); tag.scale.set(2.6, 0.65, 1); grp.add(tag);
+        grp.position.set(at.x, at.y, at.z); this.world.add(grp);
+        this.shops.push({ kind, shape, x: at.x, z: at.z, label: kind === 'cars' ? 'Car Show 🚗' : 'Property office 🏡', spin });
+      }
+    }
+  }
+  // the house you bought: which door is yours (the one nearest your town's Property office), and a sign on it
+  homeDoorKey() {
+    const office = (this.shops || []).find((s) => s.kind === 'homes' && s.shape === this.shape) || { x: 0, z: 0 };
+    const mine = (this.doors || []).filter((d) => d.shape === this.shape);
+    const list = (mine.length ? mine : this.doors || []).slice().sort((a, b) => Math.hypot(a.x - office.x, a.z - office.z) - Math.hypot(b.x - office.x, b.z - office.z));
+    return list[0] ? list[0].r + ',' + list[0].c : null;
+  }
+  markHome() {
+    if (this.homeMark) { this.world.remove(this.homeMark); this.homeMark = null; }
+    const h = this.combat?.home, d = h && (this.doors || []).find((o) => o.r + ',' + o.c === h.key);
+    if (!d) return;
+    const g = new THREE.Group(), color = this.profile.color || '#3a86ff';
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.6, 6), new THREE.MeshStandardMaterial({ color: '#8a8f99' })); pole.position.y = 1.3; g.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.04), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25 })); flag.position.set(0.37, 2.35, 0); g.add(flag);
+    const tag = labelSprite(`🏡 ${this.profile.name || 'My'}'s home`, color); tag.position.y = 3.1; tag.scale.set(2.6, 0.65, 1); g.add(tag);
+    g.position.set(d.x + 0.9, 0, d.z); this.world.add(g); this.homeMark = g;
+  }
+  // furniture in your own home: def.furnish lists each piece and the cells it stands on
+  buildFurniture(def) {
+    const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
+    const mine = def.color || '#3a86ff', wood = M('#a0653a'), dark = M('#5a3a1e'), white = M('#f4f1ea'), gold = M('#ffd23f', { metalness: 0.7, roughness: 0.3 });
+    const B = (g, w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    const C = (g, r1, r2, h, m, x, y, z, n = 16) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, n), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    const S = (g, r, m, x, y, z) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    for (const f of def.furnish) {
+      const cs = f.cells, cx = cs.reduce((a, [, c]) => a + c, 0) / cs.length * CELL, cz = cs.reduce((a, [r]) => a + r, 0) / cs.length * CELL;
+      const long = cs.length > 1 && cs[0][0] === cs[1][0] ? 'x' : 'z', L = cs.length * CELL - 0.3, g = new THREE.Group();
+      const lw = long === 'x' ? L : 1.6, ld = long === 'z' ? L : 1.6;
+      if (f.kind === 'bed') { B(g, lw, 0.4, ld, f.gold ? gold : wood, 0, 0.2, 0); B(g, lw - 0.1, 0.25, ld - 0.1, white, 0, 0.5, 0); B(g, lw - 0.1, 0.12, ld * 0.6, M(mine), 0, 0.66, ld * 0.18); S(g, 0.3, white, 0, 0.7, -ld / 2 + 0.4).scale.set(1.4, 0.5, 1); B(g, lw, 1, 0.12, f.gold ? gold : dark, 0, 0.5, -ld / 2); }
+      else if (f.kind === 'table') { for (const [dx, dz] of [[-1.1, 0.4], [0.9, -0.5]]) { C(g, 0.28, 0.28, 0.08, wood, dx, 0.5, dz, 12); for (const a of [0, 2.1, 4.2]) B(g, 0.06, 0.5, 0.06, dark, dx + Math.sin(a) * 0.16, 0.25, dz + Math.cos(a) * 0.16); } B(g, 1.4, 0.1, 1.4, wood, 0, 0.8, 0); for (const [dx, dz] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) B(g, 0.1, 0.8, 0.1, dark, dx, 0.4, dz); S(g, 0.16, M('#ff5a5f'), 0.2, 0.95, 0); S(g, 0.12, M('#ffd23f'), -0.2, 0.92, 0.2); }
+      else if (f.kind === 'plant') { C(g, 0.35, 0.28, 0.5, M('#c46a3a'), 0, 0.25, 0); for (let i = 0; i < 5; i++) S(g, 0.32, M('#4caf50'), Math.sin(i * 1.3) * 0.25, 0.75 + (i % 2) * 0.3, Math.cos(i * 1.3) * 0.25); }
+      else if (f.kind === 'lamp') { C(g, 0.25, 0.3, 0.1, dark, 0, 0.05, 0); C(g, 0.04, 0.04, 1.5, dark, 0, 0.8, 0); C(g, 0.2, 0.4, 0.4, M('#fff1a8', { emissive: '#ffd23f', emissiveIntensity: 0.8 }), 0, 1.6, 0); const l = new THREE.PointLight('#ffe08a', 4, 7, 1.6); l.position.y = 1.5; g.add(l); }
+      else if (f.kind === 'sofa') { B(g, lw, 0.45, ld * 0.8, M(mine), 0, 0.25, 0.1); B(g, lw, 0.6, 0.25, M(mine), 0, 0.6, ld / 2 - 0.2); for (const s of [-1, 1]) B(g, 0.25, 0.6, ld * 0.8, M(mine), s * (lw / 2 - 0.12), 0.45, 0.1); B(g, lw - 0.6, 0.12, ld * 0.6, white, 0, 0.53, 0.05); }
+      else if (f.kind === 'tv') { B(g, lw, 0.6, 0.6, dark, 0, 0.3, 0); B(g, lw - 0.3, 1.1, 0.1, M('#111'), 0, 1.2, 0); B(g, lw - 0.45, 0.95, 0.02, M('#3a86ff', { emissive: '#3a86ff', emissiveIntensity: 0.7 }), 0, 1.2, 0.06); }
+      else if (f.kind === 'books') { B(g, lw, 2.2, ld * 0.5, wood, 0, 1.1, -ld * 0.2); const cols = ['#e63946', '#3a86ff', '#ffd23f', '#8ac926', '#9b5de5']; for (let sh = 0; sh < 3; sh++) for (let i = 0; i < 6; i++) B(g, (lw - 0.3) / 7, 0.45, 0.4, M(cols[(i + sh) % 5]), -lw / 2 + 0.3 + i * (lw - 0.3) / 6, 0.5 + sh * 0.65, -ld * 0.05); }
+      else if (f.kind === 'kitchen') { B(g, lw, 1, ld * 0.7, white, 0, 0.5, -ld * 0.1); B(g, lw, 0.08, ld * 0.75, M('#8a8f99'), 0, 1.04, -ld * 0.1); C(g, 0.22, 0.22, 0.05, dark, -lw / 4, 1.1, -ld * 0.1); C(g, 0.22, 0.22, 0.05, dark, lw / 4, 1.1, -ld * 0.1); }
+      else if (f.kind === 'fridge') { B(g, 1.2, 2.2, 1.1, M('#dfe7ef'), 0, 1.1, -0.1); B(g, 0.06, 0.5, 0.06, M('#8a8f99'), 0.4, 1.5, -0.68); }
+      else if (f.kind === 'piano') { B(g, lw, 1.1, ld * 0.6, M('#16181d', { metalness: 0.3, roughness: 0.25 }), 0, 0.55, -ld * 0.15); B(g, lw - 0.2, 0.06, 0.3, white, 0, 1.12, ld * 0.15); for (let i = 0; i < 7; i++) B(g, 0.08, 0.05, 0.18, M('#111'), -lw / 2 + 0.4 + i * (lw - 0.8) / 6, 1.16, ld * 0.1); }
+      else if (f.kind === 'fountain') { C(g, 0.95, 1.05, 0.5, white, 0, 0.25, 0, 24); C(g, 0.8, 0.8, 0.06, M('#4fc3e8', { emissive: '#4fc3e8', emissiveIntensity: 0.3 }), 0, 0.48, 0, 24); C(g, 0.15, 0.2, 1.2, white, 0, 0.9, 0); S(g, 0.3, M('#4fc3e8', { transparent: true, opacity: 0.7 }), 0, 1.6, 0); }
+      else if (f.kind === 'arcade') { B(g, 1.1, 2, 1, M(mine), 0, 1, 0); B(g, 0.85, 0.65, 0.05, M('#111', { emissive: '#8ac926', emissiveIntensity: 0.5 }), 0, 1.45, -0.52); B(g, 0.9, 0.1, 0.4, dark, 0, 1, -0.6); S(g, 0.07, M('#e63946'), -0.2, 1.1, -0.65); }
+      else if (f.kind === 'rug') { const o = C(g, 1.6, 1.6, 0.03, M(f.fur ? '#9fb59a' : mine, { roughness: 1, flatShading: true }), 0, 0.02, 0, f.fur ? 9 : 32); o.scale.z = 0.7; o.castShadow = false; if (f.fur) for (const [dx, dz] of [[-1.5, -0.6], [1.5, -0.6], [-1.4, 0.7], [1.4, 0.7], [0, -1.2]]) { const pw = C(g, 0.25, 0.25, 0.03, M('#9fb59a', { roughness: 1 }), dx, 0.02, dz, 6); pw.castShadow = false; } }
+      else if (f.kind === 'fireplace') { // stone fireplace with a chimney, a fire and a pot hanging over it
+        const stone = M('#b9c3c9', { flatShading: true }), warm = M('#e6c36a', { emissive: '#ffb347', emissiveIntensity: 0.35 });
+        B(g, 3.2, 2.2, 1.1, stone, 0, 1.1, -0.45); B(g, 1.9, 1.3, 0.2, warm, 0, 0.75, 0.05); B(g, 1.6, 1.1, 0.3, M('#2b1d14'), 0, 0.65, 0.0);
+        B(g, 3.5, 0.16, 1.3, wood, 0, 2.25, -0.35); B(g, 1.6, 3.2, 0.9, stone, 0, 3.9, -0.55);
+        const hearth = C(g, 1.5, 1.5, 0.12, M('#d9c9a3', { flatShading: true }), 0, 0.06, 0.25, 10); hearth.scale.z = 0.55;
+        for (const [dx, h] of [[-0.25, 0.55], [0.2, 0.7], [0, 0.45]]) { const fl = C(g, 0, 0.2, h, M('#ff8c42', { emissive: '#ff6a1a', emissiveIntensity: 1.6 }), dx, 0.25 + h / 2, 0.15, 6); fl.name = 'flame'; fl.castShadow = false; }
+        for (const s2 of [-1, 1]) B(g, 0.9, 0.16, 0.16, wood, s2 * 0.2, 0.2, 0.2).rotation.y = s2 * 0.6;
+        const pot = S(g, 0.32, M('#5f7f5a', { metalness: 0.3, roughness: 0.5 }), 0, 0.95, 0.15); pot.scale.y = 0.8;
+        B(g, 1.8, 0.05, 0.05, dark, 0, 1.35, 0.15); B(g, 0.03, 0.3, 0.03, dark, 0, 1.2, 0.15);
+        const fire = new THREE.PointLight('#ff9a3c', 8, 9, 1.5); fire.position.set(0, 1, 0.8); g.add(fire);
+        (this.roomFx ||= []).push({ fire, flames: g.children.filter((m) => m.name === 'flame') });
+      }
+      else if (f.kind === 'logs') { for (let i = 0; i < 6; i++) { const lg = C(g, 0.17, 0.17, 1.2, M('#9c6644', { flatShading: true }), (i % 3 - 1) * 0.36 + (i >= 3 ? 0.18 : 0), 0.17 + (i >= 3 ? 0.3 : 0), -0.2, 8); lg.rotation.x = Math.PI / 2; if (i >= 5) lg.position.x = 0; } }
+      else if (f.kind === 'chest') { B(g, 1.3, 0.7, 0.85, M('#b07a4a'), 0, 0.35, 0); const lid = C(g, 0.43, 0.43, 1.3, M('#a06a3a'), 0, 0.7, 0, 12); lid.rotation.z = Math.PI / 2; lid.scale.set(1, 1, 1); B(g, 1.34, 0.1, 0.9, M('#8a8f99', { metalness: 0.6 }), 0, 0.5, 0); B(g, 0.22, 0.26, 0.06, gold, 0, 0.62, -0.45); }
+      else if (f.kind === 'pantry') { B(g, 1.6, 2, 0.7, M('#5c6b7a'), 0, 1, -0.3); for (let sh = 0; sh < 3; sh++) { B(g, 1.5, 0.06, 0.6, wood, 0, 0.45 + sh * 0.6, -0.22); for (let i = 0; i < 3; i++) { const jar = C(g, 0.15, 0.15, 0.32, M(['#9fc5a8', '#e9c46a', '#e07a5f', '#b5c99a'][(i + sh) % 4], { transparent: true, opacity: 0.85 }), -0.45 + i * 0.45, 0.65 + sh * 0.6, -0.15, 10); jar.castShadow = false; } } }
+      else if (f.kind === 'window') { const fr = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.08, 8, 24), wood); fr.position.set(0, 2.1, 0); g.add(fr); const gl = new THREE.Mesh(new THREE.CircleGeometry(0.58, 24), M('#fff6d8', { emissive: '#ffe9a8', emissiveIntensity: 0.6 })); gl.position.set(0, 2.1, -0.01); g.add(gl); for (const a of [0, Math.PI / 2]) B(g, 1.1, 0.05, 0.05, wood, 0, 2.1, 0.02).rotation.z = a; }
+      else if (f.kind === 'tools') { B(g, 1.6, 0.25, 0.1, wood, 0, 2.3, 0); for (let i = 0; i < 4; i++) { B(g, 0.05, 0.5, 0.05, M('#8a8f99', { metalness: 0.6 }), -0.55 + i * 0.36, 1.95, 0.08); S(g, 0.1, M(['#8a8f99', '#c46a3a', '#8a8f99', '#ffffff'][i], { metalness: 0.4 }), -0.55 + i * 0.36, 1.68, 0.08); } }
+      else if (f.kind === 'fish') { B(g, 1.1, 0.6, 0.08, wood, 0, 2.0, 0); const fsh = S(g, 0.25, M('#7fc8d6'), 0, 2.0, 0.08); fsh.scale.set(1.5, 0.7, 0.3); const tail = C(g, 0, 0.18, 0.3, M('#7fc8d6'), 0.42, 2.0, 0.08, 3); tail.rotation.z = Math.PI / 2; }
+      else if (f.kind === 'ladder') { for (const s2 of [-0.4, 0.4]) B(g, 0.08, 3.2, 0.08, wood, s2, 1.55, 0).rotation.x = -0.12; for (let i = 0; i < 6; i++) B(g, 0.8, 0.06, 0.08, wood, 0, 0.35 + i * 0.5, -0.04 - i * 0.06); }
+      else if (f.kind === 'picture') { B(g, 1.6, 1.1, 0.08, gold, 0, 2.2, 0); B(g, 1.4, 0.9, 0.04, M('#8fd3ff'), 0, 2.2, 0.05); B(g, 1.4, 0.3, 0.05, M('#6fbf4a'), 0, 1.9, 0.06); }
+      g.position.set(cx, 0, cz); if (f.rot) g.rotation.y = f.rot;
+      this.world.add(g);
+    }
+  }
+  // a room inside a house as a cosy cottage: cream walls with wooden beams, low at the front so you can look in
+  buildRoomShell() {
+    const st = this.stage, plaster = new THREE.MeshStandardMaterial({ color: '#f3e6d3', roughness: 0.9 }), beam = new THREE.MeshStandardMaterial({ color: '#8a5a2e', roughness: 0.8, flatShading: true });
+    const thatch = new THREE.MeshStandardMaterial({ color: '#d9a94e', roughness: 1, flatShading: true });
+    const add = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; this.world.add(o); return o; };
+    const HT = 3.6, W = st.W, H = st.H;
+    for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+      const front = r === H - 1;
+      if (st.at(r, c) !== '#' && !(front && st.at(r, c) === 'U')) continue;
+      const h = front ? 0.8 : HT, x = c * CELL, z = r * CELL;
+      add(CELL + 0.04, h, CELL + 0.04, plaster, x, h / 2 - 0.02, z);
+      add(CELL + 0.1, 0.24, CELL + 0.1, beam, x, h, z); // a beam along the top
+      if (!front && (r + c) % 3 === 0) add(0.26, h, 0.26, beam, x + (c === 0 ? 1.02 : c === W - 1 ? -1.02 : 0), h / 2, z + (r === 0 ? 1.02 : 0)); // posts
+    }
+    // roof beams across the room and a thatched slope over the back, cut away so you can see in
+    for (let r = 2; r < H - 2; r += 3) add((W - 1) * CELL, 0.22, 0.22, beam, (W - 1) * CELL / 2, HT + 0.3, r * CELL);
+    for (const c of [0, W - 1]) add(0.3, 0.3, (H - 1) * CELL, beam, c * CELL, HT + 0.15, (H - 1) * CELL / 2);
+    const roof = add((W + 0.5) * CELL, 0.35, 3.6, thatch, (W - 1) * CELL / 2, HT + 1.05, -0.3); roof.rotation.x = 0.55;
+    add((W + 0.6) * CELL, 0.3, 0.3, beam, (W - 1) * CELL / 2, HT + 0.2, 1.3);
+    this.roomFx = [];
   }
   buildDock() {
     const st = this.stage, reg = (st.def.regions || []).find((g) => g.name === 'Circle Town');
@@ -1787,8 +1943,10 @@ export class Game {
       const t = performance.now() / 1000;
       for (const gt of this.gates) { const a = gt.anim; if (a.raft) a.raft.position.y = 0.05 + Math.sin(t * 1.4) * 0.04; if (a.gon) a.gon.rotation.z = Math.sin(t * 0.9) * 0.07; if (a.balloon) a.balloon.position.y = 0.45 + Math.sin(t) * 0.2; }
     }
+    if (this.isWorld && this.shops) { const t = performance.now() / 1000; for (const sh of this.shops) if (sh.spin) sh.spin.rotation.y = t * 0.5; }
     if (this.isWorld && this.dock?.raft) { const t = performance.now() / 1000; this.dock.raft.position.y = -0.05 + Math.sin(t * 1.3) * 0.07; this.dock.raft.rotation.x = Math.sin(t * 1.1) * 0.04; }
     if (this.flowers) this.flowers.visible = this.isWorld && this.sky.clock?.season?.id === 'spring';
+    if (this.inMini?.room && this.roomFx?.length) { const t = performance.now() / 1000; for (const f of this.roomFx) { f.fire.intensity = 7 + Math.sin(t * 9) * 1.2 + Math.sin(t * 23) * 0.8; for (const [i, m] of f.flames.entries()) m.scale.y = 0.8 + Math.abs(Math.sin(t * (6 + i * 2.3))) * 0.45; } }
     if (this.inMini?.mini !== 'house' || this.leaving) return;
     if (idx(this.p.z) >= this.stage.H - 1) { this.leaving = true; this.ui.onHouseExit?.(); }
   }
@@ -1797,6 +1955,7 @@ export class Game {
     if (a.kind === 'house') { this.ui.onHouse?.(a.door); return; }
     if (a.kind === 'dock') { this.ui.onDock?.(); return; }
     if (a.kind === 'gate') { this.ui.onGate?.(a.gate.id); return; }
+    if (a.kind === 'dealer') { this.ui.onDealer?.(a.shop.kind); return; }
     if (a.kind === 'sailhome') { this.ui.onHouseExit?.(); return; }
     if (a.kind === 'bridge') {
       const cb = this.combat, kind = cb.bag.log ? 'log' : 'stone';
@@ -2105,7 +2264,10 @@ export class Game {
     [ix, iz] = this.toWorld(ix, iz);
     if (p.stun > 0) { p.stun -= dt; ix = iz = 0; }
     const touchRun = Math.hypot(this.stick.x, this.stick.y) > 0.95;
-    const spd = SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1) * (1 + (this.combat?.mod.speed || 0)) * (p.wet ? 0.6 : 1);
+    if (this.driving && (p.wet || !this.isWorld)) { this.driving = false; if (p.wet) this.msg("Splash! Cars can't swim, so you hop out", 'bad'); }
+    const drive = this.driving && CARS[this.combat?.car];
+    const spd = drive ? SPEED * drive.speed * (1 + (this.combat?.mod.speed || 0) * 0.5)
+      : SPEED * ((inp.run || touchRun) && !this.paused ? RUN : 1) * (1 + (this.combat?.mod.speed || 0)) * (p.wet ? 0.6 : 1);
     const k = Math.min(1, dt * (p.long ? 1.5 : 14));
     if (p.pound) { p.vx = 0; p.vz = 0; }
     else {
@@ -2651,11 +2813,14 @@ export class Game {
   // gear and the weapon in hand on another player's piece
   dressRemote(piece, prof, shape) {
     const look = prof.look;
-    for (const n of ['gear', 'gun']) { const o = piece.getObjectByName(n); if (o) piece.remove(o); }
+    for (const n of ['gear', 'gun', 'outfit', 'car']) { const o = piece.getObjectByName(n); if (o) piece.remove(o); }
+    piece.position.y = R;
     if (!look) return;
     const geo = pieceGeo(shape);
     if (!geo.boundingBox) geo.computeBoundingBox();
-    piece.add(buildGear(look.gear || {}, shape, geo.boundingBox));
+    const wear = look.wear || {};
+    piece.add(buildGear(wear.hat ? { ...(look.gear || {}), head: null } : look.gear || {}, shape, geo.boundingBox), buildOutfit(wear, shape, geo.boundingBox));
+    if (look.car && CARS[look.car]) { const c = buildCar(look.car); c.position.y = -R - CAR_LIFT; piece.add(c); piece.position.y = R + CAR_LIFT; }
     if (look.wpn) { const gun = buildGun(new THREE.Group(), look.wpn); gun.name = 'gun'; gun.position.set(0.55, -0.05, 0); piece.add(gun); }
   }
 
@@ -2833,7 +2998,8 @@ export class Game {
       if (this.petObj && this.mode !== 'showroom') this.updatePet(dt);
       const moving = Math.hypot(p.vx, p.vz);
       p.walk += moving * dt * 2.2;
-      if (p.grounded && moving > 0.5) this.playerGroup.position.y += Math.abs(Math.sin(p.walk)) * 0.18;
+      if (this.driving) { this.playerGroup.position.y += CAR_LIFT + (p.grounded && moving > 0.5 ? Math.abs(Math.sin(p.walk * 2)) * 0.04 : 0); const fl = this.pieceGroup.getObjectByName('car'); if (fl) for (const m of fl.children) if (m.name === 'flame') m.scale.y = 0.7 + Math.random() * 0.6 * Math.min(1, moving / 6); }
+      else if (p.grounded && moving > 0.5) this.playerGroup.position.y += Math.abs(Math.sin(p.walk)) * 0.18;
       let dr = p.face - this.pieceGroup.rotation.y;
       dr = Math.atan2(Math.sin(dr), Math.cos(dr));
       this.pieceGroup.rotation.y += dr * Math.min(1, dt * 12);

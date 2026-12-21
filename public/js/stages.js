@@ -21,7 +21,7 @@ export const ACTIVE_SHAPES = ['sphere', 'cube', 'prism', 'star'];
 export const CELL = 2;
 export const SHRINES = { 1: 'sphere', 2: 'prism', 3: 'star', 4: 'hex', 5: 'gem' };
 const GATE_SHAPE = { c: 'cube', o: 'sphere', p: 'prism', s: 'star', h: 'hex', g: 'gem' };
-export const SOLID = new Set(['#', 'T', 'R', '~', 'm', 'r', 'x', 'Z', 'L', 'j', 'k']); // you can't walk into these (r, x and T can be broken). Villagers ('n') walk about, so their cells are open
+export const SOLID = new Set(['#', 'T', 'R', '~', 'm', 'r', 'x', 'Z', 'L', 'j', 'k', 'U']); // (U: furniture in your own home) // you can't walk into these (r, x and T can be broken). Villagers ('n') walk about, so their cells are open
 // Shapetown terrain: raised ground you jump up onto (height in world units; a cell is 2 wide)
 export const HEIGHT = { v: 0.8, u: 1.6 };
 // Shapetown keys: each shrine holds one, and a key opens the locked gates of its colour.
@@ -789,12 +789,57 @@ export function houseInterior(shape, r0, c0) {
   for (let c = 2; c <= 4; c++) g[1][c] = 'L'; // shelves
   for (let c = 7 - (k % 2); c <= 8 - (k % 2); c++) g[2][c] = 'j'; // a table
   if (shape === 'gem' || shape === 'star') g[1][W - 2] = 'k'; // a crystal lamp
-  g[H - 1][5] = ','; // the door
+  for (let c = 0; c < W; c++) g[H - 1][c] = c === 5 ? ',' : 'U'; // the door, in a low front wall (drawn in game.js)
   g[H - 2][5] = 'S';
   g[4][5] = 'n';
   const name = RESIDENTS[shape][k];
-  return { name: `${name}'s house`, id: `house-${r0},${c0}`, seed: 500 + r0 * 3 + c0, map: g.map((r) => r.join('')), regions: [], mini: 'house', tint: TOWNS[shape].tint || '#e9e2d4', diff: 'easy', yaw: Math.PI,
+  // a cosy cottage inside: a fireplace with a pot on it, a log pile, a fur rug, a chest, and things on the walls
+  const furnish = [{ kind: 'fireplace', cells: [[1, 6], [1, 7]] }, { kind: 'rug', cells: [[5, 5]], fur: true }, { kind: 'chest', cells: [[H - 2, 1]] },
+    { kind: 'window', cells: [[3, 0.55]], rot: Math.PI / 2 }, { kind: 'tools', cells: [[0.55, 4]] }, { kind: 'fish', cells: [[4, W - 1.55]], rot: -Math.PI / 2 }, { kind: 'ladder', cells: [[5, 0.75]], rot: Math.PI / 2 }];
+  for (const f of furnish) if (f.kind === 'fireplace' || f.kind === 'chest') for (const [r, c] of f.cells) g[r][c] = 'U';
+  g[2][6] = g[2][6] === 'j' ? 'j' : ','; // (the table may stand in front of it)
+  return { name: `${name}'s house`, id: `house-${r0},${c0}`, seed: 500 + r0 * 3 + c0, map: g.map((r) => r.join('')), regions: [], mini: 'house', room: true, furnish, color: TOWNS[shape].color, tint: TOWNS[shape].tint || '#e9e2d4', diff: 'easy', yaw: 0,
     npcs: { '4,5': { id: `res-${r0},${c0}`, name, lines: HOME_LINES[k], shape, color: TOWNS[shape].color } } };
+}
+
+// Your own home, bought at the Property office: bigger homes have more rooms' worth of furniture.
+// Furniture stands on 'U' cells (solid); game.js draws each piece from def.furnish.
+export function homeInterior(tier, owner, color, shape) {
+  const [H, W] = tier >= 3 ? [13, 19] : tier === 2 ? [11, 15] : [9, 11];
+  const g = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => (r === 0 || c === 0 || r === H - 1 || c === W - 1 ? '#' : ',')));
+  const mid = Math.floor(W / 2), furnish = [];
+  const put = (kind, cells, o = {}) => { for (const [r, c] of cells) if (o.solid !== false) g[r][c] = 'U'; furnish.push({ kind, cells, ...o }); };
+  // a cosy cottage like the villagers' houses, with more in it the bigger it is
+  put('fireplace', [[1, mid], [1, mid + 1]]);
+  put('logs', [[1, mid + 2]]);
+  put('rug', [[Math.floor(H / 2), mid]], { solid: false, fur: true });
+  put('bed', [[1, 1], [2, 1]], { gold: tier >= 3 });
+  put('lamp', [[1, 2]]);
+  put('pantry', [[1, W - 2]]);
+  put('chest', [[H - 2, 1]]);
+  put('plant', [[H - 2, W - 2]]);
+  put('window', [[3, 0.55]], { solid: false, rot: Math.PI / 2 });
+  put('ladder', [[5, 0.75]], { solid: false, rot: Math.PI / 2 });
+  put('tools', [[0.55, mid - 2]], { solid: false });
+  put('fish', [[3, W - 1.55]], { solid: false, rot: -Math.PI / 2 });
+  if (tier === 1) put('table', [[4, W - 3]]);
+  else {
+    put('sofa', [[4, mid - 1], [4, mid], [4, mid + 1]]);
+    put('kitchen', [[1, W - 4], [1, W - 3]]);
+    put('books', [[6, 1]], { rot: Math.PI / 2 });
+    put('table', [[6, W - 3]]);
+    put('plant', [[1, 3]]);
+  }
+  if (tier >= 3) {
+    put('piano', [[9, 1], [9, 2]]);
+    put('fountain', [[8, mid]]);
+    put('arcade', [[H - 3, W - 2]], { rot: -Math.PI / 2 }); put('arcade', [[H - 4, W - 2]], { rot: -Math.PI / 2 });
+    put('lamp', [[H - 2, mid + 3]]); put('window', [[8, W - 1.55]], { solid: false, rot: -Math.PI / 2 });
+  }
+  for (let c = 0; c < W; c++) g[H - 1][c] = c === mid ? ',' : 'U'; // the door, in a low front wall
+  g[H - 2][mid] = 'S';
+  return { name: `${owner}'s home`, id: `myhome-${tier}`, seed: 900 + tier, map: g.map((r) => r.join('')), regions: [], mini: 'house', room: true, tint: TOWNS[shape]?.tint || '#e9e2d4', diff: 'easy', yaw: 0,
+    npcs: {}, furnish, color };
 }
 
 // Palm Island: a little island village in a turquoise lagoon. Sand, a grassy corner, palm trees,

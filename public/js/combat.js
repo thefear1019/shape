@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CELL, SOLID, rng } from './stages.js';
 import { sfx } from './audio.js';
 import { solidGeo, ringGeo, randomShape } from './fxshapes.js';
-import { ITEMS, SKILL_LEVELS, upgradeCost, NATURES, TREES, PERKS } from './items.js';
+import { ITEMS, SKILL_LEVELS, upgradeCost, NATURES, TREES, PERKS , OUTFITS, CARS, HOMES } from './items.js';
 
 const idx = (v) => Math.floor(v / CELL + 0.5);
 const key = (r, c) => r + ',' + c;
@@ -103,6 +103,8 @@ export class Combat {
     this.g = game;
     this.money = 400; this.hp = MAX_HP; this.maxHp = MAX_HP;
     this.bag = { potion: 2, bomb: 2 }; this.gear = new Set(); this.equip = { head: null, body: null, hand: null, feet: null, belt: null };
+    // your own look, car and home (bought at the Shape Mart, the Car Show and the Property office)
+    this.outfits = new Set(); this.wear = { hat: null, face: null, neck: null, back: null }; this.cars = new Set(); this.car = null; this.home = null;
     this.buffs = {}; this.skillLv = { cube: 1, sphere: 1, prism: 1, star: 1, hex: 1, gem: 1 }; this.tomes = 0; this.perks = new Set();
     this.fires = []; this.shots = []; this.rings = []; this.bombs = []; this.later = []; this.zoom = 0;
     this.recalc();
@@ -218,7 +220,8 @@ export class Combat {
   getSave() {
     return { money: this.money, hp: Math.round(this.hp), owned: [...this.owned], ammo: this.ammo,
       weapon: this.weapon, chests: [...this.chests], stats: this.stats, bag: this.bag, gear: [...this.gear], equip: this.equip,
-      skillLv: this.skillLv, tomes: this.tomes, perks: [...this.perks] };
+      skillLv: this.skillLv, tomes: this.tomes, perks: [...this.perks],
+      outfits: [...this.outfits], wear: this.wear, cars: [...this.cars], car: this.car, home: this.home };
   }
   restore(sv) {
     if (!sv) return;
@@ -229,6 +232,11 @@ export class Combat {
     if (sv.equip) for (const id of Object.values(sv.equip)) { const it = ITEMS[id]; if (it?.kind === 'gear' && this.gear.has(id) && !this.equip[it.slot]) this.equip[it.slot] = id; }
     if (sv.armor && !this.gear.has('plating')) { this.gear.add('plating'); this.equip.body = 'plating'; } // older saves
     for (const id of sv.perks || []) if (PERKS[id]) this.perks.add(id);
+    for (const id of sv.outfits || []) if (OUTFITS[id]) this.outfits.add(id);
+    for (const [k, id] of Object.entries(sv.wear || {})) if (this.outfits.has(id) && OUTFITS[id].slot === k) this.wear[k] = id;
+    for (const id of sv.cars || []) if (CARS[id]) this.cars.add(id);
+    if (this.cars.has(sv.car)) this.car = sv.car;
+    if (sv.home && HOMES[sv.home.id]) this.home = { id: sv.home.id, key: sv.home.key || null };
     if (sv.skillLv) for (const k in this.skillLv) this.skillLv[k] = Math.min(3, Math.max(1, sv.skillLv[k] || 1));
     this.tomes = sv.tomes || 0;
     this.recalc();
@@ -1239,6 +1247,41 @@ export class Combat {
     else this.bag[id] = (this.bag[id] || 0) + 1;
     sfx.buy?.();
     this.g.ui.onSave?.();
+    return null;
+  }
+  // outfits: buy one and put it on; tap one you own to put it on or take it off
+  buyOutfit(id) {
+    const it = OUTFITS[id];
+    if (!it) return 'Unknown outfit';
+    if (this.outfits.has(id)) { this.wear[it.slot] = this.wear[it.slot] === id ? null : id; sfx.equip?.(); this.g.ui.onSave?.(); return this.wear[it.slot] ? 'Wearing' : 'Taken off'; }
+    if (this.money < it.price) return 'Not enough money';
+    this.money -= it.price; this.stats.buys++;
+    this.outfits.add(id); this.wear[it.slot] = id;
+    sfx.buy?.(); this.g.ui.onSave?.();
+    return null;
+  }
+  // cars: buy one and it is the one you drive; pick another one you own to drive that instead
+  buyCar(id) {
+    const it = CARS[id];
+    if (!it) return 'Unknown car';
+    if (this.cars.has(id)) { if (this.car === id) return 'Already your car'; this.car = id; sfx.equip?.(); this.g.ui.onSave?.(); return 'Picked'; }
+    if (this.money < it.price) return 'Not enough money';
+    this.money -= it.price; this.stats.buys++;
+    this.cars.add(id); this.car = id;
+    sfx.buy?.(); this.g.ui.onSave?.();
+    return null;
+  }
+  // homes: the price of a bigger home, after trading in the one you have for half of its price
+  homePrice(id) { const own = this.home && HOMES[this.home.id]; return Math.max(0, HOMES[id].price - (own ? Math.floor(own.price / 2) : 0)); }
+  buyHome(id, key) {
+    const it = HOMES[id], own = this.home && HOMES[this.home.id];
+    if (!it) return 'Unknown home';
+    if (own && own.tier >= it.tier) return own === it ? 'This is already your home' : 'Your home is already bigger';
+    const price = this.homePrice(id);
+    if (this.money < price) return 'Not enough money';
+    this.money -= price; this.stats.buys++;
+    this.home = { id, key: this.home?.key || key };
+    sfx.buy?.(); this.g.ui.onSave?.();
     return null;
   }
 }

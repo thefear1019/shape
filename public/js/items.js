@@ -164,11 +164,49 @@ export const PETS = [
   { id: 'honeybit', name: 'Honeybit', shape: 'hex', color: '#f3a712', how: 'Win the Hive Hop race', w: cup('hex') },
   { id: 'glint', name: 'Glint', shape: 'gem', color: '#9b5de5', how: 'Win the Crystal Mine race', w: cup('gem') },
   { id: 'cartie', name: 'Cartie', shape: 'cube', color: '#8ac926', finish: 'gloss', how: 'Finish 3 Mart Sweeps', w: (sv) => (sv.stats?.sweeps || 0) >= 3 },
-  { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit all six shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town', 'Penta Town', 'Gem Town'].every((t) => (sv.visited || []).includes(t)) },
-  { id: 'goldie', name: 'Goldie', shape: 'star', color: '#ffd23f', finish: 'metal', how: 'Win all six race courses', w: (sv) => ['square', 'circle', 'triangle', 'star', 'hex', 'gem'].every((id) => sv.stats?.courses?.[id]?.won) },
+  { id: 'rainbow', name: 'Rainbow', shape: 'sphere', color: '#ff5a5f', color2: '#ffd23f', color3: '#3a86ff', mix: 3, how: 'Visit the four shape towns', w: (sv) => ['Square Town', 'Circle Town', 'Triangle Town', 'Star Town'].every((t) => (sv.visited || []).includes(t)) },
+  { id: 'goldie', name: 'Goldie', shape: 'star', color: '#ffd23f', finish: 'metal', how: 'Win the four race courses', w: (sv) => ['square', 'circle', 'triangle', 'star'].every((id) => sv.stats?.courses?.[id]?.won) },
   { id: 'peaky', name: 'Peaky', shape: 'prism', color: '#e8f1ff', color2: '#7fb8ff', mix: 2, how: 'Climb to the top of Shape Peak', w: (sv) => (sv.stats?.summits || 0) >= 1 },
   { id: 'pally', name: 'Pally', shape: 'hex', color: '#ff8fa3', color2: '#ffd23f', mix: 2, how: 'Complete a team mission with friends', w: (sv) => (sv.stats?.missions || 0) >= 1 },
   { id: 'hopper', name: 'Hopper', shape: 'sphere', color: '#ff6a1a', color2: '#ffd23f', mix: 2, how: 'Beat Lava Leap', w: (sv) => (sv.stats?.worlds?.lava || 0) >= 1 },
   { id: 'titanjr', name: 'Titan Jr', shape: 'cube', color: '#5a5f73', finish: 'metal', how: 'Defeat the Titan', w: (sv) => (sv.stats?.titan || 0) >= 1 },
 ];
 export const PET = Object.fromEntries(PETS.map((p) => [p.id, p]));
+
+// ---------- your own look, car and home ----------
+// Outfits are just for looks (no stats): one per spot, sold in the Outfits aisle of the Shape Mart.
+// A hat covers the helmet you wear (the helmet still protects you).
+export const WEAR_SLOTS = { hat: 'Hat', face: 'Face', neck: 'Neck', back: 'Back' };
+export const OUTFITS = {
+  tophat:     { slot: 'hat', name: 'Top hat', price: 220, color: '#22252b', icon: '🎩', desc: 'Very fancy. Tip it to your neighbours' },
+  partyhat:   { slot: 'hat', name: 'Party hat', price: 120, color: '#ff4fa3', icon: '🥳', desc: 'Every day is a party' },
+  beanie:     { slot: 'hat', name: 'Bobble beanie', price: 150, color: '#3a86ff', icon: '🧶', desc: 'Warm and woolly, great in winter' },
+  sunhat:     { slot: 'hat', name: 'Straw sun hat', price: 180, color: '#e9c46a', icon: '👒', desc: 'Keeps the summer sun off' },
+  flowercrown:{ slot: 'hat', name: 'Flower crown', price: 240, color: '#8ac926', icon: '🌸', desc: 'Picked fresh every spring' },
+  ranchhat:   { slot: 'hat', name: 'Ranch hat', price: 260, color: '#9c6644', icon: '🤠', desc: 'Howdy, neighbour' },
+  shades:     { slot: 'face', name: 'Cool shades', price: 160, color: '#16181d', icon: '🕶️', desc: 'Too cool for the sun' },
+  specs:      { slot: 'face', name: 'Round specs', price: 120, color: '#c9a227', icon: '👓', desc: 'Look clever, feel clever' },
+  heromask:   { slot: 'face', name: 'Hero mask', price: 200, color: '#9b5de5', icon: '🦸', desc: 'Nobody will know it is you' },
+  bowtie:     { slot: 'neck', name: 'Bow tie', price: 100, color: '#e63946', icon: '🎀', desc: 'Dressed up for the town party' },
+  scarf:      { slot: 'neck', name: 'Cosy scarf', price: 140, color: '#ff8c42', icon: '🧣', desc: 'Long, stripy and warm' },
+  goldchain:  { slot: 'neck', name: 'Gold chain', price: 380, color: '#ffd23f', icon: '📿', desc: 'Shiny! With a little star on it' },
+  backpack:   { slot: 'back', name: 'Backpack', price: 180, color: '#1fb5a8', icon: '🎒', desc: 'Room for snacks' },
+  herocape:   { slot: 'back', name: 'Hero cape', price: 280, color: '#d62828', icon: '🦸', desc: 'Flaps nicely when you run' },
+  wings:      { slot: 'back', name: 'Fairy wings', price: 450, color: '#bde0fe', icon: '🧚', desc: 'They shimmer (you still cannot fly)' },
+};
+
+// Cars, sold at the Car Show in every town. Get in and out with {car}. Faster than running, but cars can't swim.
+export const CARS = {
+  cruiser: { name: 'Cube Cruiser', price: 1500, speed: 1.6, color: '#3a86ff', icon: '🚙', desc: 'A boxy jeep. Sturdy, simple, gets you there' },
+  buggy:   { name: 'Bubble Buggy', price: 2600, speed: 1.85, color: '#1fb5a8', icon: '🫧', desc: 'A round little buggy that bounces over bumps' },
+  wedge:   { name: 'Wedge Racer', price: 4200, speed: 2.1, color: '#ff8c42', icon: '🏎️', desc: 'A pointy sports car with a spoiler' },
+  rocket:  { name: 'Star Rocket', price: 6500, speed: 2.4, color: '#9b5de5', icon: '🚀', desc: 'A kart with star fins and rocket flames. The fastest' },
+};
+
+// Homes, sold at the Property office. You get a house of your own in your town, with your name on it.
+// A bigger home trades in the one you have for half of what you paid.
+export const HOMES = {
+  cottage: { tier: 1, name: 'Cosy cottage', price: 1800, icon: '🏠', desc: 'One room with a bed, a table, a rug and a plant' },
+  family:  { tier: 2, name: 'Family house', price: 4500, icon: '🏡', desc: 'Bigger: a sofa, a TV, a bookcase, a kitchen and more plants' },
+  villa:   { tier: 3, name: 'Dream villa', price: 9000, icon: '🏰', desc: 'The biggest: a piano, a fountain, a gold bed and a games corner' },
+};

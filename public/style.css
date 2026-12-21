@@ -846,3 +846,10 @@ button:focus:not(:focus-visible){outline:none}
   #mini{left:12px;transform:none;max-width:calc(100vw - 180px);white-space:normal;font-size:13px;line-height:1.3;padding:6px 12px;border-radius:14px;text-align:left}
   #mini.sweep{font-size:12px}
 }
+/* your car button, and emoji icons for outfits, cars and homes in the shop */
+#cbar .qitem.car .ic{font-size:20px;line-height:1;display:grid;place-items:center}
+#cbar .qitem.car b{font-size:13px}
+#cbar .qitem.car.glow{box-shadow:0 0 0 2px #ffd23f inset}
+@media (max-width:880px),(max-height:520px){#cbar .qitem.car b{display:none}#cbar .qitem.car .ic{font-size:18px}}
+.item .ic.emo{font-size:24px;line-height:1;padding:0}
+.shopnote{grid-column:1/-1;margin:2px 0 8px;text-align:left}

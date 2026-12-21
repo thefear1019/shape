@@ -1,13 +1,13 @@
 import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, ACTIVE_SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, PALM_ISLAND, SQUARE_LAND, CIRCLE_ISLE, TRIANGLE_PEAK, STAR_SKY } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, homeInterior, PALM_ISLAND, SQUARE_LAND, CIRCLE_ISLE, TRIANGLE_PEAK, STAR_SKY } from './stages.js';
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 import { TRAITS } from './traits.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
-import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn } from './items.js';
+import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn, OUTFITS, WEAR_SLOTS, CARS, HOMES } from './items.js';
 import { drawMap, whereAmI } from './minimap.js';
 import { DressingRoom } from './dressing.js';
 import { ERRANDS, ERRAND, stepOf } from './errands.js';
@@ -868,6 +868,9 @@ function onCombat(h) {
   $('cPot').querySelector('small').textContent = keyLabel('potion');
   $('cBomb').querySelector('small').textContent = keyLabel('bomb');
   $('cBag').querySelector('small').textContent = keyLabel('inventory');
+  const carOn = !!game.combat?.car && game.isWorld && !game.inMini;
+  $('cCar').hidden = !carOn;
+  if (carOn) { $('cCar').querySelector('small').textContent = keyLabel('car'); $('cCar').querySelector('b').textContent = game.driving ? 'Out' : 'Car'; $('cCar').classList.toggle('glow', !!game.driving); }
   const sp = skillPoints();
   $('cTree').querySelector('small').textContent = keyLabel('tree');
   $('cTree').querySelector('b').textContent = sp > 0 ? sp : 'Tree';
@@ -923,6 +926,7 @@ $('wheel').addEventListener('click', (e) => {
 $('cPot').addEventListener('click', () => game.combat?.quickPotion());
 $('cBomb').addEventListener('click', () => { const err = game.combat?.useItem('bomb'); if (err) toast(err === 'You have none left' ? 'No bombs. Buy some at the shop' : err, 'bad'); });
 $('cBag').addEventListener('click', () => openInv());
+$('cCar').addEventListener('click', () => game.toggleCar());
 $('cTree').addEventListener('click', () => openInv('skills'));
 $('cTree').querySelector('.ic').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 6v5M12 11l-6 5M12 11l6 5"/></g><g fill="currentColor"><circle cx="12" cy="5" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="18" r="3"/></g></svg>';
 $('cPot').querySelector('.ic').innerHTML = ITEM_ICONS.potion; $('cPot').querySelector('.ic').style.color = '#ff4f6d';
@@ -1116,15 +1120,25 @@ function renderKeysHint() {
 }
 
 // ---------- shop ----------
-function openShop() {
+// three shops share one window: the Shape Mart (with its Outfits aisle), the Car Show and the Property office
+const SHOP_NAMES = { mart: 'Shape Mart', cars: 'Car Show 🚗', homes: 'Property office 🏡' };
+let shopKind = 'mart';
+function openShop(kind) {
   if (!state.inWorld || !game.combat || blockDlg()) return;
-  if (game.lv?.region !== 'Shape Mart') { toast('The shop is in the Shape Mart', 'info', 1600); return; }
+  if (typeof kind !== 'string') { // (the B key or the Shop button) the shop you are at
+    const a = game.isWorld && game.findAction?.();
+    kind = a?.kind === 'dealer' ? a.shop.kind : 'mart';
+  }
+  if (kind === 'mart' && game.lv?.region !== 'Shape Mart') { toast('Shops: the Shape Mart, and a Car Show and a Property office in every town', 'info', 2200); return; }
+  if (kind !== shopKind) { shopKind = kind; tryOn = null; shopTab = 'weapons'; }
   closeInv(); closeMap();
   game.paused = true;
   for (const k in game.input) game.input[k] = false;
+  $('shop').querySelector('h2').textContent = SHOP_NAMES[kind];
   renderShop();
   $('shop').hidden = false;
 }
+game.ui.onDealer = (kind) => openShop(kind);
 function closeShop() {
   if ($('shop').hidden) return;
   $('shop').hidden = true;
@@ -1136,19 +1150,58 @@ let shopTab = 'weapons', tryOn = null;
 // the dressing room: your character in 3D wearing its gear (Bag) or trying something on (shop)
 const dressing = new DressingRoom();
 function dressUp(host, extra) {
-  const cb = game.combat, eq = { ...cb.equip };
-  if (extra) eq[ITEMS[extra].slot] = extra;
-  dressing.dress(profile, game.shape, eq);
+  const cb = game.combat, eq = { ...cb.equip }, wear = { ...cb.wear };
+  let car = null;
+  if (extra && ITEMS[extra]) eq[ITEMS[extra].slot] = extra;
+  if (extra && OUTFITS[extra]) wear[OUTFITS[extra].slot] = extra;
+  if (shopKind === 'cars') car = (extra && CARS[extra] ? extra : cb.car) || Object.keys(CARS)[0];
+  dressing.dress(profile, game.shape, eq, wear, car);
   dressing.show(host);
 }
+const MART_TABS = () => ({ ...SHOP_TABS, outfits: { label: 'Outfits', ids: Object.keys(OUTFITS) } });
 // a small tag saying where an item is worn
 const slotTag = (it) => (it?.kind === 'gear' ? ` <em class="slottag s-${it.slot}">${SLOTS[it.slot]}</em>` : '');
 const iconOf = (id) => (WEAPONS[id] ? WEAPON_ICONS[id] : ITEM_ICONS[ITEMS[id]?.icon] || '');
 const colorOf = (id) => (WEAPONS[id] ? '#3c4a5c' : ITEMS[id]?.color || '#888');
+function shopRow(id) { // a row in the Outfits aisle, the Car Show or the Property office
+  const cb = game.combat, o = OUTFITS[id], c = CARS[id], h = HOMES[id];
+  let label, owned = false, disabled = false, price, name, desc, ic, tag = '';
+  if (o) {
+    name = o.name; desc = o.desc; ic = o.icon; price = o.price; tag = ` <em class="slottag">${WEAR_SLOTS[o.slot]}</em>`;
+    owned = cb.outfits.has(id); label = owned ? (cb.wear[o.slot] === id ? 'Take off' : 'Wear') : `Buy $${price}`;
+  } else if (c) {
+    name = c.name; ic = c.icon; price = c.price; desc = `${c.desc} · ${Math.round(c.speed * 100 - 100)}% faster than walking`;
+    owned = cb.cars.has(id); label = owned ? (cb.car === id ? 'Your car' : 'Drive this one') : `Buy $${price}`; disabled = owned && cb.car === id;
+  } else {
+    const mine = cb.home && HOMES[cb.home.id];
+    name = h.name; ic = h.icon; price = cb.homePrice(id); desc = h.desc;
+    owned = mine === h; disabled = !!mine && mine.tier >= h.tier;
+    label = owned ? 'Your home' : disabled ? 'Smaller' : mine ? `Move up $${price}` : `Buy $${price}`;
+    if (mine && !disabled) desc += ` · your ${mine.name} is traded in for $${Math.floor(mine.price / 2)}`;
+  }
+  return `<div class="item ${owned ? 'owned' : ''} ${tryOn === id ? 'trying' : ''}" ${o || c ? `data-try="${id}"` : ''}><span class="ic emo" style="--c:${o?.color || c?.color || '#2a9d8f'}">${ic}</span><b>${name}${tag}</b><span>${desc}</span>
+    <button class="btn small ${owned || cb.money >= price ? '' : 'alt'}" data-buy="${id}" ${disabled ? 'disabled' : ''}>${label}</button></div>`;
+}
 function renderShop() {
   const cb = game.combat;
   $('shopMoney').textContent = '$' + cb.money;
-  $('shopTabs').innerHTML = Object.entries(SHOP_TABS).map(([k, t]) => `<button data-st="${k}" class="${k === shopTab ? 'on' : ''}">${t.label}</button>`).join('');
+  if (shopKind !== 'mart') {
+    $('shopTabs').hidden = true;
+    const ids = Object.keys(shopKind === 'cars' ? CARS : HOMES), home = cb.home && HOMES[cb.home.id];
+    const note = shopKind === 'cars' ? `<p class="dnote shopnote">Get in and out with <b>${keyLabel('car')}</b> or the 🚗 button. Cars drive in the open world, but not in the water.</p>`
+      : `<p class="dnote shopnote">${home ? `You own a <b>${home.name}</b>. Walk to the door with your flag and press E to go home.` : 'Buy a home and you get your own house in this town, with your name and your flag on it.'}</p>`;
+    $('shopList').innerHTML = (shopKind === 'cars' ? `<div class="dress shopdress"><div class="dview"></div><p class="dnote" id="tryNote"></p></div>` : '') + note + ids.map(shopRow).join('');
+    if (shopKind === 'cars') { dressUp($('shopList').querySelector('.dview'), tryOn); renderTryNote(); } else dressing.hide();
+    return;
+  }
+  $('shopTabs').hidden = false;
+  if (shopTab === 'outfits') {
+    $('shopTabs').innerHTML = Object.entries(MART_TABS()).map(([k, t]) => `<button data-st="${k}" class="${k === shopTab ? 'on' : ''}">${t.label}</button>`).join('');
+    $('shopList').innerHTML = `<div class="dress shopdress"><div class="dview"></div><p class="dnote" id="tryNote"></p></div>` + Object.keys(OUTFITS).map(shopRow).join('');
+    dressUp($('shopList').querySelector('.dview'), tryOn); renderTryNote();
+    return;
+  }
+  $('shopTabs').innerHTML = Object.entries(MART_TABS()).map(([k, t]) => `<button data-st="${k}" class="${k === shopTab ? 'on' : ''}">${t.label}</button>`).join('');
   const gearTab = SHOP_TABS[shopTab].ids.some((id) => ITEMS[id]?.kind === 'gear');
   if (!gearTab) tryOn = null;
   $('shopList').innerHTML = (gearTab ? `<div class="dress shopdress"><div class="dview"></div><p class="dnote" id="tryNote"></p></div>` : '') + SHOP_TABS[shopTab].ids.map((id) => {
@@ -1168,8 +1221,11 @@ function renderShop() {
 function renderTryNote() {
   const n = $('tryNote');
   if (!n) return;
-  const it = tryOn && ITEMS[tryOn];
-  n.innerHTML = it ? `Trying on <b>${it.name}</b> (${SLOTS[it.slot]})${game.combat.gear.has(tryOn) ? '' : ' · buy it to keep it'}` : 'Tap an item to try it on';
+  const it = tryOn && ITEMS[tryOn], o = tryOn && OUTFITS[tryOn], c = tryOn && CARS[tryOn], cb = game.combat;
+  n.innerHTML = it ? `Trying on <b>${it.name}</b> (${SLOTS[it.slot]})${cb.gear.has(tryOn) ? '' : ' · buy it to keep it'}`
+    : o ? `Trying on <b>${o.name}</b> (${WEAR_SLOTS[o.slot]})${cb.outfits.has(tryOn) ? '' : ' · buy it to keep it'}`
+    : c ? `Sitting in the <b>${c.name}</b>${cb.cars.has(tryOn) ? '' : ' · buy it to drive it'}`
+    : shopKind === 'cars' ? 'Tap a car to sit in it' : 'Tap an item to try it on';
   for (const r of $('shopList').querySelectorAll('[data-try]')) r.classList.toggle('trying', r.dataset.try === tryOn);
 }
 // try things on: tap a row (or point at it with a mouse)
@@ -1180,8 +1236,22 @@ $('shopTabs').addEventListener('click', (e) => { const b = e.target.closest('[da
 $('shopList').addEventListener('click', (e) => {
   const b = e.target.closest('[data-buy]');
   if (!b) return;
-  const err = game.combat.buy(b.dataset.buy);
-  if (!err && ITEMS[b.dataset.buy]?.kind === 'gear') tryOn = b.dataset.buy;
+  const id = b.dataset.buy, cb = game.combat;
+  if (OUTFITS[id] || CARS[id] || HOMES[id]) {
+    const err = OUTFITS[id] ? cb.buyOutfit(id) : CARS[id] ? cb.buyCar(id) : cb.buyHome(id, cb.home?.key || game.homeDoorKey());
+    if (OUTFITS[id] || CARS[id]) tryOn = id;
+    if (err === 'Not enough money' || err?.startsWith('Your home') || err?.startsWith('This is') || err?.startsWith('Unknown')) { toast(err, 'bad'); sfx.dry(); }
+    else if (!err) {
+      bumpMoney(); checkRewards();
+      if (HOMES[id]) { game.markHome(); toast(`${HOMES[id].icon} It's yours! Your ${HOMES[id].name} has your flag on it. Go home any time`, 'good', 3200); }
+      else if (CARS[id]) toast(`🚗 Your ${CARS[id].name}! Press ${keyLabel('car')} or tap 🚗 to drive`, 'good', 3000);
+      else toast('Bought! You are wearing it', 'good');
+    }
+    saveNow(); renderShop();
+    return;
+  }
+  const err = cb.buy(id);
+  if (!err && ITEMS[id]?.kind === 'gear') tryOn = id;
   if (err && err !== 'Equipped') { toast(err, 'bad'); sfx.dry(); } else if (!err) { toast('Bought!', 'good'); bumpMoney(); checkRewards(); }
   renderShop();
 });
@@ -1678,7 +1748,8 @@ game.ui.onDock = () => {
 game.ui.onHouse = (door) => {
   if (mini.busy || game.inMini || blockDlg()) return;
   saveNow();
-  const def = houseInterior(door.shape, door.r, door.c);
+  const home = game.combat?.home, mine = home && home.key === door.r + ',' + door.c;
+  const def = mine ? homeInterior(HOMES[home.id].tier, profile.name || 'My', profile.color, door.shape) : houseInterior(door.shape, door.r, door.c);
   game.enterMini(def);
   mini.ui.onMini?.({ kind: 'house', text: `${def.name} · walk out of the door to leave` });
   sfx.click?.();
