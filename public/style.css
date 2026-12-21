@@ -853,3 +853,107 @@ button:focus:not(:focus-visible){outline:none}
 @media (max-width:880px),(max-height:520px){#cbar .qitem.car b{display:none}#cbar .qitem.car .ic{font-size:18px}}
 .item .ic.emo{font-size:24px;line-height:1;padding:0}
 .shopnote{grid-column:1/-1;margin:2px 0 8px;text-align:left}
+
+/* =====================================================================
+   Adventure HUD: a calm, see-through game HUD in cream and gold.
+   Thin rings and round icon buttons; the map sits top left with the place and quests under it;
+   health at the bottom middle; skill and items as round buttons bottom right.
+   (Skin for every screen; the layout moves only on a big screen with a mouse.)
+   ===================================================================== */
+:root{--hud-bg:rgba(20,24,34,.48);--hud-bg2:rgba(20,24,34,.68);--hud-ink:#ece5d8;--hud-gold:#d3bc8e;--hud-gold2:#f3d78f;--hud-line:rgba(236,229,216,.28)}
+#hud{color:var(--hud-ink);text-shadow:0 1px 2px rgba(0,0,0,.45)}
+#hud .pill,#where,.quest,#timebar,#xp,#target,#cbar .hp,#cbar .wpn,#cbar .money,#cbar .qitem,#bossbar{background:var(--hud-bg);border:1px solid var(--hud-line);box-shadow:none}
+#hud .pill b,#xp b,#timebar b{color:var(--hud-gold2)}
+#quests h4{color:var(--hud-gold2);letter-spacing:.14em}
+#quests h4::before{content:'◆ ';color:var(--hud-gold)}
+.quest{border-left:3px solid var(--hud-gold);border-radius:4px 12px 12px 4px}
+.quest .qbar i{background:linear-gradient(90deg,var(--hud-gold),var(--hud-gold2))}
+#where b{color:var(--hud-ink)}
+#minimap{border:2px solid var(--hud-gold);box-shadow:0 0 0 5px rgba(20,24,34,.42),0 0 0 6px rgba(211,188,142,.55),0 8px 20px rgba(0,0,0,.35)}
+/* health: slim green bar in a dark frame */
+#cbar .hp .bar{background:rgba(0,0,0,.45);border:1px solid rgba(236,229,216,.35);border-radius:6px}
+#cbar .hp .bar i{background:linear-gradient(180deg,#a7f07c,#5fc24a);border-radius:5px}
+#cbar .money{color:var(--hud-gold2)}
+#xp .bar i,#hXpFill{background:linear-gradient(90deg,var(--hud-gold),var(--hud-gold2))}
+/* round icon buttons */
+#cbar .qitem{border-radius:50%;width:48px;height:48px;padding:0;justify-content:center;position:relative;backdrop-filter:blur(6px)}
+#cbar .qitem b{position:absolute;right:-4px;bottom:-4px;font-size:11px;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--hud-ink);color:#2b2f3a;text-align:center;padding:0 4px;text-shadow:none}
+#cbar .qitem.bag b,#cbar .qitem.tree:not(.has) b,#cbar .qitem.car b{display:none}
+#cbar .qitem small{position:absolute;left:50%;top:-8px;transform:translateX(-50%);background:var(--hud-bg2);border:1px solid var(--hud-line);color:var(--hud-ink);border-radius:6px;padding:0 5px;font-size:9.5px}
+#cbar .qitem:hover{border-color:var(--hud-gold2);box-shadow:0 0 0 2px rgba(243,215,143,.35)}
+#cbar .qitem.car.glow,#cbar .qitem.glow{border-color:var(--hud-gold2);box-shadow:0 0 12px rgba(243,215,143,.6)}
+/* the skill: a big round button with a gold ring */
+#cbar .skill{width:86px;height:86px;min-width:0;border-radius:50%;padding:0;justify-content:center;background:radial-gradient(circle at 50% 35%,rgba(60,66,84,.85),rgba(20,24,34,.85));border:2px solid var(--hud-gold);box-shadow:0 0 0 4px rgba(20,24,34,.35)}
+#cbar .skill .sico{width:46px;height:46px;background:none;padding:0;color:var(--hud-ink)}
+#cbar .skill .sname,#cbar .skill .cdbar{display:none}
+#cbar .skill small{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);background:var(--hud-bg2);border:1px solid var(--hud-line);font-size:10px}
+#cbar .skill b{left:0;top:0;width:100%;height:100%;font-size:22px}
+#cbar .skill i{background:rgba(10,12,18,.6)}
+#cbar .skill.cooling{border-color:rgba(211,188,142,.45)}
+/* top buttons: round, see-through */
+#worldsBtn,#chatBtn,#moreBtn{background:var(--hud-bg)!important;border:1px solid var(--hud-line)!important;color:var(--hud-ink)!important;box-shadow:none!important;backdrop-filter:blur(6px)}
+#worldsBtn:hover,#chatBtn:hover,#moreBtn:hover{border-color:var(--hud-gold2)!important}
+.hudbtns{background:var(--hud-bg2);border:1px solid var(--hud-line)}
+.hudbtns .btn{background:rgba(236,229,216,.92);color:#3b4255;box-shadow:none;border-radius:999px}
+/* game windows: cream panels with a gold edge */
+#shop .card,#inv .card,#worlds .card,#settings .card,#bigmap .card,#results .card{background:#ece5d8;color:#3b4255;border:2px solid var(--hud-gold);border-radius:18px;box-shadow:0 0 0 6px rgba(20,24,34,.35),0 20px 50px rgba(0,0,0,.4);color-scheme:light}
+#shop h2,#inv h2,#worlds h2,#settings h2,#bigmap h2,#results h2{color:#3b4255;letter-spacing:.02em}
+#shop .card .btn,#inv .card .btn,#worlds .card .btn,#settings .card .btn,#results .card .btn{border-radius:999px;background:#3b4255;color:#ece5d8;box-shadow:none}
+#shop .card .btn.alt,#inv .card .btn.alt,#worlds .card .btn.alt,#settings .card .btn.alt,#results .card .btn.alt{background:#fff8ec;color:#3b4255;border:1px solid #cdbf9f}
+#shop .card .btn:disabled,#inv .card .btn:disabled{background:#cdbf9f;color:#6b6250;opacity:1}
+#shop .seg,#inv .seg,#worlds .seg{background:rgba(59,66,85,.1)}
+#shop .seg button.on,#inv .seg button.on,#worlds .seg button.on{background:#3b4255;color:#ece5d8;box-shadow:none}
+#shop .item,#inv .item{background:#f7f1e6;border:1px solid #d9ccb0;border-radius:12px}
+#shop .item.owned,#inv .item.owned{border-color:var(--hud-gold);box-shadow:inset 0 0 0 1px var(--hud-gold)}
+#shop .item .ic{border-radius:50%}
+.overlay{background:rgba(12,16,24,.45)}
+
+@media (pointer:fine) and (min-width:881px) and (min-height:521px){
+  /* top left: the map, then where you are and your quests under it */
+  #minimap{left:24px;right:auto;top:calc(max(12px,env(safe-area-inset-top)) + 14px);width:170px;height:170px}
+  #where{left:20px;top:calc(max(12px,env(safe-area-inset-top)) + 200px);width:230px}
+  #quests{left:20px;top:calc(max(12px,env(safe-area-inset-top)) + 266px);width:230px}
+  #hud .top{position:absolute;left:214px;top:0;padding:max(12px,env(safe-area-inset-top)) 0 0 0}
+  #hud .pill{padding:5px 12px;border-radius:999px}#hud .pill b{font-size:18px;min-width:0}#hud .pill span{font-size:12px}
+  /* top right: round buttons, the menu folds away behind ☰ */
+  #moreBtn{display:block;position:absolute;right:20px;top:max(14px,env(safe-area-inset-top));width:46px;height:46px;border-radius:50%;font-size:20px;pointer-events:auto}
+  .hudbtns{display:none;left:auto;right:20px;top:calc(max(14px,env(safe-area-inset-top)) + 54px);flex-direction:column;gap:6px;padding:8px;border-radius:14px;z-index:6}
+  body.hudmore .hudbtns{display:flex}
+  .hudbtns .btn{min-width:9em;min-height:38px;font-size:15px}
+  #hudSettings{display:block!important}
+  body.playing #chatBtn,#chatBtn{position:fixed;top:max(14px,env(safe-area-inset-top));bottom:auto;right:76px;width:auto;min-width:46px;height:46px;min-height:46px;padding:0 14px;border-radius:999px;font-size:14px}
+  #worldsBtn{right:auto;left:auto;right:calc(76px + 86px);top:max(14px,env(safe-area-inset-top));height:46px;min-height:46px;border-radius:999px;padding:0 16px;font-size:14px}
+  body.playing #chat{top:calc(max(14px,env(safe-area-inset-top)) + 56px);bottom:auto}
+  #timebar{top:calc(max(12px,env(safe-area-inset-top)) + 60px);border-radius:999px}
+  /* bottom middle: level and health */
+  #xp{top:auto;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 44px);border-radius:999px;padding:2px 12px}
+  #cbar .hp{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));border-radius:999px;padding:4px 14px}
+  #cbar .hp .bar{height:12px}
+  #cbar .hp .lbl{display:none}
+  /* bottom right: power, money, then items in a row and the skill */
+  #cbar{right:24px;bottom:max(20px,env(safe-area-inset-bottom));grid-template-columns:auto;justify-items:end;gap:12px}
+  #cbar .wpn{border-radius:999px;padding:4px 14px}#cbar .wpn b{font-size:22px}
+  #cbar .money{font-size:20px;border-radius:999px}
+  #cbar .row{gap:10px;margin-top:6px}
+  #quests .quest:nth-of-type(n+3){display:none}
+  #cbar .hp .bar{width:260px}
+  #weapons{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 210px)}
+  #shopBtn{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 120px);border-radius:999px;background:rgba(236,229,216,.92);color:#3b4255}
+}
+/* phones: the same look, laid out as before */
+@media (pointer:coarse),(max-width:600px){
+  #cbar .qitem{width:44px;height:44px}
+  #moreBtn,#worldsBtn{border-radius:50%!important}
+  body.playing #chatBtn{border-radius:999px}
+  #touch [data-in],#touch .tskill,#touch .tcrouch{background:var(--hud-bg2)!important;border:2px solid var(--hud-line)!important;color:var(--hud-ink)!important;box-shadow:none!important}
+  #touch .jump{border-color:var(--hud-gold)!important}
+  body.world #touch .tskill{border-color:var(--hud-gold)!important;background:radial-gradient(circle at 50% 35%,rgba(60,66,84,.85),rgba(20,24,34,.85))!important}
+  #joy{background:rgba(20,24,34,.35)!important;border:2px solid var(--hud-line)!important}
+}
+.floater.shard{color:#d9b8ff;font-size:18px}
+#shop .item.sell{grid-template-columns:auto 1fr auto;column-gap:12px}
+#shop .item.sell .ic{grid-column:1;grid-row:1/3}
+#shop .item.sell b{grid-column:2;grid-row:1}
+#shop .item.sell>span:not(.ic){grid-column:2;grid-row:2}
+#shop .item.sell>span.sellbtns{grid-column:3;grid-row:1/3;display:flex;gap:6px;align-items:center}
+#shop .item .ic .emo{font-style:normal;font-size:22px}

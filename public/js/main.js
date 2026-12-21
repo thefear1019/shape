@@ -7,7 +7,7 @@ import { Net } from './net.js';
 import { sfx, music } from './audio.js';
 import { TRAITS } from './traits.js';
 import { WEAPONS, WEAPON_ORDER, SKILLS, DIFFICULTY, MOVES_INFO, getDifficulty, setDifficulty } from './combat.js';
-import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn, OUTFITS, WEAR_SLOTS, CARS, HOMES } from './items.js';
+import { PETS, PET, ITEMS, SLOTS, SHOP_TABS, SKILL_LEVELS, SKILL_ICONS, WEAPON_ICONS, ITEM_ICONS, upgradeCost, spentPoints, NATURES, TREES, PERKS, spentOn, OUTFITS, WEAR_SLOTS, CARS, HOMES, sellPrice } from './items.js';
 import { drawMap, whereAmI } from './minimap.js';
 import { DressingRoom } from './dressing.js';
 import { ERRANDS, ERRAND, stepOf } from './errands.js';
@@ -914,8 +914,9 @@ function onHurt() {
   clearTimeout(hurtTimer);
   hurtTimer = setTimeout(() => h.classList.remove('on'), 90);
 }
-function onMoney({ amount, heal, at }) {
+function onMoney({ amount, heal, loot, at }) {
   if (heal) floater(`+${heal} HP`, at, 'heal');
+  else if (loot) floater('+1 shard', at, 'shard');
   else { floater(`+$${amount}`, at, 'money'); bumpMoney(); }
 }
 $('wheel').addEventListener('click', (e) => {
@@ -1158,7 +1159,16 @@ function dressUp(host, extra) {
   dressing.dress(profile, game.shape, eq, wear, car);
   dressing.show(host);
 }
-const MART_TABS = () => ({ ...SHOP_TABS, outfits: { label: 'Outfits', ids: Object.keys(OUTFITS) } });
+const MART_TABS = () => ({ ...SHOP_TABS, outfits: { label: 'Outfits', ids: Object.keys(OUTFITS) }, sell: { label: 'Sell 💰', ids: [] } });
+// the Sell tab: what you can sell, with what the Mart pays
+function sellRows() {
+  const cb = game.combat, rows = [];
+  const row = (id, name, icon, color, have, pay, extra = '') => `<div class="item sell"><span class="ic" style="--c:${color}">${icon}</span><b>${name}${have > 1 ? ` <em class="slottag">×${have}</em>` : ''}</b><span>Sells for $${pay}${extra}</span><span class="sellbtns">${have > 1 ? `<button class="btn small alt" data-sellall="${id}">All $${pay * have}</button>` : ''}<button class="btn small" data-sell="${id}">Sell</button></span></div>`;
+  for (const [id, n] of Object.entries(cb.bag)) { const it = ITEMS[id]; if (n > 0 && it && sellPrice(id) > 0) rows.push(row(id, it.name, ITEM_ICONS[it.icon] || '', it.color, n, sellPrice(id))); }
+  for (const id of cb.gear) { const it = ITEMS[id]; if (sellPrice(id) > 0) rows.push(row(id, it.name, ITEM_ICONS[it.icon] || '', it.color, 1, sellPrice(id), cb.equip[it.slot] === id ? ' · you are wearing it' : '')); }
+  for (const id of cb.outfits) { const o = OUTFITS[id]; rows.push(row(id, o.name, `<i class="emo">${o.icon}</i>`, o.color, 1, sellPrice(id, OUTFITS), cb.wear[o.slot] === id ? ' · you are wearing it' : '')); }
+  return `<p class="dnote shopnote">Enemies drop <b>shape shards</b> 💎 instead of money. Chop trees and smash rocks for logs and stones. Sell them here, with anything you no longer need (for half its price).</p>` + (rows.join('') || '<p class="dnote shopnote">Nothing to sell yet. Defeat enemies for shards, or chop trees and smash rocks.</p>');
+}
 // a small tag saying where an item is worn
 const slotTag = (it) => (it?.kind === 'gear' ? ` <em class="slottag s-${it.slot}">${SLOTS[it.slot]}</em>` : '');
 const iconOf = (id) => (WEAPONS[id] ? WEAPON_ICONS[id] : ITEM_ICONS[ITEMS[id]?.icon] || '');
@@ -1195,6 +1205,11 @@ function renderShop() {
     return;
   }
   $('shopTabs').hidden = false;
+  if (shopTab === 'sell') {
+    $('shopTabs').innerHTML = Object.entries(MART_TABS()).map(([k, t]) => `<button data-st="${k}" class="${k === shopTab ? 'on' : ''}">${t.label}</button>`).join('');
+    $('shopList').innerHTML = sellRows(); dressing.hide();
+    return;
+  }
   if (shopTab === 'outfits') {
     $('shopTabs').innerHTML = Object.entries(MART_TABS()).map(([k, t]) => `<button data-st="${k}" class="${k === shopTab ? 'on' : ''}">${t.label}</button>`).join('');
     $('shopList').innerHTML = `<div class="dress shopdress"><div class="dview"></div><p class="dnote" id="tryNote"></p></div>` + Object.keys(OUTFITS).map(shopRow).join('');
@@ -1255,6 +1270,14 @@ $('shopList').addEventListener('click', (e) => {
   if (err && err !== 'Equipped') { toast(err, 'bad'); sfx.dry(); } else if (!err) { toast('Bought!', 'good'); bumpMoney(); checkRewards(); }
   renderShop();
 });
+$('shopList').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-sell],[data-sellall]');
+  if (!b) return;
+  const id = b.dataset.sell || b.dataset.sellall, before = game.combat.money;
+  const err = game.combat.sell(id, !!b.dataset.sellall);
+  if (err) { toast(err, 'bad'); sfx.dry(); } else { toast(`Sold! +$${game.combat.money - before}`, 'good'); bumpMoney(); checkRewards(); saveNow(); }
+  renderShop();
+});
 $('shopClose').addEventListener('click', closeShop);
 $('shopBtn').addEventListener('click', openShop);
 addEventListener('keydown', (e) => {
@@ -1297,7 +1320,7 @@ function closeInv() {
 }
 const statLine = (it) => [it.hp && `+${it.hp} HP`, it.def && `-${Math.round(it.def * 100)}% damage`, it.speed && `${it.speed > 0 ? '+' : ''}${Math.round(it.speed * 100)}% speed`,
   it.jump && `+${Math.round(it.jump * 100)}% jump`, it.dmg && `+${Math.round(it.dmg * 100)}% damage dealt`, it.cd && `-${Math.round(it.cd * 100)}% cooldowns`,
-  it.regen && `+${it.regen} HP/s`, it.money && `+${Math.round(it.money * 100)}% money`].filter(Boolean).join(' · ');
+  it.regen && `+${it.regen} HP/s`, it.money && `+${Math.round(it.money * 100)}% loot`].filter(Boolean).join(' · ');
 function renderInv() {
   const cb = game.combat;
   $('invMoney').textContent = '$' + cb.money;
@@ -1366,7 +1389,7 @@ function renderInv() {
   } else {
     const m = cb.mod, sv = worldSave() || {};
     const st = [['Max health', cb.maxHp], ['Damage taken', `-${Math.round(m.def * 100)}%`], ['Damage dealt', `+${Math.round(m.dmg * 100)}%`], ['Speed', `+${Math.round(m.speed * 100)}%`],
-      ['Jump', `+${Math.round(m.jump * 100)}%`], ['Skill cooldowns', `-${Math.round(m.cd * 100)}%`], ['Healing', `+${m.regen} HP/s`], ['Money from enemies', `+${Math.round(m.money * 100)}%`],
+      ['Jump', `+${Math.round(m.jump * 100)}%`], ['Skill cooldowns', `-${Math.round(m.cd * 100)}%`], ['Healing', `+${m.regen} HP/s`], ['Loot from enemies', `+${Math.round(m.money * 100)}%`],
       ['Explorer level', levelOf(xpOf(sv))], ['Enemies defeated', cb.kills], ['Titans beaten', cb.stats.titan || 0], ['Gems', `${(sv.gems || []).length}/${WORLD_GEMS}`],
       ['Difficulty here', DIFFICULTY[getDifficulty()].label]];
     html = `<div class="statgrid">${st.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>`;

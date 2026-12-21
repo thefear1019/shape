@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { CELL, SOLID, rng } from './stages.js';
 import { sfx } from './audio.js';
 import { solidGeo, ringGeo, randomShape } from './fxshapes.js';
-import { ITEMS, SKILL_LEVELS, upgradeCost, NATURES, TREES, PERKS , OUTFITS, CARS, HOMES } from './items.js';
+import { ITEMS, SKILL_LEVELS, upgradeCost, NATURES, TREES, PERKS, OUTFITS, CARS, HOMES, sellPrice } from './items.js';
 
 const idx = (v) => Math.floor(v / CELL + 0.5);
 const key = (r, c) => r + ',' + c;
@@ -46,7 +46,7 @@ export const MAX_HP = 100;
 // Difficulty changes enemies (health, damage, how far they notice you, fire rate, speed),
 // your health regeneration and how much money they drop.
 export const DIFFICULTY = {
-  easy:   { label: 'Easy', desc: 'Weaker enemies, faster healing, more money', hp: 0.7, dmg: 0.5, aggro: 0.8, fire: 1.4, speed: 0.9, regen: 12, money: 1.3 },
+  easy:   { label: 'Easy', desc: 'Weaker enemies, faster healing, more loot', hp: 0.7, dmg: 0.5, aggro: 0.8, fire: 1.4, speed: 0.9, regen: 12, money: 1.3 },
   normal: { label: 'Normal', desc: 'The intended challenge', hp: 1, dmg: 1, aggro: 1, fire: 1, speed: 1, regen: 6, money: 1 },
   hard:   { label: 'Hard', desc: 'Tough, fast enemies that hit hard; slow healing', hp: 1.5, dmg: 1.6, aggro: 1.3, fire: 0.7, speed: 1.15, regen: 2.5, money: 0.85 },
 };
@@ -534,7 +534,9 @@ export class Combat {
       this.g.sparks(pos, [e.def.color, '#ffffff', '#1b2030'], e.type === 'brute' ? 50 : 30, { speed: 5, up: 6, life: 0.9 });
       this.g.burst(pos, e.def.color, e.def.shape);
       const reward = e.def.reward * D().money * (1 + this.mod.money) * (e.minion ? 0.3 : 1), n = Math.min(40, Math.max(2, Math.round(reward / 20)));
-      for (let i = 0; i < n; i++) this.dropCoin(e.x, e.z, reward / n);
+      // enemies drop shape shards (sell them at the Shape Mart), never money
+      const shards = Math.min(12, Math.max(1, Math.round(reward / 15)));
+      for (let i = 0; i < shards; i++) this.dropCoin(e.x, e.z, 1);
       if (Math.random() < 0.25) this.dropCoin(e.x, e.z, 0, true);
       sfx.kill?.();
       this.g.ui.onHit?.({ at, dmg: d, crit, kill: true, name: e.def.name });
@@ -576,8 +578,8 @@ export class Combat {
   dropCoin(x, z, value, heart = false) {
     const m = heart
       ? new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshStandardMaterial({ color: '#ff4f6d', emissive: '#d6335a', emissiveIntensity: 0.6 }))
-      : new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 14), new THREE.MeshStandardMaterial({ color: '#ffd23f', emissive: '#e0a400', emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.3 }));
-    if (!heart) m.rotation.x = Math.PI / 2;
+      : new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: '#b388ff', emissive: '#7b2ff7', emissiveIntensity: 0.55, metalness: 0.2, roughness: 0.25 }));
+    if (!heart) m.scale.y = 1.6;
     m.position.set(x, 0.8 + this.g.floorAt(x, z), z);
     this.group.add(m);
     const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 2;
@@ -921,7 +923,7 @@ export class Combat {
       if (c.age > 0.4 && d < 0.8 && Math.abs(m.position.y - p.y - 0.8) < 1.6) {
         this.group.remove(m); m.geometry.dispose(); m.material.dispose();
         if (c.heart) { this.hp = Math.min(this.maxHp, this.hp + 25); sfx.heal?.(); g.ui.onMoney?.({ heal: 25, at: g.screenPos(m.position) }); }
-        else { const v = Math.round(c.value); this.money += v; sfx.coin?.(); g.ui.onMoney?.({ amount: v, at: g.screenPos(m.position) }); }
+        else { this.bag.shard = (this.bag.shard || 0) + 1; this.stats.shards = (this.stats.shards || 0) + 1; sfx.coin?.(); g.ui.onMoney?.({ loot: 'shard', at: g.screenPos(m.position) }); }
         return false;
       }
       if (c.age > 30) { this.group.remove(m); m.geometry.dispose(); m.material.dispose(); return false; }
@@ -1247,6 +1249,27 @@ export class Combat {
     else this.bag[id] = (this.bag[id] || 0) + 1;
     sfx.buy?.();
     this.g.ui.onSave?.();
+    return null;
+  }
+  // selling at the Shape Mart: things in your bag (one, or all of them), gear and outfits you own
+  sell(id, all = false) {
+    const it = ITEMS[id], o = OUTFITS[id];
+    if (it && (it.kind === 'mat' || it.kind === 'use')) {
+      const n = this.bag[id] || 0;
+      if (!n) return 'You have none';
+      const k = all ? n : 1, pay = sellPrice(id) * k;
+      this.bag[id] = n - k; if (!this.bag[id]) delete this.bag[id];
+      this.money += pay; this.stats.sold = (this.stats.sold || 0) + pay;
+    } else if (it?.kind === 'gear') {
+      if (!this.gear.has(id)) return 'You have none';
+      this.gear.delete(id); if (this.equip[it.slot] === id) this.equip[it.slot] = null;
+      this.recalc(); const pay = sellPrice(id); this.money += pay; this.stats.sold = (this.stats.sold || 0) + pay;
+    } else if (o) {
+      if (!this.outfits.has(id)) return 'You have none';
+      this.outfits.delete(id); if (this.wear[o.slot] === id) this.wear[o.slot] = null;
+      const pay = sellPrice(id, OUTFITS); this.money += pay; this.stats.sold = (this.stats.sold || 0) + pay;
+    } else return 'You cannot sell that';
+    sfx.coin?.(); this.g.ui.onSave?.();
     return null;
   }
   // outfits: buy one and put it on; tap one you own to put it on or take it off

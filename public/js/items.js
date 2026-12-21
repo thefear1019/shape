@@ -2,7 +2,7 @@
 
 // Equipment: one item per slot. Stats add up:
 //   hp: extra max health   def: damage taken is reduced by this share   speed / jump / dmg: extra share
-//   cd: skill cooldowns shorter by this share   regen: extra health per second   money: extra money from enemies
+//   cd: skill cooldowns shorter by this share   regen: extra health per second   money: more loot (shape shards) from enemies
 export const SLOTS = { head: 'Head', body: 'Body', hand: 'Hand', feet: 'Foot', belt: 'Belt' };
 export const ITEMS = {
   // head
@@ -22,8 +22,8 @@ export const ITEMS = {
   gauntlet:  { kind: 'gear', slot: 'hand', name: 'Iron gauntlets', price: 600, hp: 10, dmg: 0.12, def: 0.05, icon: 'gauntlet', color: '#9aa6b2', desc: '+12% damage, +10 max HP, 5% less damage' },
   quickgloves:{ kind: 'gear', slot: 'hand', name: 'Quick gloves', price: 450, cd: 0.15, speed: 0.05, icon: 'glove', color: '#ff8f3f', desc: 'Skills recharge 15% faster, 5% faster' },
   // belt
-  hunterbelt:{ kind: 'gear', slot: 'belt', name: "Hunter's belt", price: 400, hp: 15, money: 0.15, icon: 'belt', color: '#8b5a2b', desc: '+15 max HP, +15% money from enemies' },
-  luckycharm:{ kind: 'gear', slot: 'belt', name: 'Lucky clover', price: 500, money: 0.35, icon: 'clover', color: '#4ade80', desc: '+35% money from enemies' },
+  hunterbelt:{ kind: 'gear', slot: 'belt', name: "Hunter's belt", price: 400, hp: 15, money: 0.15, icon: 'belt', color: '#8b5a2b', desc: '+15 max HP, +15% more loot from enemies' },
+  luckycharm:{ kind: 'gear', slot: 'belt', name: 'Lucky clover', price: 500, money: 0.35, icon: 'clover', color: '#4ade80', desc: '+35% more loot from enemies' },
   heartstone:{ kind: 'gear', slot: 'belt', name: 'Heart stone', price: 650, regen: 4, hp: 10, icon: 'heart', color: '#ff4f6d', desc: '+4 HP per second, +10 max HP' },
   // crafted at the DIY Workshop from logs and stones
   logvest:   { kind: 'gear', slot: 'body', name: 'Log armour', price: 0, def: 0.2, hp: 10, icon: 'vest', color: '#8b5a2b', desc: 'Crafted at the DIY Workshop. 20% less damage, +10 max HP', noShop: true },
@@ -39,8 +39,9 @@ export const ITEMS = {
   bomb:      { kind: 'use', name: 'Bomb', price: 80, icon: 'bomb', color: '#2b2f3a', desc: 'Throw it at your aim ({bomb}): 70 damage blast' },
   tome:      { kind: 'use', name: 'Skill tome', price: 700, icon: 'tome', color: '#7b2ff7', desc: '+1 skill point to level up a shape skill' },
   // materials: picked up in the wild, used for bridges and errands
-  log:       { kind: 'mat', name: 'Log', price: 0, icon: 'log', color: '#8b5a2b', desc: 'From a chopped tree. Build a bridge with it (E at a river), or craft with it at the DIY Workshop', noShop: true },
-  stone:     { kind: 'mat', name: 'Stone', price: 0, icon: 'stone', color: '#8f897e', desc: 'From a broken boulder. Build a bridge with it (E at a river), or craft with it at the DIY Workshop', noShop: true },
+  log:       { kind: 'mat', name: 'Log', price: 0, icon: 'log', color: '#8b5a2b', desc: 'From a chopped tree. Build a bridge with it (E at a river), craft with it at the DIY Workshop, or sell it at the Shape Mart', sell: 8, noShop: true },
+  stone:     { kind: 'mat', name: 'Stone', price: 0, icon: 'stone', color: '#8f897e', desc: 'From a broken boulder. Build a bridge with it (E at a river), craft with it at the DIY Workshop, or sell it at the Shape Mart', sell: 8, noShop: true },
+  shard:     { kind: 'mat', name: 'Shape shard', price: 0, sell: 15, icon: 'shard', color: '#9b5de5', desc: 'Dropped by defeated enemies. Sell it at the Shape Mart for $15', noShop: true },
   ammo:      { kind: 'now', name: 'Energy pack', price: 150, icon: 'ammo', color: '#c9a227', desc: 'Refill the energy of every power you own' },
 };
 export const SHOP_TABS = {
@@ -59,7 +60,7 @@ export const NATURES = {
   cube:   { name: 'Sturdy', desc: 'Tough and heavy: +30 max HP, 10% less damage, but 8% slower', hp: 30, def: 0.1, speed: -0.08 },
   sphere: { name: 'Nimble', desc: 'Quick and bouncy: 15% faster, jumps 10% higher, but −15 max HP', speed: 0.15, jump: 0.1, hp: -15 },
   prism:  { name: 'Sharp', desc: 'Hits hard but is fragile: +15% damage, but −15 max HP', dmg: 0.15, hp: -15 },
-  star:   { name: 'Lucky', desc: 'Fortune follows it: +25% money, skills recharge 10% faster, but −10 max HP', money: 0.25, cd: 0.1, hp: -10 },
+  star:   { name: 'Lucky', desc: 'Fortune follows it: +25% loot, skills recharge 10% faster, but −10 max HP', money: 0.25, cd: 0.1, hp: -10 },
   hex:    { name: 'Steady', desc: 'Calm and enduring: +20 max HP, heals 2 HP a second, but 8% slower', hp: 20, regen: 2, speed: -0.08 },
   gem:    { name: 'Bright mind', desc: 'Clever and light: skills recharge 20% faster, jumps 10% higher, but −15 max HP', cd: 0.2, jump: 0.1, hp: -15 },
 };
@@ -71,7 +72,7 @@ export const TREES = {
   ],
   sphere: [
     { name: 'Rolling', nodes: [node('sphere.a1', 'Smooth roll', 1, '8% faster', { speed: 0.08 }), node('sphere.a2', 'Bounce', 1, 'Jump 12% higher', { jump: 0.12 }), node('sphere.a3', 'Pinball', 2, '10% faster, skills recharge 10% faster', { speed: 0.1, cd: 0.1 })] },
-    { name: 'Trickster', nodes: [node('sphere.b1', 'Lucky bounce', 1, '+15% money', { money: 0.15 }), node('sphere.b2', 'Quick wits', 1, 'Skills recharge 15% faster', { cd: 0.15 }), node('sphere.b3', 'Ricochet', 2, '+15% damage, +15 max HP', { dmg: 0.15, hp: 15 })] },
+    { name: 'Trickster', nodes: [node('sphere.b1', 'Lucky bounce', 1, '+15% loot', { money: 0.15 }), node('sphere.b2', 'Quick wits', 1, 'Skills recharge 15% faster', { cd: 0.15 }), node('sphere.b3', 'Ricochet', 2, '+15% damage, +15 max HP', { dmg: 0.15, hp: 15 })] },
   ],
   prism: [
     { name: 'Edge', nodes: [node('prism.a1', 'Honed', 1, '+10% damage', { dmg: 0.1 }), node('prism.a2', 'Piercing', 1, '+10% damage', { dmg: 0.1 }), node('prism.a3', 'Shard storm', 2, '+15% damage, skills recharge 10% faster', { dmg: 0.15, cd: 0.1 })] },
@@ -79,7 +80,7 @@ export const TREES = {
   ],
   star: [
     { name: 'Twinkle', nodes: [node('star.a1', 'Shooting star', 1, '10% faster', { speed: 0.1 }), node('star.a2', 'Starlight', 1, 'Skills recharge 15% faster', { cd: 0.15 }), node('star.a3', 'Supernova', 2, '+20% damage', { dmg: 0.2 })] },
-    { name: 'Fortune', nodes: [node('star.b1', 'Gold dust', 1, '+20% money', { money: 0.2 }), node('star.b2', 'Wish', 1, '+20 max HP', { hp: 20 }), node('star.b3', 'Jackpot', 2, '+30% money, jump 10% higher', { money: 0.3, jump: 0.1 })] },
+    { name: 'Fortune', nodes: [node('star.b1', 'Gold dust', 1, '+20% loot', { money: 0.2 }), node('star.b2', 'Wish', 1, '+20 max HP', { hp: 20 }), node('star.b3', 'Jackpot', 2, '+30% loot, jump 10% higher', { money: 0.3, jump: 0.1 })] },
   ],
   hex: [
     { name: 'Guardian', nodes: [node('hex.a1', 'Plating', 1, '10% less damage', { def: 0.1 }), node('hex.a2', 'Bastion', 1, '+25 max HP', { hp: 25 }), node('hex.a3', 'Aegis', 2, '15% less damage, skills recharge 10% faster', { def: 0.15, cd: 0.1 })] },
@@ -151,6 +152,7 @@ export const ITEM_ICONS = {
   log: svg('<rect x="4" y="11" width="22" height="10" rx="5"/><ellipse cx="26" cy="16" rx="3.5" ry="5" fill="#d9a66b"/><path d="M26 14.5a1.5 1.5 0 1 1 0 3" stroke="#8b5a2b" stroke-width="1.2" fill="none"/>'),
   stone: svg('<path d="M5 22l3-9 7-4 8 2 4 8-3 6-10 1z"/><path d="M11 13l4 3 6-2" stroke="#fff" stroke-opacity=".35" stroke-width="1.5" fill="none"/>'),
   ammo: svg('<path d="M18 2L6 18h8l-2 12 12-16h-8z"/>'),
+  shard: svg('<path d="M16 2l8 10-8 18-8-18z"/><path d="M16 2l-3 10h6z" fill="#fff" opacity=".4"/>'),
 };
 
 // Pets: little shapes that follow you around and fetch gems. Each one is earned, never bought.
@@ -210,3 +212,6 @@ export const HOMES = {
   family:  { tier: 2, name: 'Family house', price: 4500, icon: '🏡', desc: 'Bigger: a sofa, a TV, a bookcase, a kitchen and more plants' },
   villa:   { tier: 3, name: 'Dream villa', price: 9000, icon: '🏰', desc: 'The biggest: a piano, a fountain, a gold bed and a games corner' },
 };
+
+// what the Shape Mart pays when you sell something: its own sell price, or half of what it costs
+export const sellPrice = (id, table) => { const it = (table || ITEMS)[id]; return it ? (it.sell ?? Math.floor((it.price || 0) / 2)) : 0; };
