@@ -189,7 +189,7 @@ Enemies never drop money. They drop **shape shards** 💎 (more with loot gear, 
 - **Earn it**: quests, errands for villagers, team missions, races, the Mart Sweep and treasure chests all pay.
 - **Sell things** in the Shape Mart's **Sell 💰** tab: shards ($15 each), logs and stones from chopping trees and smashing rocks ($8 each), and anything you no longer need (potions, bombs, gear and outfits) for half its price. Sell one at a time or all at once.
 
-## Look
+## Screen (HUD)
 
 The in-game screen is a calm, see-through adventure HUD in cream and gold. On a computer the round map is top left, with where you are and your quests under it. Worlds, Chat and the ☰ menu (music, camera view, settings) are round buttons top right. Health and level sit at the bottom middle, and power, money, items and the big round skill button are bottom right. Phones keep their layout with the same look. Shop, Bag and Worlds windows are cream panels with a gold edge.
 
