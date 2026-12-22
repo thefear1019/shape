@@ -1078,8 +1078,11 @@ const box = (g, r0, c0, r1, c1, ch) => { for (let r = r0; r <= r1; r++) for (let
 
 // Lava Leap: an obstacle course of floating platforms over a sea of lava. Jump pads, thin beams,
 // spike strips, rolling boulders and stairs, with a flag after every part. Reach the portal.
-export const LAVA_LEAP = (() => {
-  const W = 15, parts = ['pads', 'beam', 'spikes', 'stairs', 'boulder', 'pads', 'zig', 'spikes', 'beam', 'boulder', 'stairs', 'pads'];
+// Obstacle courses ("obby"): parts one after another, a flag between every two, a portal at the end.
+// parts: pads (stepping stones), beam (a one-wide bridge), spikes, stairs (up a level), boulder (rolling boulders),
+// zig (zigzag steps), hop (single blocks, side to side)
+function obbyCourse({ id, name, seed, parts, tint, extra = {} }) {
+  const W = 15;
   const rows = []; // built bottom-up, flipped at the end
   const lv = [];
   let level = 0;
@@ -1087,7 +1090,7 @@ export const LAVA_LEAP = (() => {
   const span = (a, b, ch = '.') => Array.from({ length: b - a + 1 }, (_, i) => [a + i, ch]);
   const mid = 7;
   // the start platform
-  for (let i = 0; i < 4; i++) row(span(4, 10, i === 1 ? '.' : '.'));
+  for (let i = 0; i < 4; i++) row(span(4, 10));
   rows[1][mid] = 'S';
   const flag = () => { row(span(5, 9)); row([...span(5, 9)].map(([c]) => [c, c === mid ? 'C' : '.'])); row(span(5, 9)); };
   parts.forEach((p, k) => {
@@ -1098,6 +1101,7 @@ export const LAVA_LEAP = (() => {
     if (p === 'stairs') { for (let i = 0; i < 5; i++) { level++; row(span(5, 9)); } }
     if (p === 'boulder') { for (let i = 0; i < 6; i++) row(span(2, 12).map(([c, ch]) => [c, i % 3 === 1 && c === 2 + i ? 'M' : ch])); }
     if (p === 'zig') { for (let i = 0; i < 8; i++) { const c = 4 + (i % 4) * 2; row([[c, '.'], [c + 1, i === 7 ? '*' : '.']]); } }
+    if (p === 'hop') { for (let i = 0; i < 6; i++) { row([[[6, 7, 8, 7][i % 4], i === 5 ? '*' : '.']]); row([]); } }
     row([]);
     if (k < parts.length - 1) flag();
   });
@@ -1105,8 +1109,58 @@ export const LAVA_LEAP = (() => {
   row(span(4, 10)); row(span(4, 10)); row(span(4, 10)); row(span(4, 10));
   rows[rows.length - 2][mid] = 'F';
   rows.reverse(); lv.reverse();
-  return { id: 'lava', name: 'Lava Leap', seed: 410, map: rows.map((r) => r.join('')), levels: lv, step: 0.8, npcs: {}, mini: 'obby',
-    regions: [], tint: '#5b4a52', cliff: 'mtn', lava: true, yaw: 0 };
+  return { id, name, seed, map: rows.map((r) => r.join('')), levels: lv, step: 0.8, npcs: {}, mini: 'obby',
+    regions: [], tint, cliff: 'mtn', yaw: 0, ...extra };
+}
+export const LAVA_LEAP = obbyCourse({ id: 'lava', name: 'Lava Leap', seed: 410, tint: '#5b4a52', extra: { lava: true },
+  parts: ['pads', 'beam', 'spikes', 'stairs', 'boulder', 'pads', 'zig', 'spikes', 'beam', 'boulder', 'stairs', 'pads'] });
+// Frosty Falls: an icy course over a freezing lake (fall in and you are back at your flag)
+export const FROST_FALLS = obbyCourse({ id: 'frost', name: 'Frosty Falls', seed: 440, tint: '#d6ecf7', extra: { sea: '#8fd6f2', seaGlow: '#ffffff' },
+  parts: ['pads', 'hop', 'beam', 'stairs', 'zig', 'spikes', 'hop', 'pads', 'stairs', 'beam', 'hop', 'boulder', 'zig', 'pads'] });
+// Cloud Hop: the hardest course, high in the sky on single blocks and thin beams
+export const CLOUD_HOP = obbyCourse({ id: 'cloud', name: 'Cloud Hop', seed: 450, tint: '#f3eefc',
+  parts: ['hop', 'beam', 'pads', 'hop', 'stairs', 'zig', 'hop', 'beam', 'stairs', 'hop', 'spikes', 'zig', 'hop', 'beam', 'stairs', 'hop'] });
+
+// Hedge Maze: a garden maze with gems in its dead ends and crystals in its hedges. Find them all in time.
+export const HEDGE_MAZE = (() => {
+  const N = 31, g = sky(N, N, '#'), rand = rng(515), seen = new Set(['1,1']), stack = [[1, 1]];
+  g[1][1] = '.';
+  while (stack.length) { // carve the maze
+    const [r, c] = stack[stack.length - 1];
+    const nb = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([dr, dc]) => [r + dr, c + dc, r + dr / 2, c + dc / 2]).filter(([nr, nc]) => nr > 0 && nc > 0 && nr < N - 1 && nc < N - 1 && !seen.has(nr + ',' + nc));
+    if (!nb.length) { stack.pop(); continue; }
+    const [nr, nc, mr, mc] = nb[Math.floor(rand() * nb.length)];
+    g[mr][mc] = '.'; g[nr][nc] = '.'; seen.add(nr + ',' + nc); stack.push([nr, nc]);
+  }
+  for (let i = 0; i < 70; i++) { // a few shortcuts, so it is not too strict
+    const r = 1 + Math.floor(rand() * (N - 2)), c = 1 + Math.floor(rand() * (N - 2));
+    if (g[r][c] === '#' && ((g[r - 1][c] === '.' && g[r + 1][c] === '.') || (g[r][c - 1] === '.' && g[r][c + 1] === '.'))) g[r][c] = '.';
+  }
+  for (const [r, c] of [[7, 7], [7, 23], [23, 7], [23, 23], [15, 15]]) box(g, r - 1, c - 1, r + 1, c + 1, '.'); // little gardens
+  const open = (r, c) => g[r]?.[c] === '.';
+  let gems = 0;
+  for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) {
+    if (g[r][c] !== '.') continue;
+    const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dr, dc]) => !open(r + dr, c + dc)).length;
+    if (walls === 3 && gems < 22 && rand() < 0.8) { g[r][c] = '*'; gems++; }
+  }
+  for (const [r, c] of [[7, 7], [7, 23], [23, 7], [23, 23], [15, 15]]) g[r][c] = '*';
+  for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) if (g[r][c] === '#' && rand() < 0.06 && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dr, dc]) => open(r + dr, c + dc))) g[r][c] = 'k';
+  box(g, N - 4, 14, N - 2, 16, '.'); g[N - 1][15] = '.'; g[N - 3][15] = 'S';
+  return { id: 'maze', name: 'Hedge Maze', seed: 460, map: g.map((r) => r.join('')), npcs: {}, mini: 'gems', time: 180, combat: true,
+    regions: [], tint: '#9ccc65' };
+})();
+
+// Snow Fort: a snowy arena with fort walls to hide behind, and more enemies than Shape Rush.
+export const SNOW_FORT = (() => {
+  const H = 30, W = 30, g = sky(H, W, '.'), rand = rng(123);
+  box(g, 0, 0, H - 1, W - 1, '#'); box(g, 1, 1, H - 2, W - 2, '.');
+  for (const [r0, c0, r1, c1] of [[6, 5, 6, 10], [6, 19, 6, 24], [12, 3, 16, 3], [12, 26, 16, 26], [11, 12, 11, 17], [18, 12, 18, 17], [11, 12, 13, 12], [16, 17, 18, 17]]) box(g, r0, c0, r1, c1, '#');
+  for (let i = 0; i < 16; i++) { const r = 2 + Math.floor(rand() * (H - 4)), c = 2 + Math.floor(rand() * (W - 4)); if (g[r][c] === '.' && Math.abs(r - 26) + Math.abs(c - 15) > 5) g[r][c] = rand() < 0.6 ? 'T' : 'r'; }
+  g[26][15] = 'S';
+  return { id: 'fort', name: 'Snow Fort', seed: 470, map: g.map((r) => r.join('')), npcs: {}, mini: 'rush', combat: true, noRespawn: true, chestValue: 0,
+    regions: [{ name: 'Snow Fort', r0: 1, c0: 1, r1: H - 2, c1: W - 2, kind: 'wild', tint: '#eef4f8' }],
+    spawns: { 'Snow Fort': { blob: 12, spiker: 6, brute: 3 } }, tint: '#eef4f8' };
 })();
 
 // Sky Treasure: islands floating in the clouds, each with gems. Grab as many as you can before time runs out.

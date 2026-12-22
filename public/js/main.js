@@ -1,7 +1,7 @@
 import { Game, GFX, mixColors, migrateSave, lookSig } from './game.js';
 import { Vector3 as THREE_V } from 'three';
 import { SHAPES, ACTIVE_SHAPES, SHAPE_INFO, iconSVG } from './shapes.js';
-import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, MISSIONS, houseInterior, homeInterior, PALM_ISLAND, SQUARE_LAND, CIRCLE_ISLE, TRIANGLE_PEAK, STAR_SKY } from './stages.js';
+import { STAGES, starsFor, SHRINES, WORLD, buildWorld, KEYS, MOVES, TOWNS, COURSES, CLIMB, MARKET_INSIDE, LAVA_LEAP, SKY_TREASURE, BLOB_RUSH, FROST_FALLS, CLOUD_HOP, HEDGE_MAZE, SNOW_FORT, MISSIONS, houseInterior, homeInterior, PALM_ISLAND, SQUARE_LAND, CIRCLE_ISLE, TRIANGLE_PEAK, STAR_SKY } from './stages.js';
 import { MiniGames, ordinal, SHAPE_EMOJI } from './minigames.js';
 import { Net } from './net.js';
 import { sfx, music } from './audio.js';
@@ -1628,6 +1628,10 @@ const WORLDS = [
   { id: 'sky', kind: 'solo', diff: 'easy', name: 'Sky Treasure', desc: `Jump between floating islands and grab every gem in ${SKY_TREASURE.time} seconds.`, def: SKY_TREASURE, tag: 'Gem hunt', go: () => mini.startTrial(SKY_TREASURE) },
   { id: 'rush', kind: 'solo', diff: 'hard', name: 'Shape Rush', desc: 'A walled arena full of shape enemies that stay down. Defeat them all.', def: BLOB_RUSH, tag: 'Battle', go: () => mini.startTrial(BLOB_RUSH) },
   { id: 'peak', kind: 'solo', diff: 'hard', name: 'Shape Peak', desc: 'Climb the spiral mountain path to the golden star.', def: CLIMB, tag: 'Climb', go: () => mini.startClimb() },
+  { id: 'frost', kind: 'solo', diff: 'normal', name: 'Frosty Falls', desc: 'An icy obstacle course over a freezing lake, with hops, beams and rolling boulders.', def: FROST_FALLS, tag: 'Obby', go: () => mini.startTrial(FROST_FALLS) },
+  { id: 'cloud', kind: 'solo', diff: 'hard', name: 'Cloud Hop', desc: 'The hardest course: single blocks and thin beams high up in the clouds.', def: CLOUD_HOP, tag: 'Obby', go: () => mini.startTrial(CLOUD_HOP) },
+  { id: 'maze', kind: 'solo', diff: 'easy', name: 'Hedge Maze', desc: `Find the gems hidden in the maze's dead ends and gardens in ${HEDGE_MAZE.time / 60} minutes.`, def: HEDGE_MAZE, tag: 'Gem hunt', go: () => mini.startTrial(HEDGE_MAZE) },
+  { id: 'fort', kind: 'solo', diff: 'hard', name: 'Snow Fort', desc: 'A snowy arena with fort walls to hide behind, and more enemies than Shape Rush. Defeat them all.', def: SNOW_FORT, tag: 'Battle', go: () => mini.startTrial(SNOW_FORT) },
   { id: 'island', kind: 'solo', diff: 'easy', name: 'Palm Island', desc: 'A little island village in a turquoise lagoon: palm trees, a hut on stilts, a campfire and a raft. Meet the islanders and find the shells. (Or sail there from the dock in Circle Town.)', def: PALM_ISLAND, tag: 'Island town', go: () => openIsland() },
   { id: 'squareland', kind: 'solo', diff: 'easy', name: 'Square Town', desc: 'Cosy Square Town on open farmland: cube cottages with pointy roofs, a fountain with a spinning golden cube, a windmill, fields and hills. Meet the villagers and find the gems by the crates.', def: SQUARE_LAND, tag: 'Cosy town · land', go: () => openIsland(false, SQUARE_LAND) },
   { id: 'circleisle', kind: 'solo', diff: 'easy', name: 'Circle Isle', desc: 'Circle Town on a round island: dome houses in a ring round a round pond, ball trees, a lighthouse and a raft. Find the three gems round the village.', def: CIRCLE_ISLE, tag: 'Cosy town · island', go: () => openIsland(false, CIRCLE_ISLE) },
@@ -1966,9 +1970,9 @@ function onTrialEnd({ def, win, time, gems, total }) {
     cb.stats.missions = (cb.stats.missions || 0) + 1;
     pay = first ? def.reward : Math.round(def.reward / 3);
     title = first ? `Mission complete: ${def.name}!` : `${def.name} again!`;
-  } else if (def.mini === 'gems') { pay = gems >= total ? 300 : 0; title = gems >= total ? 'Every gem in the sky!' : `Sky Treasure: ${gems}/${total} gems`; }
-  else if (def.mini === 'rush') { pay = first ? 600 : 150; title = 'Shape Rush cleared!'; }
-  else { pay = first ? 800 : 200; title = `${def.name} complete!`; }
+  } else if (def.mini === 'gems') { pay = gems >= total ? 300 : 0; title = gems >= total ? `Every gem in ${def.name}!` : `${def.name}: ${gems}/${total} gems`; }
+  else if (def.mini === 'rush') { pay = first ? (def.id === 'fort' ? 900 : 600) : 150; title = `${def.name} cleared!`; }
+  else { pay = first ? (def.id === 'cloud' ? 1200 : 800) : 200; title = `${def.name} complete!`; }
   cb.money += pay; bumpMoney();
   banner(title, def.mini === 'gems' ? `${gems} gems · +$${gems * 25 + pay}` : `${mmss} · +$${pay}`, 'quest');
   saveSoon(); checkRewards();

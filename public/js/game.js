@@ -716,10 +716,10 @@ export class Game {
     this.isWorld = false; this.known = null;
     this.follower = null; this.buddy = null; this.npcMarks = {};
     this.load(parseMap(def, -2), { online: this.online, shared: !!def.shared });
-    if (def.lava) { // a sea of lava under the course
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: '#ff6a1a' }));
+    if (def.lava || def.sea) { // a sea of lava (or icy water) under the course
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: def.sea || '#ff6a1a' }));
       m.rotation.x = -Math.PI / 2; m.position.set(this.stage.W, -3.5, this.stage.H); this.world.add(m);
-      const glow = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0.25 }));
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: def.seaGlow || '#ffd23f', transparent: true, opacity: 0.25 }));
       glow.rotation.x = -Math.PI / 2; glow.position.set(this.stage.W, -3.45, this.stage.H); this.world.add(glow); this.lavaGlow = glow;
     }
     this.lv.visited = new Set((def.regions || []).map((g) => g.name)); // nothing hidden in the clouds here

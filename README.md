@@ -220,6 +220,10 @@ The board also has a Solo / Multiplayer switch at the top.
 - **Lava Leap**: an obstacle course of floating platforms over a sea of lava: jump pads, thin beams, spike strips, stairs and rolling boulders, with a flag after each part. Reach the portal: $800 the first time, $200 after.
 - **Sky Treasure**: floating islands at different heights with 31 gems and 2 minutes. $25 a gem, plus $300 for all of them.
 - **Shape Rush**: a walled arena of 16 enemies that stay down. Clear it: $600 the first time, $150 after.
+- **Frosty Falls** (normal): an icy obstacle course over a freezing lake, with single-block hops, beams, zigzags and boulders. $800 the first time, $200 after.
+- **Cloud Hop** (hard): the longest course, on single blocks and thin beams high in the clouds. $1200 the first time, $200 after.
+- **Hedge Maze** (easy): a garden maze with 27 gems in its dead ends and little gardens, and 3 minutes. $25 a gem, plus $300 for all of them.
+- **Snow Fort** (hard): a snowy arena with fort walls to hide behind and 21 enemies that stay down. $900 the first time, $150 after.
 - **Shape Peak**, the **Mart Sweep** and the **six race courses** are on the board too.
 
 ### Team missions
